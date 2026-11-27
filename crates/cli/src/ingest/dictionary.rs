@@ -198,6 +198,30 @@ fn first_audio(entries: &[Value]) -> Option<String> {
 /// A looked-up answer: status and body text, or a transport error message.
 pub type Fetched = Result<(u16, String), String>;
 
+/// An answer to loading the start of an audio file: status and `Content-Type`
+/// (empty when absent), or a transport error message.
+pub type Probed = Result<(u16, String), String>;
+
+/// Loads the first bytes of an audio URL. Behind a trait so tests can answer
+/// without the network.
+pub trait AudioProbe {
+    fn probe(&mut self, url: &str) -> Probed;
+}
+
+impl<F: FnMut(&str) -> Probed> AudioProbe for F {
+    fn probe(&mut self, url: &str) -> Probed {
+        self(url)
+    }
+}
+
+/// Why an audio URL is not kept, as printed after `no audio <word>`.
+fn audio_refused(status: u16, content_type: &str) -> String {
+    match content_type.trim() {
+        "" => format!("audio HTTP {status}"),
+        kind => format!("audio HTTP {status} {kind}"),
+    }
+}
+
 /// Asks the API for words one at a time, pacing and retrying as the API asks.
 pub struct Dictionary<F, S> {
     base_url: String,
@@ -246,6 +270,31 @@ where
         }
     }
 
+    /// Tries to load an audio URL, paced and retried like a lookup. `Ok` when it
+    /// answers 200 or 206 with an `audio/` content type; otherwise the reason the
+    /// app would not be able to play it.
+    pub fn check_audio(&mut self, url: &str, probe: &mut dyn AudioProbe) -> Result<(), String> {
+        let mut retries = RETRY_WAITS.iter();
+        loop {
+            self.pace();
+            let answer = probe.probe(url);
+            self.last_request = Some(Instant::now());
+            let (status, content_type) = answer.map_err(|why| format!("audio error: {why}"))?;
+            let is_audio = content_type
+                .trim()
+                .to_ascii_lowercase()
+                .starts_with("audio/");
+            match status {
+                200 | 206 if is_audio => return Ok(()),
+                429 | 500..=599 => match retries.next() {
+                    Some(wait) => (self.sleep)(*wait),
+                    None => return Err(audio_refused(status, &content_type)),
+                },
+                _ => return Err(audio_refused(status, &content_type)),
+            }
+        }
+    }
+
     /// Sleeps for whatever is left of the minimum gap since the last request.
     fn pace(&mut self) {
         if let Some(last) = self.last_request {
@@ -278,6 +327,31 @@ pub fn http_fetch() -> impl FnMut(&str) -> Fetched {
             .read_to_string()
             .map_err(|e| e.to_string())?;
         Ok((status, body))
+    }
+}
+
+/// The real audio check: a GET for the first two bytes, reading only the status
+/// and the content type.
+pub fn http_audio_probe() -> impl FnMut(&str) -> Probed {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .timeout_global(Some(Duration::from_secs(30)))
+        .user_agent(USER_AGENT)
+        .build()
+        .into();
+    move |url: &str| {
+        let response = agent
+            .get(url)
+            .header("Range", "bytes=0-1")
+            .call()
+            .map_err(|e| e.to_string())?;
+        let content_type = response
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default()
+            .to_owned();
+        Ok((response.status().as_u16(), content_type))
     }
 }
 
@@ -659,6 +733,114 @@ mod tests {
         assert_eq!(
             dict.lookup("w").unwrap_err(),
             SkipReason::UnexpectedResponse
+        );
+    }
+
+    /// An audio probe that answers from a script and records the URLs it was asked.
+    fn probe_answering(
+        answers: Vec<Probed>,
+    ) -> (impl FnMut(&str) -> Probed, Rc<RefCell<Vec<String>>>) {
+        let asked = Rc::new(RefCell::new(Vec::new()));
+        let log = asked.clone();
+        let mut answers: VecDeque<Probed> = answers.into();
+        let probe = move |url: &str| {
+            log.borrow_mut().push(url.to_owned());
+            answers.pop_front().expect("more probes than answers")
+        };
+        (probe, asked)
+    }
+
+    fn probed(status: u16, content_type: &str) -> Probed {
+        Ok((status, content_type.to_owned()))
+    }
+
+    const AUDIO: &str = "https://api.dictionaryapi.dev/media/pronunciations/en/candid-us.mp3";
+
+    #[test]
+    fn audio_answering_403_html_is_refused_with_the_status_and_type() {
+        let (mut dict, _) = scripted("http://d", vec![]);
+        let (mut probe, asked) = probe_answering(vec![probed(403, "text/html; charset=UTF-8")]);
+        assert_eq!(
+            dict.check_audio(AUDIO, &mut probe).unwrap_err(),
+            "audio HTTP 403 text/html; charset=UTF-8"
+        );
+        assert_eq!(asked.borrow().as_slice(), [AUDIO]);
+    }
+
+    #[test]
+    fn audio_answering_206_audio_mpeg_is_kept() {
+        let (mut dict, _) = scripted("http://d", vec![]);
+        let (mut probe, _) = probe_answering(vec![probed(206, "audio/mpeg")]);
+        assert_eq!(dict.check_audio(AUDIO, &mut probe), Ok(()));
+        let (mut probe, _) = probe_answering(vec![probed(200, "Audio/MPEG")]);
+        assert_eq!(dict.check_audio(AUDIO, &mut probe), Ok(()));
+    }
+
+    #[test]
+    fn audio_that_loads_but_is_not_audio_is_refused() {
+        let (mut dict, _) = scripted("http://d", vec![]);
+        let (mut probe, _) = probe_answering(vec![probed(200, "text/html")]);
+        assert_eq!(
+            dict.check_audio(AUDIO, &mut probe).unwrap_err(),
+            "audio HTTP 200 text/html"
+        );
+        let (mut probe, _) = probe_answering(vec![probed(206, "")]);
+        assert_eq!(
+            dict.check_audio(AUDIO, &mut probe).unwrap_err(),
+            "audio HTTP 206"
+        );
+    }
+
+    #[test]
+    fn an_audio_network_error_is_refused_without_retries() {
+        let (mut dict, script) = scripted("http://d", vec![]);
+        let (mut probe, asked) = probe_answering(vec![Err("connection reset".into())]);
+        assert_eq!(
+            dict.check_audio(AUDIO, &mut probe).unwrap_err(),
+            "audio error: connection reset"
+        );
+        assert_eq!(asked.borrow().len(), 1);
+        assert!(script.sleeps.borrow().is_empty());
+    }
+
+    #[test]
+    fn audio_rate_limits_retry_like_lookups() {
+        let (mut dict, script) = scripted("http://d", vec![]);
+        let (mut probe, asked) = probe_answering(vec![
+            probed(429, ""),
+            probed(503, ""),
+            probed(206, "audio/mpeg"),
+        ]);
+        assert_eq!(dict.check_audio(AUDIO, &mut probe), Ok(()));
+        assert_eq!(asked.borrow().len(), 3);
+        let waits: Vec<_> = script
+            .sleeps
+            .borrow()
+            .iter()
+            .copied()
+            .filter(|d| *d >= Duration::from_secs(1))
+            .collect();
+        assert_eq!(waits, [Duration::from_secs(1), Duration::from_secs(2)]);
+
+        let (mut probe, asked) = probe_answering(vec![probed(429, ""); 4]);
+        assert_eq!(
+            dict.check_audio(AUDIO, &mut probe).unwrap_err(),
+            "audio HTTP 429"
+        );
+        assert_eq!(asked.borrow().len(), 4);
+    }
+
+    #[test]
+    fn an_audio_check_right_after_a_lookup_waits_out_the_300_ms_gap() {
+        let (mut dict, script) = scripted("http://d", vec![ok("[]")]);
+        dict.lookup("candid").unwrap();
+        let (mut probe, _) = probe_answering(vec![probed(206, "audio/mpeg")]);
+        dict.check_audio(AUDIO, &mut probe).unwrap();
+        let sleeps = script.sleeps.borrow();
+        assert_eq!(sleeps.len(), 1);
+        assert!(
+            sleeps[0] > Duration::from_millis(250) && sleeps[0] <= MIN_GAP,
+            "{sleeps:?}"
         );
     }
 
