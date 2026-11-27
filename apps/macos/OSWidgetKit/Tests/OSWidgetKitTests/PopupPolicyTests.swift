@@ -22,20 +22,20 @@ struct PopupPolicyTests {
 
     @Test func oneNormalItemShows() {
         let a = TestData.item("a")
-        #expect(decide([a]) == .show(newest: a, othersCount: 0))
+        #expect(decide([a]) == .show(newest: a, others: []))
     }
 
     @Test func threeItemsAtOnceShowTheNewestWithTwoOthers() {
         let old = TestData.item("old", createdSecondsAgo: 300)
         let newest = TestData.item("newest", createdSecondsAgo: 10)
         let middle = TestData.item("middle", createdSecondsAgo: 100)
-        #expect(decide([old, newest, middle]) == .show(newest: newest, othersCount: 2))
+        #expect(decide([old, newest, middle]) == .show(newest: newest, others: ["old", "middle"]))
     }
 
     @Test func lowPriorityItemsAreFiltered() {
         let normal = TestData.item("normal", createdSecondsAgo: 100)
         let quiet = low("quiet", createdSecondsAgo: 10)
-        #expect(decide([normal, quiet]) == .show(newest: normal, othersCount: 0))
+        #expect(decide([normal, quiet]) == .show(newest: normal, others: []))
         #expect(decide([low("x"), low("y")]) == .none(reason: .low))
     }
 
@@ -43,14 +43,14 @@ struct PopupPolicyTests {
         let settings = PopupSettings(disabledKinds: ["vocab"])
         let vocab = TestData.item("v", kind: "vocab", createdSecondsAgo: 10)
         let note = TestData.item("n", kind: "notification", createdSecondsAgo: 100)
-        #expect(decide([vocab, note], settings: settings) == .show(newest: note, othersCount: 0))
+        #expect(decide([vocab, note], settings: settings) == .show(newest: note, others: []))
         #expect(decide([vocab], settings: settings) == .none(reason: .kind))
     }
 
     @Test func quietModeSuppressesUntilTurnedOff() {
         let a = TestData.item("a")
         #expect(decide([a], settings: PopupSettings(quietMode: true)) == .none(reason: .quiet))
-        #expect(decide([a], settings: PopupSettings(quietMode: false)) == .show(newest: a, othersCount: 0))
+        #expect(decide([a], settings: PopupSettings(quietMode: false)) == .show(newest: a, others: []))
     }
 
     @Test func openListSuppresses() {
@@ -61,7 +61,7 @@ struct PopupPolicyTests {
 
     @Test func unknownKindStillShows() {
         let strange = TestData.item("s", kind: "no-such-kind")
-        #expect(decide([strange]) == .show(newest: strange, othersCount: 0))
+        #expect(decide([strange]) == .show(newest: strange, others: []))
     }
 
     @Test func readDeletedAndExpiredItemsAreDropped() {
@@ -82,33 +82,76 @@ struct PopupPolicyTests {
     @Test func mergeWhileShowingReplacesContentAndAddsUpOthers() {
         let a = TestData.item("a", createdSecondsAgo: 100)
         let b = TestData.item("b", createdSecondsAgo: 10)
-        let merged = PopupPolicy.merge(current: .show(newest: a, othersCount: 1), incoming: .show(newest: b, othersCount: 0))
-        #expect(merged == .show(newest: b, othersCount: 2))
+        let merged = PopupPolicy.merge(current: .show(newest: a, others: ["x"]), incoming: .show(newest: b, others: []))
+        #expect(merged == .show(newest: b, others: ["a", "x"]))
     }
 
     @Test func mergeCountsIncomingOthers() {
         let a = TestData.item("a")
         let b = TestData.item("b")
-        let merged = PopupPolicy.merge(current: .show(newest: a, othersCount: 0), incoming: .show(newest: b, othersCount: 2))
-        #expect(merged == .show(newest: b, othersCount: 3))
+        let merged = PopupPolicy.merge(current: .show(newest: a, others: []), incoming: .show(newest: b, others: ["y", "z"]))
+        #expect(merged == .show(newest: b, others: ["a", "y", "z"]))
+    }
+
+    @Test func mergingTheSameItemTwiceDoesNotRaiseTheCount() {
+        let a = TestData.item("a", createdSecondsAgo: 100)
+        let b = TestData.item("b", createdSecondsAgo: 10)
+        let first = PopupPolicy.merge(current: .show(newest: a, others: []), incoming: .show(newest: b, others: []))
+        let again = PopupPolicy.merge(current: first, incoming: .show(newest: a, others: []))
+        let andBack = PopupPolicy.merge(current: again, incoming: .show(newest: b, others: []))
+        #expect(first.othersCount == 1)
+        #expect(again.othersCount == 1)
+        #expect(andBack.othersCount == 1)
+    }
+
+    @Test func mergeNeverCountsTheShownItemAsAnOther() {
+        let a = TestData.item("a")
+        let b = TestData.item("b")
+        let merged = PopupPolicy.merge(current: .show(newest: a, others: ["b"]), incoming: .show(newest: b, others: ["a"]))
+        #expect(merged == .show(newest: b, others: ["a"]))
+    }
+
+    @Test func pruneDropsOthersTheStoreNoLongerShowsUnread() {
+        let a = TestData.item("a")
+        let decision = PopupDecision.show(newest: a, others: ["b", "c", "gone"])
+        let pruned = PopupPolicy.prune(decision, visibleUnread: ["a", "b", "c"])
+        #expect(pruned == .show(newest: a, others: ["b", "c"]))
+        #expect(pruned.othersCount == 2)
+    }
+
+    @Test func pruneToZeroLeavesTheItemWithNoCount() {
+        let a = TestData.item("a")
+        let pruned = PopupPolicy.prune(.show(newest: a, others: ["b"]), visibleUnread: ["a"])
+        #expect(pruned == .show(newest: a, others: []))
+        #expect(pruned.othersCount == 0)
+    }
+
+    @Test func pruneWhenTheShownItemIsGoneLeavesNothingToShow() {
+        let a = TestData.item("a")
+        let pruned = PopupPolicy.prune(.show(newest: a, others: ["b"]), visibleUnread: ["b"])
+        #expect(pruned == .none(reason: .nothingNew))
+    }
+
+    @Test func pruneLeavesANoneDecisionAlone() {
+        #expect(PopupPolicy.prune(.none(reason: .low), visibleUnread: []) == .none(reason: .low))
     }
 
     @Test func mergeWithNothingShowingTakesIncoming() {
         let b = TestData.item("b")
-        #expect(PopupPolicy.merge(current: nil, incoming: .show(newest: b, othersCount: 1)) == .show(newest: b, othersCount: 1))
+        #expect(PopupPolicy.merge(current: nil, incoming: .show(newest: b, others: ["x"])) == .show(newest: b, others: ["x"]))
         #expect(PopupPolicy.merge(current: nil, incoming: .none(reason: .low)) == .none(reason: .low))
     }
 
     @Test func mergeWithSuppressedIncomingKeepsCurrent() {
         let a = TestData.item("a")
-        let current = PopupDecision.show(newest: a, othersCount: 1)
+        let current = PopupDecision.show(newest: a, others: ["x"])
         #expect(PopupPolicy.merge(current: current, incoming: .none(reason: .kind)) == current)
     }
 
     @Test func mergeDoesNotCountTheShowingItemTwice() {
         let a = TestData.item("a")
-        let merged = PopupPolicy.merge(current: .show(newest: a, othersCount: 1), incoming: .show(newest: a, othersCount: 0))
-        #expect(merged == .show(newest: a, othersCount: 1))
+        let merged = PopupPolicy.merge(current: .show(newest: a, others: ["x"]), incoming: .show(newest: a, others: []))
+        #expect(merged == .show(newest: a, others: ["x"]))
     }
 }
 
