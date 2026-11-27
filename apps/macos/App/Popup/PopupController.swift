@@ -43,6 +43,7 @@ final class PopupController {
             MainActor.assumeIsolated { self?.close(reason: "list") }
         }
         observeAnnouncements()
+        observeItems()
         #if DEBUG
         scheduleDebugAnnouncement()
         #endif
@@ -57,6 +58,37 @@ final class PopupController {
             Task { @MainActor in self?.observeAnnouncements() }
         }
         handle(announcement)
+    }
+
+    /// Re-checks what the popup shows whenever the stored items change (read, deleted or expired on
+    /// this or another machine).
+    private func observeItems() {
+        withObservationTracking {
+            _ = environment.store.items
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.observeItems()
+                self?.pruneShowing()
+            }
+        }
+    }
+
+    /// Ids of the items the store shows as unread right now.
+    private func visibleUnreadIDs() -> Set<Item.ID> {
+        Set(environment.store.visibleItems.filter { !$0.isRead }.map(\.id))
+    }
+
+    /// Drops others the store no longer shows from the open popup. When the item shown is gone too,
+    /// the popup closes; otherwise the "+N" line updates, and disappears at 0.
+    private func pruneShowing() {
+        guard let showing else { return }
+        let pruned = PopupPolicy.prune(showing, visibleUnread: visibleUnreadIDs())
+        guard case .show = pruned else {
+            close(reason: "removed")
+            return
+        }
+        guard pruned != showing else { return }
+        render(pruned)
     }
 
     private func handle(_ announcement: Announcement?) {
@@ -75,18 +107,33 @@ final class PopupController {
                 log.info("popup.suppressed reason=\(reason.rawValue, privacy: .public)")
             }
         case .show:
-            show(PopupPolicy.merge(current: showing, incoming: decision), now: now)
+            // The announced items are current by definition, even when the store has not caught up.
+            let known = visibleUnreadIDs().union(announcement.items.map(\.id))
+            let merged = PopupPolicy.merge(current: showing, incoming: decision)
+            show(PopupPolicy.prune(merged, visibleUnread: known), now: now)
         }
     }
 
     // MARK: - Showing and closing
 
     private func show(_ decision: PopupDecision, now: Date) {
-        guard case .show(let item, let othersCount) = decision else { return }
+        guard case .show(let item, _) = decision else { return }
+        render(decision)
+        // Resizing replaces the tracking area without reporting an exit, so read the pointer directly.
+        pointerIsInside = panel.frame.contains(NSEvent.mouseLocation)
+        panel.orderFrontRegardless()
+        startCountdown(at: now)
+        let latency = Int((now.timeIntervalSince(item.createdAt) * 1000).rounded())
+        log.info("popup.shown id=\(item.id, privacy: .public) others=\(decision.othersCount, privacy: .public) latency_ms=\(latency, privacy: .public)")
+    }
+
+    /// Puts `decision` in the panel without touching the countdown, so a changed "+N" does not restart it.
+    private func render(_ decision: PopupDecision) {
+        guard case .show(let item, _) = decision else { return }
         showing = decision
         panel.setContent(AnyView(PopupContentView(
             item: item,
-            othersCount: othersCount,
+            othersCount: decision.othersCount,
             card: { CardView(item: $0) },
             onOpenItem: { [weak self] in self?.openItem(item) },
             onOpenLink: { [weak self] url in self?.openLink(url, in: item) },
@@ -94,12 +141,6 @@ final class PopupController {
             onClose: { [weak self] in self?.close(reason: "button") }
         )))
         panel.place(under: anchor())
-        // Resizing replaces the tracking area without reporting an exit, so read the pointer directly.
-        pointerIsInside = panel.frame.contains(NSEvent.mouseLocation)
-        panel.orderFrontRegardless()
-        startCountdown(at: now)
-        let latency = Int((now.timeIntervalSince(item.createdAt) * 1000).rounded())
-        log.info("popup.shown id=\(item.id, privacy: .public) others=\(othersCount, privacy: .public) latency_ms=\(latency, privacy: .public)")
     }
 
     private func close(reason: String) {

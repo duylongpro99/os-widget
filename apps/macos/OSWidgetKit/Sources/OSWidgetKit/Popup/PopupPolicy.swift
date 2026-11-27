@@ -4,8 +4,14 @@ import Foundation
 public enum PopupDecision: Sendable, Hashable {
     /// Show nothing. `reason` says why, for the `popup.suppressed` log line.
     case none(reason: PopupPolicy.SuppressReason)
-    /// Show `newest`, with `othersCount` more items behind it ("+N").
-    case show(newest: Item, othersCount: Int)
+    /// Show `newest`, with the items behind it ("+N"). `others` holds their ids, never `newest`'s own.
+    case show(newest: Item, others: Set<Item.ID>)
+
+    /// How many more items sit behind the one shown; 0 when nothing is showing.
+    public var othersCount: Int {
+        guard case .show(_, let others) = self else { return 0 }
+        return others.count
+    }
 }
 
 /// Decides when the popup opens and what it shows. Pure functions only, so every rule is testable
@@ -49,19 +55,27 @@ public enum PopupPolicy {
         guard let newest = shown.first else {
             return .none(reason: suppressReason(for: newestCandidate, settings: settings) ?? .nothingNew)
         }
-        return .show(newest: newest, othersCount: shown.count - 1)
+        return .show(newest: newest, others: Set(shown.dropFirst().map(\.id)))
     }
 
     /// Combines what the popup shows now with a new decision. A new `.show` replaces the content with
-    /// its newest item and counts the item shown before, and its others, as others too. A `.none`
-    /// leaves the current content alone. An incoming item already showing is not counted twice.
+    /// its newest item; the item shown before and every other id, from both sides, count as others,
+    /// each once. A `.none` leaves the current content alone.
     public static func merge(current: PopupDecision?, incoming: PopupDecision) -> PopupDecision {
         guard case .show(let incomingNewest, let incomingOthers) = incoming else { return current ?? incoming }
         guard case .show(let currentNewest, let currentOthers) = current else { return incoming }
-        if currentNewest.id == incomingNewest.id {
-            return .show(newest: incomingNewest, othersCount: max(currentOthers, incomingOthers))
-        }
-        return .show(newest: incomingNewest, othersCount: currentOthers + 1 + incomingOthers)
+        var others = currentOthers.union(incomingOthers)
+        others.insert(currentNewest.id)
+        others.remove(incomingNewest.id)
+        return .show(newest: incomingNewest, others: others)
+    }
+
+    /// Cuts a decision down to what the store still shows as unread. Others that are read, deleted or
+    /// expired drop out. When the item shown is gone too, nothing is left to show: `.none(.nothingNew)`.
+    public static func prune(_ decision: PopupDecision, visibleUnread: Set<Item.ID>) -> PopupDecision {
+        guard case .show(let newest, let others) = decision else { return decision }
+        guard visibleUnread.contains(newest.id) else { return .none(reason: .nothingNew) }
+        return .show(newest: newest, others: others.intersection(visibleUnread))
     }
 
     private static func suppressReason(for item: Item, settings: PopupSettings) -> SuppressReason? {
