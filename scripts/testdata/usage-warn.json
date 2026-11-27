@@ -1,0 +1,1 @@
+{"data":{"viewer":{"accounts":[{"workersInvocationsAdaptive":[{"sum":{"requests":346,"errors":0},"quantiles":{"cpuTimeP50":2500,"cpuTimeP99":16000},"dimensions":{"status":"success","eventType":"fetch"}},{"sum":{"requests":288,"errors":0},"quantiles":{"cpuTimeP50":9000,"cpuTimeP99":9900},"dimensions":{"status":"success","eventType":"scheduled"}}]}]}},"errors":null}
