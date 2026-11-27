@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "audio_url không tải được"
-status: pending
+status: completed
 priority: P3
 effort: "3h"
 dependencies: []
