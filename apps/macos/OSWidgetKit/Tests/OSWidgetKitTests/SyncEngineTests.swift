@@ -17,14 +17,16 @@ struct SyncEngineTests {
     private func makeEngine(
         _ store: ItemStore,
         credentials: ServerCredentials? = SyncTestData.credentials,
-        sleep: @escaping @Sendable (Duration) async throws -> Void = SyncTestData.neverSleep
+        sleep: @escaping @Sendable (Duration) async throws -> Void = SyncTestData.neverSleep,
+        networkUp: @escaping @Sendable () -> Bool = { true }
     ) -> SyncEngine {
         SyncEngine(
             api: APIClient(credentials: { credentials }, transport: server),
             store: store,
             now: clock.function,
             sleep: sleep,
-            log: logs.log
+            log: logs.log,
+            networkUp: networkUp
         )
     }
 
@@ -241,6 +243,56 @@ struct SyncEngineTests {
         #expect(logs.count("sync.retry") == 0)
     }
 
+    // MARK: Status
+
+    @Test(.timeLimit(.minutes(1)))
+    func refusedTokenPublishesAuthFailedAndLogsTheStateOnceOverTwoRounds() async {
+        let item = Self.item("a")
+        server.publish(item)
+        let store = syncedStore(items: [item])
+        store.markRead("a")
+        server.force([401, 401], for: "a")
+        let engine = makeEngine(store)
+        var published = engine.statuses.makeAsyncIterator()
+
+        await engine.sync()
+        let first = await published.next()
+        await engine.sync()
+        let second = await published.next()
+
+        #expect(first == .authFailed(code: 401))
+        #expect(second == .authFailed(code: 401))
+        #expect(logs.count("sync.status") == 1)
+        #expect(logs.all.contains("sync.status state=auth_failed"))
+    }
+
+    @Test func successAfterAFailureLogsEachStateChange() async {
+        let store = syncedStore()
+        let networkUp = Mutex(false)
+        let engine = makeEngine(store, networkUp: { networkUp.withLock { $0 } })
+
+        await engine.sync()
+        server.setOffline(true)
+        await engine.sync()
+        server.setOffline(false)
+        networkUp.withLock { $0 = true }
+        await engine.sync()
+
+        #expect(logs.all.filter { $0.hasPrefix("sync.status") }
+            == ["sync.status state=ok", "sync.status state=offline", "sync.status state=ok"])
+        #expect(await engine.status == .ok(lastSuccess: clock.now))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func theStatusStreamEndsWhenTheEngineGoesAway() async {
+        var engine: SyncEngine? = makeEngine(syncedStore())
+        let statuses = engine?.statuses
+        engine = nil
+        var published = statuses?.makeAsyncIterator()
+
+        #expect(await published?.next() == nil)
+    }
+
     // MARK: Reconciliation
 
     @Test func reconcileRunsAfterTheEventFetchOnceSixHoursPassed() async {
@@ -304,7 +356,8 @@ struct SyncEngineTests {
         await engine.sync()
 
         #expect(server.requests.isEmpty)
-        #expect(logs.all == ["sync.not_configured"])
+        #expect(logs.all == ["sync.not_configured", "sync.status state=not_configured"])
+        #expect(await engine.status == .notConfigured)
     }
 
     @Test func signalsTriggerRounds() async {

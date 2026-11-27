@@ -71,7 +71,7 @@ Thêm: app báo rõ khi server không phản hồi và khi token sai, có circui
 
 | # | Phase | Status | Máy và cổng | Phụ thuộc |
 |---|-------|--------|---|---|
-| 1 | [App báo lỗi server và token](./phase-01-bao-loi-server-va-token.md) | Pending | MacBook, bắt đầu ngay | Không |
+| 1 | [App báo lỗi server và token](./phase-01-bao-loi-server-va-token.md) | Completed | MacBook, bắt đầu ngay | Không |
 | 2 | [Popup "+N" chỉ đếm mục còn hiện](./phase-02-popup-dem-muc-con-hien.md) | Completed | MacBook, bắt đầu ngay | Không |
 | 3 | [`audio_url` không tải được](./phase-03-audio-url-khong-tai-duoc.md) | Completed | MacBook, bắt đầu ngay; bước live **[operator]** | Không |
 | 4 | [Script theo dõi mức dùng và đọc nền](./phase-04-theo-doi-muc-dung.md) | Pending | MacBook, bắt đầu ngay; token đọc **[operator]** | Không |

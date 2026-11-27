@@ -1,17 +1,34 @@
 import Foundation
+import Observation
 import OSWidgetKit
+
+/// The sync status the menu bar icon, the status menu and the item list show. `nil` until the first
+/// round reported one.
+@MainActor
+@Observable
+final class SyncStatusModel {
+    private(set) var status: SyncStatus?
+
+    func update(_ status: SyncStatus) {
+        // Setting an equal value would still notify observers.
+        if self.status != status {
+            self.status = status
+        }
+    }
+}
 
 /// Connects the sync engine to the app environment: the API client reads the Worker URL and the
 /// Keychain token on every call, the Realtime socket reads the Supabase URL and key on every connect,
 /// and system events, user actions and Realtime signals trigger sync rounds. The popup needs no wiring:
-/// it observes the store's announcements.
+/// it observes the store's announcements. The engine's status after each round lands in `status`.
 @MainActor
 enum SyncWiring {
     private static var runtime: SyncRuntime?
+    static let status = SyncStatusModel()
 
     static func start(env: AppEnvironment) {
         guard runtime == nil else { return }
-        let runtime = SyncRuntime(env: env)
+        let runtime = SyncRuntime(env: env, status: status)
         runtime.start()
         self.runtime = runtime
     }
@@ -29,14 +46,18 @@ private final class SyncRuntime {
     private let engine: SyncEngine
     private let realtime: RealtimeSignal
     private let queueWatcher: QueueWatcher
+    private let network: NetworkState
+    private let status: SyncStatusModel
     private var systemTriggers: SystemTriggers?
     private var listenTask: Task<Void, Never>?
+    private var statusTask: Task<Void, Never>?
     private var defaultsObserver: NSObjectProtocol?
     private var settings: SyncSettings
 
-    init(env: AppEnvironment) {
+    init(env: AppEnvironment, status: SyncStatusModel) {
         let config = env.config
         let tokenStore = env.tokenStore
+        self.status = status
         self.config = config
         self.tokenStore = tokenStore
         settings = Self.currentSettings(config: config, tokenStore: tokenStore)
@@ -47,7 +68,9 @@ private final class SyncRuntime {
             else { return nil }
             return ServerCredentials(workerURL: workerURL, clientToken: token)
         })
-        let engine = SyncEngine(api: api, store: env.store)
+        let network = NetworkState()
+        self.network = network
+        let engine = SyncEngine(api: api, store: env.store, networkUp: { network.isUp })
         self.engine = engine
         realtime = RealtimeSignal(connect: {
             guard let supabaseURL = config.supabaseURL,
@@ -64,10 +87,19 @@ private final class SyncRuntime {
         let realtime = realtime
 
         listenTask = Task { await engine.listen(to: realtime) }
+        // Holding the stream rather than the engine lets the loop end when the engine goes away.
+        let status = status
+        let statuses = engine.statuses
+        statusTask = Task {
+            for await update in statuses {
+                status.update(update)
+            }
+        }
         Task { await realtime.start() }
         queueWatcher.start()
 
         let triggers = SystemTriggers(
+            network: network,
             onSync: { engine.trigger() },
             onWillSleep: { Task { await realtime.stop() } },
             onDidWake: { slept in

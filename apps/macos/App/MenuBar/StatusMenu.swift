@@ -1,8 +1,9 @@
 import AppKit
 import OSWidgetKit
 
-/// The right-click menu of the menu bar icon: popup switches per kind, quiet mode, launch at login,
-/// settings and quit. It is rebuilt every time it opens, so it always shows the current state.
+/// The right-click menu of the menu bar icon: the sync status when it is not ok (with a button to the
+/// settings when the token is refused), popup switches per kind, quiet mode, launch at login, settings
+/// and quit. It is rebuilt every time it opens, so it always shows the current state.
 @MainActor
 final class StatusMenu: NSObject, NSMenuDelegate {
     /// Kinds always listed, even before any item of that kind arrives.
@@ -10,10 +11,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     let menu = NSMenu()
     private let store: ItemStore
+    private let status: () -> SyncStatus?
     private let openSettings: () -> Void
 
-    init(store: ItemStore, openSettings: @escaping () -> Void) {
+    init(store: ItemStore, status: @escaping () -> SyncStatus?, openSettings: @escaping () -> Void) {
         self.store = store
+        self.status = status
         self.openSettings = openSettings
         super.init()
         menu.delegate = self
@@ -29,6 +32,19 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let settings = store.popupSettings
+
+        if let status = status(), let message = status.message(now: Date()) {
+            let line = NSMenuItem(title: message, action: nil, keyEquivalent: "")
+            line.isEnabled = false
+            if status.isWarning {
+                line.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
+            }
+            menu.addItem(line)
+            if status.needsSettings {
+                menu.addItem(item("Mở Cài đặt…", #selector(showSettings)))
+            }
+            menu.addItem(.separator())
+        }
 
         menu.addItem(.sectionHeader(title: "Popup tự mở"))
         for kind in Self.kinds(in: store.items) {
