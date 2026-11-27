@@ -9,13 +9,11 @@ dependencies: []
 
 # Phase 3: `audio_url` không tải được
 
-Server (CLI) và dữ liệu live. MacBook, bắt đầu khi operator đã trả lời câu hỏi 5. Bước live là **[operator]**.
+Server (CLI) và dữ liệu live. MacBook, bắt đầu ngay (D41 "A": kiểm khi nạp và dọn live). Bước live là **[operator]**.
 
 ## Goal
 
 Thẻ `vocab` không còn mang `audio_url` mà app không tải được, nên nút phát âm đi thẳng tới bộ đọc hệ thống thay vì thử tải rồi rơi về dự phòng ([nghiệm thu thẻ M4](../261124-1415-m4-vocab/reports/acceptance.md), Phát hiện 1: `api.dictionaryapi.dev/media/...` trả 403, `pronounce.fallback reason=load`).
-
-Nếu operator chọn "giữ nguyên" ở câu hỏi 5: phase chỉ làm bước 1 (kiểm lại URL hôm nay, ghi vào báo cáo) rồi đóng; Phase 13 ghi phát hiện vào architecture §6 như giới hạn đã biết.
 
 ## Context
 

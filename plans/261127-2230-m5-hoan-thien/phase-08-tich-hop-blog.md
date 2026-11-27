@@ -9,7 +9,7 @@ dependencies: []
 
 # Phase 8: Tích hợp nhóm agent blog
 
-Bên gửi thật S1 (PRD §5). Sửa repo khác và đặt secret GitHub là **[operator]**. Bắt đầu khi operator đã trả lời câu hỏi 2; không cần Mac mini.
+Bên gửi thật S1 (PRD §5). Sửa repo khác và đặt secret GitHub là **[operator]**. Bắt đầu khi operator đã trả lời câu hỏi 2.
 
 ## Goal
 
@@ -26,7 +26,7 @@ Khi nhóm agent blog viết xong một bài, một thông báo `notification` c�
 
 ## Requirements
 
-1. Theo câu hỏi 2 (đề xuất): một workflow mới trong `cris_blog`, chạy khi pull request được mở (và mở lại) từ nhánh `agent/post/**`, gửi `notification`: `source` `cris-blog`, `title` là tiêu đề bài (đọc frontmatter `title` của `src/content/posts/<slug>.mdx` ở nhánh PR, dự phòng là slug), `summary` "Bài mới chờ duyệt", `url` là liên kết pull request, `priority` `normal`, `dedupe_key` `blog:<slug>:pr`, `ttl` 7 ngày (mặc định).
+1. Theo câu hỏi 2 (đề xuất): một workflow mới trong `cris_blog`, chạy khi pull request được mở (và mở lại) từ nhánh `agent/post/**`, gửi `notification`: `source` `cris-blog`, `title` là tiêu đề bài (đọc frontmatter `title` của `src/content/posts/<slug>.mdx` ở nhánh PR, dự phòng là slug), `summary` "Bài mới chờ duyệt", `url` là liên kết pull request, `priority` `normal`, `dedupe_key` `blog:<slug>:pr`, `ttl` 7 ngày (mặc định). Workflow có thêm chạy tay (`workflow_dispatch`) với input `slug`, gửi cùng dạng mục với `url` là trang Actions của lần chạy; Phase 11 dùng nó để publish từ một máy khác (runner GitHub) trong khi MacBook ngoại tuyến (PRD §10.4).
 2. Nếu operator chọn "sau khi deploy": bước sau job `deploy` gửi một mục cho mỗi bài mới thêm vào `main`, `url` là trang bài, `dedupe_key` `blog:<slug>:live`.
 3. Gửi bằng `curl` với envelope dựng bằng `jq` (không cần Rust trong CI); token là secret `OS_WIDGET_PUBLISH_TOKEN`, URL Worker là biến `OS_WIDGET_SERVER`. Lỗi gửi không làm hỏng workflow chính (job riêng, `continue-on-error`), nhưng in mã trạng thái.
 4. **[operator]** Đặt secret và biến trong repo blog; commit và mở PR trong repo blog theo quy trình của repo đó (CI chặn file ngoài bài trên nhánh `agent/*`, nên thay đổi đi trên nhánh thường).

@@ -9,7 +9,7 @@ dependencies: []
 
 # Phase 9: Tích hợp Hermes và bộ sinh từ vựng
 
-Bên gửi thật S3 và S2 (PRD §5). Sửa `~/.hermes` là **[operator]**. Bắt đầu khi operator đã trả lời câu hỏi 3 và 4; không cần Mac mini.
+Bên gửi thật S3 và S2 (PRD §5). Sửa `~/.hermes` là **[operator]**. Bắt đầu khi operator đã trả lời câu hỏi 3 và 4.
 
 ## Goal
 

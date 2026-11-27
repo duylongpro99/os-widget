@@ -4,7 +4,7 @@ title: "Tuần theo dõi mức dùng và đóng Giai đoạn 5"
 status: pending
 priority: P1
 effort: "3h"
-dependencies: [4, 7, 8, 9, 11, 12]
+dependencies: [4, 8, 9, 11, 12]
 ---
 
 # Phase 13: Tuần theo dõi mức dùng và đóng Giai đoạn 5
@@ -13,12 +13,12 @@ dependencies: [4, 7, 8, 9, 11, 12]
 
 ## Goal
 
-Kết luận PRD §10.7 từ một tuần chạy thật với hai máy và ba bên gửi, rồi ghi kết quả Giai đoạn 5 vào docs và đóng plan.
+Kết luận PRD §10.7 từ một tuần chạy thật trên MacBook với ba bên gửi, rồi ghi kết quả Giai đoạn 5 vào docs và đóng plan.
 
 ## Context
 
 - `scripts/usage-report.sh` và `reports/usage-week.md` (Phase 4) có các hàng đọc mỗi ngày.
-- Tuần chính thức bắt đầu ngày Mac mini cài xong và ba bên gửi đã nối (Phase 7, 8, 9), theo câu hỏi 6.
+- Tuần chính thức bắt đầu ngày blog và Hermes đã nối (Phase 8, 9; `vocab_tick` đã chạy), không chờ Mac mini (D42).
 - Kết quả các phase khác ở `reports/` của plan này.
 
 ## Requirements
@@ -26,7 +26,7 @@ Kết luận PRD §10.7 từ một tuần chạy thật với hai máy và ba b�
 1. Đủ 7 hàng ngày liên tiếp trong `usage-week.md` (chạy bù ngày thiếu nếu dữ liệu Cloudflare còn); chép tay Realtime và egress từ trang Usage.
 2. Kết luận: mọi ngày dưới hạn mức và `exceeded_cpu` bằng 0 là đạt; ghi ngày cao nhất của mỗi số và tỉ lệ so với hạn mức; project Supabase không bị tạm dừng trong tuần.
 3. Nếu một ngày `WARN` hoặc `FAIL`: dừng và hỏi (plan "Stop and ask").
-4. Cập nhật `docs/roadmap.md` (mục "Kết quả" của Giai đoạn 5 với bảng bảy tiêu chí trên hai máy, hàng A của Giai đoạn 0, xoá dòng "Còn chờ" của Giai đoạn 2, "Hoãn sang Giai đoạn 5" của Giai đoạn 3), `docs/architecture.md` (§8 mức dùng đo được, §9 kết quả A và trạng thái báo lỗi, phát âm khi `audio_url` bị bỏ), `docs/prd.md` (trạng thái tài liệu).
+4. Cập nhật `docs/roadmap.md` (mục "Kết quả" của Giai đoạn 5 với bảng bảy tiêu chí trên MacBook và phần không còn được chứng minh vì bỏ máy thứ hai, hàng A của Giai đoạn 0; phần ghi chú về máy thứ hai đã làm ở Phase 12), `docs/architecture.md` (§8 mức dùng đo được, §9 kết quả A và trạng thái báo lỗi, phát âm khi `audio_url` bị bỏ), `docs/prd.md` (trạng thái tài liệu).
 5. Đặt `status: completed` cho plan và mọi phase đã xong; ghi phần còn mở (nếu có) vào plan.md.
 
 ## Files
@@ -44,12 +44,12 @@ Kết luận PRD §10.7 từ một tuần chạy thật với hai máy và ba b�
 
 ## Validation
 
-- Bảng bảy tiêu chí trong roadmap có bằng chứng cho cả hai máy, mỗi ô trỏ tới báo cáo.
+- Bảng bảy tiêu chí trong roadmap có bằng chứng trên MacBook, mỗi ô trỏ tới báo cáo; phần không chứng minh được ghi rõ.
 - `git grep -n "Hoãn sang Giai đoạn 5\|Còn chờ" docs/roadmap.md` chỉ còn những gì cố ý để lại, có lý do.
 
 ## Risks
 
-- Tuần bị gián đoạn (Mac mini tắt nhiều ngày): kéo dài tuần, không tính ngày thiếu một máy.
+- Tuần bị gián đoạn (MacBook tắt hoặc một bên gửi ngừng nhiều ngày): kéo dài tuần, không tính ngày thiếu.
 
 ## Rollback
 

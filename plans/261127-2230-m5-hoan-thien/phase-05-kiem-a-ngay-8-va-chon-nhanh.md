@@ -43,7 +43,7 @@ Có kết quả kiểm ngày 8 của thử nghiệm A và chọn một nhánh �
 - [ ] Yêu cầu 1 và 2; ghi đầu ra.
 - [ ] Chọn nhánh; làm yêu cầu 4 nếu cần.
 - [ ] Checklist 10.
-- [ ] Báo supervisor nhánh đã chọn, vì Phase 6 và 7 theo nhánh đó.
+- [ ] Báo supervisor nhánh đã chọn, vì Phase 6 cài lại MacBook theo nhánh đó.
 
 ## Validation
 

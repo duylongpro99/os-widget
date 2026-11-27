@@ -21,7 +21,7 @@ Người dùng thấy ngay trên icon, menu và danh sách khi server không ph�
 - `Sync/SyncEngine.swift`: `handle(_:)` chỉ ghi `sync.auth_failed`, `sync.retry`, `sync.not_configured`, `sync.failed`; vòng thành công không báo gì ra ngoài. Hàng đợi dừng ở 401 và 403 (architecture §6).
 - `Sync/Triggers.swift`: `SystemTriggers` có `NWPathMonitor`, biết máy có mạng hay không.
 - `App/SyncWiring.swift` nối engine với app; `App/MenuBar/MenuBarController.swift` vẽ icon và dấu báo; `App/MenuBar/StatusMenu.swift` là menu chuột phải; `App/MenuBar/ItemListView.swift` là danh sách; `App/Settings/SettingsWindow.swift` là cửa sổ Cài đặt.
-- Ngưỡng và câu chữ theo câu hỏi 7 của plan.
+- Ngưỡng và câu chữ theo câu hỏi 7 của plan (D43 "A"). Circuit breaker và giới hạn tần suất (cũng D43) nằm ở Phase 7, mở sau phase này vì cùng sửa `SyncEngine.swift`; `SyncStatus` phải chừa chỗ để Phase 7 báo circuit mở như `serverUnreachable`.
 
 ## Requirements
 
