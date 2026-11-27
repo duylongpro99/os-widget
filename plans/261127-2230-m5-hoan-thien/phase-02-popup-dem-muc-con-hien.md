@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: "Popup \"+N\" chỉ đếm mục còn hiện"
-status: pending
+status: completed
 priority: P2
 effort: "2h"
 dependencies: []
