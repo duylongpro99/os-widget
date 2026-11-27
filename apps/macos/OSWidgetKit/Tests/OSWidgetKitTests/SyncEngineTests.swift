@@ -245,7 +245,8 @@ struct SyncEngineTests {
 
     // MARK: Status
 
-    @Test func refusedTokenPublishesAuthFailedAndLogsTheStateOnceOverTwoRounds() async {
+    @Test(.timeLimit(.minutes(1)))
+    func refusedTokenPublishesAuthFailedAndLogsTheStateOnceOverTwoRounds() async {
         let item = Self.item("a")
         server.publish(item)
         let store = syncedStore(items: [item])
