@@ -18,7 +18,7 @@ use envelope::VocabBody;
 use serde_json::{Value, json};
 
 use crate::{BookArgs, Report, WordsArgs, read_input, resolve_server, resolve_token, snippet};
-use dictionary::{Dictionary, Fetched};
+use dictionary::{AudioProbe, Dictionary, Fetched};
 
 pub const DEFAULT_ORIGIN: &str = "dictionaryapi.dev";
 
@@ -113,10 +113,12 @@ fn interpret_batch_response(status: u16, body: &str) -> Result<u64, Report> {
 
 /// Looks every word up, reports each on `progress`, and sends the valid ones
 /// unless `target` is `None` (a dry run). A word with an entry in `contexts` is
-/// stored with that sentence as its context.
+/// stored with that sentence as its context. With an `audio` probe, an audio URL
+/// that does not load as audio is dropped and reported; the word is still stored.
 fn run_words<F, S>(
     list: &WordList,
     dictionary: &mut Dictionary<F, S>,
+    mut audio: Option<&mut dyn AudioProbe>,
     contexts: &HashMap<String, String>,
     origin: &str,
     target: Option<&Target>,
@@ -146,6 +148,12 @@ where
         match looked_up {
             Ok(mut body) => {
                 body.context = contexts.get(word).cloned();
+                if let (Some(url), Some(probe)) = (body.audio_url.as_deref(), audio.as_deref_mut())
+                    && let Err(why) = dictionary.check_audio(url, probe)
+                {
+                    let _ = writeln!(progress, "no audio {word} {why}");
+                    body.audio_url = None;
+                }
                 sink.pending.push((word.clone(), body));
             }
             Err(reason) => {
@@ -272,9 +280,11 @@ pub fn words(args: WordsArgs) -> Report {
 
     let list = parse_word_list(&text);
     let mut dictionary = dictionary::http(&args.dictionary_url);
+    let mut probe = dictionary::http_audio_probe();
     run_words(
         &list,
         &mut dictionary,
+        audio_check(&mut probe, args.keep_audio_unchecked),
         &HashMap::new(),
         origin,
         target.as_ref(),
@@ -312,13 +322,20 @@ pub fn book(args: BookArgs) -> Report {
         };
     }
     let mut dictionary = dictionary::http(&args.dictionary_url);
+    let mut probe = dictionary::http_audio_probe();
     run_candidates(
         found,
         &mut dictionary,
+        audio_check(&mut probe, args.keep_audio_unchecked),
         origin,
         target.as_ref(),
         &mut std::io::stderr(),
     )
+}
+
+/// The probe to check audio URLs with, or none when `--keep-audio-unchecked`.
+fn audio_check(probe: &mut dyn AudioProbe, keep_unchecked: bool) -> Option<&mut dyn AudioProbe> {
+    (!keep_unchecked).then_some(probe)
 }
 
 /// Looks the chosen words up and stores them with their context sentences. A
@@ -327,6 +344,7 @@ pub fn book(args: BookArgs) -> Report {
 fn run_candidates<F, S>(
     found: Vec<book::Candidate>,
     dictionary: &mut Dictionary<F, S>,
+    audio: Option<&mut dyn AudioProbe>,
     origin: &str,
     target: Option<&Target>,
     progress: &mut dyn Write,
@@ -341,7 +359,9 @@ where
     };
     let contexts: HashMap<String, String> =
         found.into_iter().map(|c| (c.word, c.context)).collect();
-    run_words(&list, dictionary, &contexts, origin, target, progress)
+    run_words(
+        &list, dictionary, audio, &contexts, origin, target, progress,
+    )
 }
 
 #[cfg(test)]
@@ -593,6 +613,15 @@ mod tests {
     }
 
     fn run(server: &FakeServer, text: &str, send: bool) -> (Report, String) {
+        run_with_audio(server, text, send, None)
+    }
+
+    fn run_with_audio(
+        server: &FakeServer,
+        text: &str,
+        send: bool,
+        audio: Option<&mut dyn AudioProbe>,
+    ) -> (Report, String) {
         let list = parse_word_list(text);
         let mut dictionary = Dictionary::new(
             &format!("{}/dict", server.url),
@@ -607,6 +636,7 @@ mod tests {
         let report = run_words(
             &list,
             &mut dictionary,
+            audio,
             &HashMap::new(),
             DEFAULT_ORIGIN,
             send.then_some(&target),
@@ -649,6 +679,84 @@ mod tests {
         for word in sent["words"].as_array().unwrap() {
             envelope::parse_vocab(word).unwrap();
         }
+    }
+
+    const SERENDIPITY_AUDIO: &str =
+        "https://api.dictionaryapi.dev/media/pronunciations/en/serendipity-us.mp3";
+
+    /// The audio URL of each word sent to the Worker, by word.
+    fn sent_audio(server: &FakeServer) -> Vec<(String, Option<String>)> {
+        let sent: Value = serde_json::from_str(&server.posts()[0].body).unwrap();
+        sent["words"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|w| {
+                (
+                    w["word"].as_str().unwrap().to_owned(),
+                    w.get("audio_url")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_word_whose_audio_answers_403_is_stored_without_audio_url() {
+        let server = worker_and_dictionary(200, None);
+        let mut asked = Vec::new();
+        let mut probe = |url: &str| {
+            asked.push(url.to_owned());
+            Ok((403, "text/html; charset=UTF-8".to_owned()))
+        };
+        let (report, progress) =
+            run_with_audio(&server, "serendipity\nbenevolent\n", true, Some(&mut probe));
+
+        assert_eq!(report.stdout.as_deref(), Some("stored 2, skipped 0"));
+        assert_eq!(
+            progress,
+            "no audio serendipity audio HTTP 403 text/html; charset=UTF-8\nok serendipity\nok benevolent\n"
+        );
+        assert_eq!(
+            sent_audio(&server),
+            [("serendipity".into(), None), ("benevolent".into(), None)]
+        );
+        // Only the word that has audio is checked.
+        assert_eq!(asked, [SERENDIPITY_AUDIO]);
+        let sent: Value = serde_json::from_str(&server.posts()[0].body).unwrap();
+        for word in sent["words"].as_array().unwrap() {
+            envelope::parse_vocab(word).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_word_whose_audio_answers_206_audio_keeps_its_audio_url() {
+        let server = worker_and_dictionary(200, None);
+        let mut probe = |_: &str| Ok((206, "audio/mpeg".to_owned()));
+        let (report, progress) = run_with_audio(&server, "serendipity\n", true, Some(&mut probe));
+
+        assert_eq!(report.stdout.as_deref(), Some("stored 1, skipped 0"));
+        assert_eq!(progress, "ok serendipity\n");
+        assert_eq!(
+            sent_audio(&server),
+            [("serendipity".into(), Some(SERENDIPITY_AUDIO.into()))]
+        );
+    }
+
+    #[test]
+    fn keeping_audio_unchecked_sends_the_url_without_trying_it() {
+        let mut probe = |_: &str| -> dictionary::Probed { panic!("audio was checked") };
+        assert!(audio_check(&mut probe, true).is_none());
+        assert!(audio_check(&mut probe, false).is_some());
+
+        let server = worker_and_dictionary(200, None);
+        let (report, _) = run_with_audio(&server, "serendipity\n", true, None);
+        assert_eq!(report.stdout.as_deref(), Some("stored 1, skipped 0"));
+        assert_eq!(
+            sent_audio(&server),
+            [("serendipity".into(), Some(SERENDIPITY_AUDIO.into()))]
+        );
     }
 
     #[test]
@@ -830,6 +938,7 @@ mod tests {
         let report = run_candidates(
             found,
             &mut dictionary,
+            None,
             "A Small Sample",
             send.then_some(&target),
             &mut progress,
@@ -924,6 +1033,7 @@ mod tests {
             server: None,
             dry_run: true,
             lookup: false,
+            keep_audio_unchecked: false,
         });
 
         assert_eq!(report.code, 0, "{report:?}");
@@ -949,6 +1059,7 @@ mod tests {
             server: None,
             dry_run: true,
             lookup: false,
+            keep_audio_unchecked: false,
         }
     }
 

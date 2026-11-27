@@ -110,6 +110,11 @@ struct BookArgs {
     /// sent, still without calling the server.
     #[arg(long, requires = "dry_run")]
     lookup: bool,
+
+    /// Keep each word's audio URL without first checking that it loads as audio
+    /// (for tests, or when the network is slow).
+    #[arg(long)]
+    keep_audio_unchecked: bool,
 }
 
 #[derive(Debug, Args)]
@@ -134,6 +139,11 @@ struct WordsArgs {
     /// calling the server or needing a token.
     #[arg(long)]
     dry_run: bool,
+
+    /// Keep each word's audio URL without first checking that it loads as audio
+    /// (for tests, or when the network is slow).
+    #[arg(long)]
+    keep_audio_unchecked: bool,
 }
 
 #[derive(Debug, Args)]
@@ -742,6 +752,7 @@ mod tests {
         );
         assert_eq!(args.server, None);
         assert!(!args.dry_run);
+        assert!(!args.keep_audio_unchecked);
     }
 
     #[test]
@@ -755,8 +766,10 @@ mod tests {
             "--server",
             "https://s.example",
             "--dry-run",
+            "--keep-audio-unchecked",
         ])
         .unwrap();
+        assert!(args.keep_audio_unchecked);
         assert_eq!(args.path, "-");
         assert_eq!(args.origin, "my-list");
         assert_eq!(args.dictionary_url, "http://localhost:9/en");
@@ -792,6 +805,7 @@ mod tests {
         );
         assert_eq!(args.server, None);
         assert!(!args.dry_run && !args.lookup);
+        assert!(!args.keep_audio_unchecked);
     }
 
     #[test]
@@ -810,8 +824,10 @@ mod tests {
             "https://s.example",
             "--dry-run",
             "--lookup",
+            "--keep-audio-unchecked",
         ])
         .unwrap();
+        assert!(args.keep_audio_unchecked);
         assert_eq!(args.path, "-");
         assert_eq!((args.max, args.min_length), (10, 7));
         assert_eq!(args.dictionary_url, "http://localhost:9/en");
