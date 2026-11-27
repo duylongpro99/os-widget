@@ -38,12 +38,18 @@ struct ItemListView: View {
 
     let store: ItemStore
     let model: ItemListModel
+    let syncStatus: SyncStatusModel
+    let openSettings: () -> Void
 
     var body: some View {
         let items = store.visibleItems
         VStack(spacing: 0) {
             header
             Divider()
+            if let status = syncStatus.status, let message = status.message(now: Date()) {
+                SyncStatusBanner(status: status, message: message, openSettings: openSettings)
+                Divider()
+            }
             if items.isEmpty {
                 Text("Chưa có mục nào")
                     .foregroundStyle(.secondary)
@@ -76,6 +82,42 @@ struct ItemListView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+    }
+}
+
+/// The sync status under the list header when it is not ok.
+private struct SyncStatusBanner: View {
+    let status: SyncStatus
+    let message: String
+    let openSettings: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol)
+                .foregroundStyle(status.isWarning ? Color.orange : Color.secondary)
+                .accessibilityHidden(true)
+            Text(message)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if status.needsSettings {
+                Button("Mở Cài đặt…", action: openSettings)
+                    .buttonStyle(.link)
+                    .font(.caption)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(status.isWarning ? Color.orange.opacity(0.12) : Color.secondary.opacity(0.08))
+    }
+
+    private var symbol: String {
+        switch status {
+        case .offline: "wifi.slash"
+        case .notConfigured: "gearshape"
+        case .ok, .serverUnreachable, .authFailed: "exclamationmark.triangle.fill"
+        }
     }
 }
 

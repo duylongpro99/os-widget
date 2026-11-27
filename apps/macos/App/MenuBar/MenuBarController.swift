@@ -9,7 +9,9 @@ extension Notification.Name {
 }
 
 /// Owns the menu bar icon. A left click toggles the item list in a popover; a right click (or
-/// control-click) opens the status menu. The icon shows `tray.full` while there are unread items.
+/// control-click) opens the status menu. The icon shows `tray.full` while there are unread items, and a
+/// warning triangle (filled while there are unread items) while the server is unreachable or refuses the
+/// token.
 @MainActor
 final class MenuBarController: NSObject, NSPopoverDelegate {
     private let environment: AppEnvironment
@@ -17,7 +19,8 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     private let popover = NSPopover()
     private let listModel = ItemListModel()
     private lazy var settingsWindow = SettingsWindowController(env: environment)
-    private lazy var statusMenu = StatusMenu(store: environment.store) { [weak self] in
+    private let syncStatus = SyncWiring.status
+    private lazy var statusMenu = StatusMenu(store: environment.store, status: { [syncStatus] in syncStatus.status }) { [weak self] in
         self?.settingsWindow.show()
     }
     private var lastAnnouncementSerial: Int?
@@ -39,7 +42,12 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         popover.behavior = .transient
         popover.animates = false
         popover.delegate = self
-        let hosting = NSHostingController(rootView: ItemListView(store: env.store, model: listModel))
+        let hosting = NSHostingController(rootView: ItemListView(
+            store: env.store,
+            model: listModel,
+            syncStatus: syncStatus,
+            openSettings: { [weak self] in self?.openSettingsFromList() }
+        ))
         hosting.sizingOptions = .preferredContentSize
         popover.contentViewController = hosting
 
@@ -114,6 +122,14 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         popover.performClose(nil)
     }
 
+    private func openSettingsFromList() {
+        if popover.isShown {
+            log.info("list.closed reason=open_settings")
+            popover.performClose(nil)
+        }
+        settingsWindow.show()
+    }
+
     func popoverDidClose(_ notification: Notification) {
         if let outsideClickMonitor {
             NSEvent.removeMonitor(outsideClickMonitor)
@@ -124,16 +140,18 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
 
     // MARK: - Store observation
 
-    /// Re-renders the icon when the unread count changes, and highlights items announced while the list
-    /// is open. Observation fires once per registration, so each change registers again.
+    /// Re-renders the icon when the unread count or the sync status changes, and highlights items
+    /// announced while the list is open. Observation fires once per registration, so each change
+    /// registers again.
     private func observeStore() {
         let store = environment.store
-        let (unread, announcement) = withObservationTracking {
-            (store.unreadCount, store.announcement)
+        let syncStatus = syncStatus
+        let (unread, announcement, status) = withObservationTracking {
+            (store.unreadCount, store.announcement, syncStatus.status)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeStore() }
         }
-        updateIcon(hasUnread: unread > 0)
+        updateIcon(hasUnread: unread > 0, status: status)
         if let announcement, announcement.serial != lastAnnouncementSerial {
             lastAnnouncementSerial = announcement.serial
             if popover.isShown {
@@ -142,12 +160,23 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         }
     }
 
-    private func updateIcon(hasUnread: Bool) {
+    private func updateIcon(hasUnread: Bool, status: SyncStatus?) {
         guard let button = statusItem.button else { return }
-        let image = NSImage(
-            systemSymbolName: hasUnread ? "tray.full" : "tray",
-            accessibilityDescription: hasUnread ? "OS Widget, có mục chưa đọc" : "OS Widget"
-        )
+        let warning = status?.isWarning == true
+        let symbol = switch (warning, hasUnread) {
+        case (true, true): "exclamationmark.triangle.fill"
+        case (true, false): "exclamationmark.triangle"
+        case (false, true): "tray.full"
+        case (false, false): "tray"
+        }
+        var description = ["OS Widget"]
+        if warning, let message = status?.message(now: Date()) {
+            description.append(message)
+        }
+        if hasUnread {
+            description.append("có mục chưa đọc")
+        }
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: description.joined(separator: ", "))
         image?.isTemplate = true
         button.image = image
     }

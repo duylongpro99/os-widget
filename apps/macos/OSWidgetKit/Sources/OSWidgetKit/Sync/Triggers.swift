@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import Network
 import Observation
+import Synchronization
 
 /// Watches the store's action queue and calls `onNewAction` when it gains an action that was not there
 /// before, so a read or delete is sent at once. Actions only being removed (a round draining the queue)
@@ -48,8 +49,25 @@ public final class QueueWatcher {
     }
 }
 
+/// Whether the Mac has a network path, as the path monitor of `SystemTriggers` last saw it. Counts as up
+/// until the monitor reports, so a missing report never shows the app as offline.
+public final class NetworkState: Sendable {
+    private let up = Mutex(true)
+
+    public init() {}
+
+    public var isUp: Bool {
+        up.withLock { $0 }
+    }
+
+    func set(up value: Bool) {
+        up.withLock { $0 = value }
+    }
+}
+
 /// System events that call for a sync: the Mac waking up, the network coming back, and a fallback poll
-/// every five minutes. It also reports when the Mac is about to sleep so the Realtime socket can close.
+/// every five minutes. It also reports when the Mac is about to sleep so the Realtime socket can close,
+/// and keeps `network` up to date.
 @MainActor
 public final class SystemTriggers {
     public static let pollInterval: Duration = .seconds(5 * 60)
@@ -59,6 +77,7 @@ public final class SystemTriggers {
     /// Called with how long the Mac slept, in seconds.
     private let onDidWake: @MainActor (TimeInterval) -> Void
     private let pollInterval: Duration
+    private let network: NetworkState
 
     private var observers: [NSObjectProtocol] = []
     private var pathMonitor: NWPathMonitor?
@@ -67,11 +86,13 @@ public final class SystemTriggers {
 
     public init(
         pollInterval: Duration = SystemTriggers.pollInterval,
+        network: NetworkState = NetworkState(),
         onSync: @escaping @MainActor () -> Void,
         onWillSleep: @escaping @MainActor () -> Void,
         onDidWake: @escaping @MainActor (TimeInterval) -> Void
     ) {
         self.pollInterval = pollInterval
+        self.network = network
         self.onSync = onSync
         self.onWillSleep = onWillSleep
         self.onDidWake = onDidWake
@@ -89,8 +110,10 @@ public final class SystemTriggers {
 
         let monitor = NWPathMonitor()
         let last = PathState()
+        let network = network
         monitor.pathUpdateHandler = { [weak self] path in
             let satisfied = path.status == .satisfied
+            network.set(up: satisfied)
             // The first update reports the state at start; only a later change to satisfied triggers.
             let cameBack = last.wasSatisfied == false && satisfied
             last.wasSatisfied = satisfied

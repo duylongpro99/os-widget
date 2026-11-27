@@ -32,6 +32,9 @@ public struct SyncLog: Sendable {
 /// Rounds never overlap: a request that arrives during a round makes exactly one more round run after
 /// it. A round that fails for lack of network or a server error is retried after 2, 4, 8 … up to 60
 /// seconds; any other trigger runs a round straight away.
+///
+/// After every round the engine works out a `SyncStatus` and publishes it on `statuses`, logging
+/// `sync.status` when the state changes.
 public actor SyncEngine {
     /// How far before the cursor a fetch starts, to catch events committed out of `seq` order.
     public static let eventLookback: Int64 = 20
@@ -42,6 +45,14 @@ public actor SyncEngine {
     private let now: @Sendable () -> Date
     private let sleep: @Sendable (Duration) async throws -> Void
     private let log: SyncLog
+    private let networkUp: @Sendable () -> Bool
+    private let statusContinuation: AsyncStream<SyncStatus>.Continuation
+
+    /// The status after every round, newest kept when nobody reads. Meant for one reader.
+    public nonisolated let statuses: AsyncStream<SyncStatus>
+    /// The status after the last round, `nil` until a round gave one.
+    public var status: SyncStatus? { tracking.status }
+    private var tracking = SyncStatus.Tracking()
 
     private var running = false
     private var rerunRequested = false
@@ -56,13 +67,20 @@ public actor SyncEngine {
         store: ItemStore,
         now: @escaping @Sendable () -> Date = { Date() },
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
-        log: SyncLog = .system
+        log: SyncLog = .system,
+        networkUp: @escaping @Sendable () -> Bool = { true }
     ) {
         self.api = api
         self.store = store
         self.now = now
         self.sleep = sleep
         self.log = log
+        self.networkUp = networkUp
+        (statuses, statusContinuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+    }
+
+    deinit {
+        statusContinuation.finish()
     }
 
     /// Runs a round, or, when one is running, makes one more round run after it and returns at once.
@@ -105,6 +123,7 @@ public actor SyncEngine {
                 log("sync.not_configured")
                 loggedNotConfigured = true
             }
+            record(.failure(.notConfigured))
             return
         }
         loggedNotConfigured = false
@@ -116,9 +135,24 @@ public actor SyncEngine {
             try await reconcileIfDue()
             await announce(fresh)
             retryBackoff.reset()
+            record(.success)
         } catch {
             handle(error)
+            record(.failure(error))
         }
+    }
+
+    // MARK: - Status
+
+    /// Updates the status after a round, logs it when its state changed, and publishes it.
+    private func record(_ outcome: SyncStatus.Outcome) {
+        let previous = tracking.status
+        tracking = SyncStatus.next(current: tracking, outcome: outcome, networkUp: networkUp(), now: now())
+        guard let status = tracking.status else { return }
+        if previous?.logName != status.logName {
+            log("sync.status state=\(status.logName)")
+        }
+        statusContinuation.yield(status)
     }
 
     /// Sends the queued actions oldest first. Stops at the first action that cannot be sent now.
