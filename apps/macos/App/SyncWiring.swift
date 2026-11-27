@@ -87,9 +87,11 @@ private final class SyncRuntime {
         let realtime = realtime
 
         listenTask = Task { await engine.listen(to: realtime) }
+        // Holding the stream rather than the engine lets the loop end when the engine goes away.
         let status = status
+        let statuses = engine.statuses
         statusTask = Task {
-            for await update in engine.statuses {
+            for await update in statuses {
                 status.update(update)
             }
         }

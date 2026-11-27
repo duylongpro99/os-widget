@@ -282,6 +282,16 @@ struct SyncEngineTests {
         #expect(await engine.status == .ok(lastSuccess: clock.now))
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func theStatusStreamEndsWhenTheEngineGoesAway() async {
+        var engine: SyncEngine? = makeEngine(syncedStore())
+        let statuses = engine?.statuses
+        engine = nil
+        var published = statuses?.makeAsyncIterator()
+
+        #expect(await published?.next() == nil)
+    }
+
     // MARK: Reconciliation
 
     @Test func reconcileRunsAfterTheEventFetchOnceSixHoursPassed() async {
