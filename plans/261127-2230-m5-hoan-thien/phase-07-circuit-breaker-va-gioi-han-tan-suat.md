@@ -1,7 +1,7 @@
 ---
 phase: 7
 title: "Circuit breaker và giới hạn tần suất khi server lỗi"
-status: pending
+status: completed
 priority: P1
 effort: "4h"
 dependencies: [1]
