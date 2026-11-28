@@ -74,7 +74,7 @@ Thêm: app báo rõ khi server không phản hồi và khi token sai, có circui
 | 1 | [App báo lỗi server và token](./phase-01-bao-loi-server-va-token.md) | Completed | MacBook, bắt đầu ngay | Không |
 | 2 | [Popup "+N" chỉ đếm mục còn hiện](./phase-02-popup-dem-muc-con-hien.md) | Completed | MacBook, bắt đầu ngay | Không |
 | 3 | [`audio_url` không tải được](./phase-03-audio-url-khong-tai-duoc.md) | Completed | MacBook, bắt đầu ngay; bước live **[operator]** | Không |
-| 4 | [Script theo dõi mức dùng và đọc nền](./phase-04-theo-doi-muc-dung.md) | Pending | MacBook, bắt đầu ngay; token đọc **[operator]** | Không |
+| 4 | [Script theo dõi mức dùng và đọc nền](./phase-04-theo-doi-muc-dung.md) | In progress | MacBook, bắt đầu ngay; token đọc **[operator]** | Không |
 | 5 | [Kiểm A ngày 8, checklist 10 và chọn nhánh cài](./phase-05-kiem-a-ngay-8-va-chon-nhanh.md) | Pending | MacBook, **[operator]**, ngày 2026-11-30 | 2026-11-30 |
 | 6 | [Cài lại MacBook và kiểm báo lỗi, circuit breaker, "+N"](./phase-06-cai-lai-macbook.md) | Pending | MacBook, **[operator]** | 1, 2, 5, 7 |
 | 7 | [Circuit breaker và giới hạn tần suất khi server lỗi](./phase-07-circuit-breaker-va-gioi-han-tan-suat.md) | Pending | MacBook | 1 (cùng `SyncEngine.swift`) |
