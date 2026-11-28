@@ -11,7 +11,7 @@
 #   CLOUDFLARE_API_TOKEN   Keychain service os-widget-usage, account cloudflare-api-token
 #                          (an API token with Account Analytics: Read)
 #   CLOUDFLARE_ACCOUNT_ID  optional; Keychain service os-widget-usage, account cloudflare-account-id.
-#                          When neither exists it is read from GET /accounts with the token, and the
+#                          When neither exists it is read through GraphQL with the token, and the
 #                          token must see exactly one account.
 #   SUPABASE_DB_URL        Keychain service os-widget-supabase-db, account postgres
 #                          (read-only session). The item may hold a Postgres URI or just the
@@ -164,11 +164,14 @@ echo "database: $db_bytes bytes (limit $db_limit); rows items=$items_n events=$e
   printf 'Authorization: Bearer %s\n' "$CLOUDFLARE_API_TOKEN" >"$tmp/hdr"
   printf 'Content-Type: application/json\n' >>"$tmp/hdr")
 if [[ -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
-  code=$(curl -s -o "$tmp/accounts.json" -w '%{http_code}' -H @"$tmp/hdr" https://api.cloudflare.com/client/v4/accounts) || code=000
-  [[ "$code" == 200 ]] || { echo "Cloudflare GET /accounts returned HTTP $code; check the token" >&2; exit 1; }
-  n_accounts=$(jq '.result | length' "$tmp/accounts.json")
-  [[ "$n_accounts" == 1 ]] || { echo "the token sees $n_accounts Cloudflare accounts, expected exactly 1: set CLOUDFLARE_ACCOUNT_ID" >&2; exit 1; }
-  CLOUDFLARE_ACCOUNT_ID=$(jq -r '.result[0].id' "$tmp/accounts.json")
+  # An Account Analytics token cannot list accounts over the REST API, but GraphQL lists the ones it reads.
+  echo '{"query":"{viewer{accounts{accountTag}}}"}' >"$tmp/acct-body"
+  code=$(curl -s -o "$tmp/accounts.json" -w '%{http_code}' -X POST -H @"$tmp/hdr" --data @"$tmp/acct-body" \
+    https://api.cloudflare.com/client/v4/graphql) || code=000
+  [[ "$code" == 200 ]] || { echo "Cloudflare GraphQL (account lookup) returned HTTP $code; check the token" >&2; exit 1; }
+  n_accounts=$(jq '.data.viewer.accounts | length' "$tmp/accounts.json" 2>/dev/null || echo 0)
+  [[ "$n_accounts" == 1 ]] || { echo "the token reads $n_accounts Cloudflare accounts, expected exactly 1: set CLOUDFLARE_ACCOUNT_ID" >&2; exit 1; }
+  CLOUDFLARE_ACCOUNT_ID=$(jq -r '.data.viewer.accounts[0].accountTag' "$tmp/accounts.json")
 fi
 (umask 077
   jq -cn --arg acct "$CLOUDFLARE_ACCOUNT_ID" --arg script "$worker" --arg s "${date}T00:00:00Z" --arg e "${next}T00:00:00Z" '
