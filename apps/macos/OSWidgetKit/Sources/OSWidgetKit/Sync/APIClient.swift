@@ -21,13 +21,28 @@ public enum APIError: Error, Equatable, Sendable {
     case status(Int)
     /// The response body is not what the API returns.
     case decoding
+    /// The server answered 429 or 503 and said, with `Retry-After`, how many seconds to wait.
+    case throttled(status: Int, retryAfter: TimeInterval)
 
     /// True for failures worth retrying soon: no response, a server error, a timeout or a rate limit.
     public var isTemporary: Bool {
         switch self {
-        case .network: true
+        case .network, .throttled: true
         case .status(let code): code == 408 || code == 429 || code >= 500
         case .notConfigured, .decoding: false
+        }
+    }
+
+    /// How long the server asked to wait, for a 429 or 503 that said so.
+    public var retryAfter: TimeInterval? {
+        if case .throttled(_, let seconds) = self { seconds } else { nil }
+    }
+
+    /// The status code the server answered with, if it answered.
+    public var statusCode: Int? {
+        switch self {
+        case .status(let code), .throttled(let code, _): code
+        case .notConfigured, .network, .decoding: nil
         }
     }
 
@@ -83,17 +98,21 @@ public struct APIClient: Sendable {
         }
     }
 
-    /// `PATCH /items/{id}` with `{"read": read}`. Returns the status code, whatever it is.
+    /// `PATCH /items/{id}` with `{"read": read}`. Returns the status code, whatever it is, except a
+    /// throttling answer with `Retry-After`, which throws.
     public func patchRead(id: String, read: Bool) async throws(APIError) -> Int {
         let body = Data(#"{"read":\#(read)}"#.utf8)
         return try await send(method: "PATCH", path: ["items", id], body: body).status
     }
 
-    /// `DELETE /items/{id}`. Returns the status code, whatever it is.
+    /// `DELETE /items/{id}`. Returns the status code, whatever it is, except a throttling answer with
+    /// `Retry-After`, which throws.
     public func delete(id: String) async throws(APIError) -> Int {
         try await send(method: "DELETE", path: ["items", id]).status
     }
 
+    /// Sends one request. A 429 or 503 with a `Retry-After` in seconds throws `.throttled`, whatever the
+    /// call; any other response is returned.
     private func send(method: String, path: [String], query: [URLQueryItem] = [], body: Data? = nil) async throws(APIError) -> HTTPResponse {
         guard let credentials = credentials() else { throw .notConfigured }
         var url = credentials.workerURL
@@ -112,10 +131,15 @@ public struct APIClient: Sendable {
             request.httpBody = body
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
+        let response: HTTPResponse
         do {
-            return try await transport.send(request)
+            response = try await transport.send(request)
         } catch {
             throw .network
         }
+        if response.status == 429 || response.status == 503, let retryAfter = response.retryAfter {
+            throw .throttled(status: response.status, retryAfter: retryAfter)
+        }
+        return response
     }
 }

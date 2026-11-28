@@ -33,6 +33,11 @@ public struct SyncLog: Sendable {
 /// it. A round that fails for lack of network or a server error is retried after 2, 4, 8 … up to 60
 /// seconds; any other trigger runs a round straight away.
 ///
+/// A `CircuitBreaker` stops calling a failing server: once it opens, no round runs, whatever triggers
+/// it, until its pause ends and one trial round runs; a refused token blocks rounds until the settings
+/// change, apart from a trial every 30 minutes. A `RequestBudget` caps the requests: a round that runs
+/// out stops before the next request and runs again once a token is back, keeping every queued action.
+///
 /// After every round the engine works out a `SyncStatus` and publishes it on `statuses`, logging
 /// `sync.status` when the state changes.
 public actor SyncEngine {
@@ -46,6 +51,7 @@ public actor SyncEngine {
     private let sleep: @Sendable (Duration) async throws -> Void
     private let log: SyncLog
     private let networkUp: @Sendable () -> Bool
+    private let jitter: @Sendable () -> Double
     private let statusContinuation: AsyncStream<SyncStatus>.Continuation
 
     /// The status after every round, newest kept when nobody reads. Meant for one reader.
@@ -61,6 +67,15 @@ public actor SyncEngine {
     private var retryBackoff = ReconnectPolicy(initial: .seconds(2), maximum: .seconds(60))
     /// Bumped by every round, so a retry scheduled before it no longer fires.
     private var retryGeneration = 0
+    private var breaker = CircuitBreaker()
+    private var budget: RequestBudget
+
+    /// Why a round stopped early.
+    private enum RoundStop: Error {
+        case api(APIError)
+        /// The request budget is spent; a token is back after this many seconds.
+        case rateLimited(TimeInterval)
+    }
 
     public init(
         api: APIClient,
@@ -68,7 +83,9 @@ public actor SyncEngine {
         now: @escaping @Sendable () -> Date = { Date() },
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         log: SyncLog = .system,
-        networkUp: @escaping @Sendable () -> Bool = { true }
+        networkUp: @escaping @Sendable () -> Bool = { true },
+        jitter: @escaping @Sendable () -> Double = CircuitBreaker.randomJitter,
+        budget: RequestBudget = RequestBudget()
     ) {
         self.api = api
         self.store = store
@@ -76,6 +93,8 @@ public actor SyncEngine {
         self.sleep = sleep
         self.log = log
         self.networkUp = networkUp
+        self.jitter = jitter
+        self.budget = budget
         (statuses, statusContinuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
@@ -108,6 +127,28 @@ public actor SyncEngine {
         reconcileRequested = true
     }
 
+    /// The Worker URL or the token changed: whatever made the server fail or refuse may be fixed, so the
+    /// circuit closes and the retry backoff starts over. The caller runs a round after.
+    public func settingsChanged() {
+        updateBreaker { $0.reset() }
+        retryBackoff.reset()
+    }
+
+    /// The Mac woke from sleep: failures from before the sleep no longer count toward opening the circuit
+    /// or toward reporting the server unreachable, so a round failing while the network comes back up
+    /// does not raise a warning at once. An open circuit keeps its pause.
+    public func didWake() {
+        breaker.didWake()
+        tracking.failingSince = nil
+    }
+
+    /// Runs a round now, as the trial of an open circuit or a blocked token when there is one. For the
+    /// "try again now" button.
+    public func retryNow() async {
+        breaker.allowTrialNow(now: now())
+        await sync()
+    }
+
     /// Triggers a round for every signal until the stream ends.
     public func listen(to signal: some ChangeSignal) async {
         for await _ in signal.signals {
@@ -127,19 +168,62 @@ public actor SyncEngine {
             return
         }
         loggedNotConfigured = false
+        var permission = CircuitBreaker.Permission.run
+        updateBreaker { permission = $0.permission(now: now()) }
+        // While the circuit holds back, the round is skipped: the retry scheduled when it opened runs the
+        // trial, which then fetches whatever the skipped triggers were about.
+        if case .wait = permission {
+            // The status is still published after every round asked for, skipped or not.
+            if let status = tracking.status { statusContinuation.yield(status) }
+            return
+        }
         retryGeneration += 1
         log("sync.start")
-        do throws(APIError) {
+        do throws(RoundStop) {
             try await sendQueue()
             let fresh = try await fetchEvents()
             try await reconcileIfDue()
             await announce(fresh)
             retryBackoff.reset()
+            updateBreaker { $0.recordSuccess() }
             record(.success)
         } catch {
-            handle(error)
-            record(.failure(error))
+            switch error {
+            case .rateLimited(let wait):
+                log("sync.rate_limited wait_ms=\(Int((wait * 1000).rounded(.up)))")
+                scheduleRetry(after: .milliseconds(Int((wait * 1000).rounded(.up))))
+            case .api(let error):
+                let networkUp = networkUp()
+                updateBreaker {
+                    $0.recordFailure(error, retryAfter: error.retryAfter, networkUp: networkUp, now: now(), jitter: jitter())
+                }
+                handle(error)
+                record(.failure(error))
+            }
         }
+    }
+
+    /// Takes a token from the budget, then makes the call.
+    private func request<T>(_ call: () async throws(APIError) -> T) async throws(RoundStop) -> T {
+        if let wait = budget.take(now: now()) {
+            throw .rateLimited(wait)
+        }
+        do {
+            return try await call()
+        } catch {
+            throw .api(error)
+        }
+    }
+
+    // MARK: - Circuit
+
+    /// Changes the breaker and logs `sync.circuit` when its state changed.
+    private func updateBreaker(_ change: (inout CircuitBreaker) -> Void) {
+        let previous = breaker.state
+        change(&breaker)
+        guard breaker.state.logName != previous.logName else { return }
+        let cooldown = breaker.retryAt.map { max(0, Int($0.timeIntervalSince(now()).rounded())) } ?? 0
+        log("sync.circuit state=\(breaker.state.logName) failures=\(breaker.failures) cooldown_s=\(cooldown)")
     }
 
     // MARK: - Status
@@ -148,6 +232,16 @@ public actor SyncEngine {
     private func record(_ outcome: SyncStatus.Outcome) {
         let previous = tracking.status
         tracking = SyncStatus.next(current: tracking, outcome: outcome, networkUp: networkUp(), now: now())
+        switch breaker.state {
+        case .open, .halfOpen:
+            // An open circuit is reported at once, whatever the failing stretch has lasted.
+            let since = tracking.failingSince ?? now()
+            tracking.status = .serverUnreachable(since: since, lastSuccess: tracking.lastSuccess, retryAt: breaker.retryAt)
+        case .closed, .authBlocked:
+            if case .serverUnreachable(let since, let lastSuccess, _) = tracking.status {
+                tracking.status = .serverUnreachable(since: since, lastSuccess: lastSuccess, retryAt: breaker.retryAt)
+            }
+        }
         guard let status = tracking.status else { return }
         if previous?.logName != status.logName {
             log("sync.status state=\(status.logName)")
@@ -156,20 +250,28 @@ public actor SyncEngine {
     }
 
     /// Sends the queued actions oldest first. Stops at the first action that cannot be sent now.
-    private func sendQueue() async throws(APIError) {
+    private func sendQueue() async throws(RoundStop) {
         let actions = await store.queue
         for action in actions {
             let status: Int?
-            do throws(APIError) {
+            do throws(RoundStop) {
                 switch action.operation {
                 case .read(let read):
-                    status = try await api.patchRead(id: action.itemId, read: read)
+                    status = try await request { () async throws(APIError) in try await api.patchRead(id: action.itemId, read: read) }
                 case .delete:
-                    status = try await api.delete(id: action.itemId)
+                    status = try await request { () async throws(APIError) in try await api.delete(id: action.itemId) }
                 }
             } catch {
-                guard error == .network else { throw error }
-                status = nil
+                switch error {
+                case .api(.network):
+                    status = nil
+                case .api(.throttled(let code, _)):
+                    // The action stays queued, as for any 429 or 503.
+                    log("sync.queue_sent id=\(action.itemId) status=\(code)")
+                    throw error
+                default:
+                    throw error
+                }
             }
             let outcome = PendingAction.outcome(for: status)
             await store.complete(action, outcome: outcome)
@@ -178,7 +280,7 @@ public actor SyncEngine {
             }
             switch outcome {
             case .stop, .retry:
-                throw status.map(APIError.status) ?? .network
+                throw .api(status.map(APIError.status) ?? .network)
             case .done, .rejected:
                 continue
             }
@@ -186,7 +288,7 @@ public actor SyncEngine {
     }
 
     /// Brings the store up to date and returns the ids of the items new in this round, in order.
-    private func fetchEvents() async throws(APIError) -> [String] {
+    private func fetchEvents() async throws(RoundStop) -> [String] {
         guard let cursor = await store.cursor else {
             try await fullSync()
             return []
@@ -196,7 +298,8 @@ public actor SyncEngine {
         var firstSeq: Int64?
         var lastSeq: Int64?
         while true {
-            let events = try await api.getEvents(since: since, limit: APIClient.eventPageSize)
+            let from = since
+            let events = try await request { () async throws(APIError) in try await api.getEvents(since: from, limit: APIClient.eventPageSize) }
             guard let pageLast = events.map(\.seq).max() else { break }
             let new = await store.apply(events: events)
             for item in new where !fresh.contains(item.id) {
@@ -213,15 +316,15 @@ public actor SyncEngine {
         return fresh
     }
 
-    private func reconcileIfDue() async throws(APIError) {
+    private func reconcileIfDue() async throws(RoundStop) {
         let lastFullSync = await store.lastFullSyncAt
         let stale = lastFullSync.map { now().timeIntervalSince($0) > Self.reconcileInterval } ?? true
         guard reconcileRequested || stale else { return }
         try await fullSync()
     }
 
-    private func fullSync() async throws(APIError) {
-        let response = try await api.getItems()
+    private func fullSync() async throws(RoundStop) {
+        let response = try await request { () async throws(APIError) in try await api.getItems() }
         await store.replaceAll(items: response.items, seq: response.seq)
         reconcileRequested = false
         log("sync.reconcile items=\(response.items.count)")
@@ -238,17 +341,27 @@ public actor SyncEngine {
 
     // MARK: - Failures
 
+    /// Logs a failed round and schedules the next try: the end of the pause while the circuit is open or
+    /// the token blocked, otherwise the backoff for a temporary error (no sooner than a `Retry-After`).
     private func handle(_ error: APIError) {
         if error.isAuthFailure {
             log("sync.auth_failed")
-        } else if error.isTemporary {
-            let delay = retryBackoff.nextDelay()
-            log("sync.retry in=\(delay.components.seconds)s reason=\(Self.describe(error))")
-            scheduleRetry(after: delay)
         } else if error == .notConfigured {
             log("sync.not_configured")
-        } else {
+        } else if !error.isTemporary {
             log("sync.failed reason=\(Self.describe(error))")
+        }
+        switch breaker.state {
+        case .open(let until), .authBlocked(let until):
+            scheduleRetry(after: .milliseconds(max(0, Int((until.timeIntervalSince(now()) * 1000).rounded(.up)))))
+        case .closed, .halfOpen:
+            guard error.isTemporary else { return }
+            var delay = retryBackoff.nextDelay()
+            if let hold = breaker.holdUntil {
+                delay = max(delay, .seconds(Int(hold.timeIntervalSince(now()).rounded(.up))))
+            }
+            log("sync.retry in=\(delay.components.seconds)s reason=\(Self.describe(error))")
+            scheduleRetry(after: delay)
         }
     }
 
@@ -274,7 +387,7 @@ public actor SyncEngine {
         switch error {
         case .notConfigured: "not_configured"
         case .network: "network"
-        case .status(let code): "status_\(code)"
+        case .status(let code), .throttled(let code, _): "status_\(code)"
         case .decoding: "decoding"
         }
     }

@@ -1,8 +1,9 @@
 import AppKit
 import OSWidgetKit
 
-/// The right-click menu of the menu bar icon: the sync status when it is not ok (with a button to the
-/// settings when the token is refused), popup switches per kind, quiet mode, launch at login, settings
+/// The right-click menu of the menu bar icon: the sync status when it is not ok (with the time of the next
+/// try and a button to try again now while the client holds back, and a button to the settings when the
+/// token is refused), popup switches per kind, quiet mode, launch at login, settings
 /// and quit. It is rebuilt every time it opens, so it always shows the current state.
 @MainActor
 final class StatusMenu: NSObject, NSMenuDelegate {
@@ -12,11 +13,13 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     let menu = NSMenu()
     private let store: ItemStore
     private let status: () -> SyncStatus?
+    private let retryNow: () -> Void
     private let openSettings: () -> Void
 
-    init(store: ItemStore, status: @escaping () -> SyncStatus?, openSettings: @escaping () -> Void) {
+    init(store: ItemStore, status: @escaping () -> SyncStatus?, retryNow: @escaping () -> Void, openSettings: @escaping () -> Void) {
         self.store = store
         self.status = status
+        self.retryNow = retryNow
         self.openSettings = openSettings
         super.init()
         menu.delegate = self
@@ -40,6 +43,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
                 line.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
             }
             menu.addItem(line)
+            if status.offersRetry {
+                menu.addItem(item("Thử lại ngay", #selector(retrySync)))
+            }
             if status.needsSettings {
                 menu.addItem(item("Mở Cài đặt…", #selector(showSettings)))
             }
@@ -88,6 +94,10 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     @objc private func toggleLaunchAtLogin() {
         LaunchAtLogin.setEnabled(LaunchAtLogin.status != .enabled)
+    }
+
+    @objc private func retrySync() {
+        retryNow()
     }
 
     @objc private func showSettings() {

@@ -20,7 +20,11 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     private let listModel = ItemListModel()
     private lazy var settingsWindow = SettingsWindowController(env: environment)
     private let syncStatus = SyncWiring.status
-    private lazy var statusMenu = StatusMenu(store: environment.store, status: { [syncStatus] in syncStatus.status }) { [weak self] in
+    private lazy var statusMenu = StatusMenu(
+        store: environment.store,
+        status: { [syncStatus] in syncStatus.status },
+        retryNow: { SyncWiring.retryNow() }
+    ) { [weak self] in
         self?.settingsWindow.show()
     }
     private var lastAnnouncementSerial: Int?

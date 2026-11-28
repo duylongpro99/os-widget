@@ -194,6 +194,55 @@ struct RealtimeSignalTests {
         await signal.stop()
     }
 
+    @Test func theTwentyFirstOpeningWithinAnHourWaitsForASuccessfulSync() async throws {
+        let factory = FakeSocketFactory { _ in FakeWebSocket.Behavior(joinStatus: "error") }
+        let logs = LogRecorder()
+        let clock = TestClock()
+        let signal = RealtimeSignal(
+            connect: factory.connect,
+            heartbeatInterval: .seconds(60),
+            reconnect: ReconnectPolicy(initial: .milliseconds(1), maximum: .milliseconds(2)),
+            log: logs.log,
+            now: clock.function,
+            jitter: { 1 }
+        )
+        await signal.start()
+
+        let limited = await eventually { logs.all.contains("realtime.reconnect_limited") }
+        #expect(limited)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(factory.count == RealtimeSignal.maxOpensPerWindow)
+
+        await signal.syncSucceeded()
+        let reopened = await eventually { factory.count > RealtimeSignal.maxOpensPerWindow }
+        #expect(reopened)
+        await signal.stop()
+    }
+
+    @Test func openingsOlderThanAnHourLeaveTheWindow() async throws {
+        let factory = FakeSocketFactory { _ in FakeWebSocket.Behavior(joinStatus: "error") }
+        let logs = LogRecorder()
+        let clock = TestClock()
+        let signal = RealtimeSignal(
+            connect: factory.connect,
+            heartbeatInterval: .seconds(60),
+            reconnect: ReconnectPolicy(initial: .milliseconds(1), maximum: .milliseconds(2)),
+            log: logs.log,
+            now: { [clock] in
+                // Every opening is an hour after the one before, so the window never fills.
+                defer { clock.advance(by: RealtimeSignal.openWindow / 2) }
+                return clock.now
+            },
+            jitter: { 1 }
+        )
+        await signal.start()
+
+        let many = await eventually { factory.count > RealtimeSignal.maxOpensPerWindow * 2 }
+        #expect(many)
+        #expect(!logs.all.contains("realtime.reconnect_limited"))
+        await signal.stop()
+    }
+
     @Test func missingSettingsOpenNoSocket() async {
         let logs = LogRecorder()
         let signal = RealtimeSignal(connect: { nil }, log: logs.log)

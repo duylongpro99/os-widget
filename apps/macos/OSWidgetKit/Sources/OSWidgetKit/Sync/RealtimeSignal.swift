@@ -138,7 +138,14 @@ public struct ReconnectPolicy: Sendable, Hashable {
 /// Every accepted join emits a signal (to catch up on what was missed while disconnected) and so does
 /// every `postgres_changes`; their payloads are ignored. The socket is opened again after a backoff when
 /// it closes or fails, when the join is refused, or when a heartbeat gets no reply before the next one.
+///
+/// The backoff is multiplied by a jitter factor, and the socket is opened at most `maxOpensPerWindow`
+/// times in any `openWindow`: past that, reconnecting stops until a sync round succeeds
+/// (`syncSucceeded()`) or the oldest opening leaves the window.
 public actor RealtimeSignal: ChangeSignal {
+    public static let maxOpensPerWindow = 20
+    public static let openWindow: TimeInterval = 60 * 60
+
     public nonisolated let signals: AsyncStream<Void>
     private let continuation: AsyncStream<Void>.Continuation
     /// Opens a connection, or returns `nil` when the Supabase URL or key is missing.
@@ -149,18 +156,28 @@ public actor RealtimeSignal: ChangeSignal {
     private var runTask: Task<Void, Never>?
     private var connection: (any WebSocketConnection)?
     private var lastRef = 0
+    private let now: @Sendable () -> Date
+    private let jitter: @Sendable () -> Double
+    /// When the socket was opened, within the last `openWindow`.
+    private var opens: [Date] = []
+    /// Ends the wait while reconnecting is held back by the limit.
+    private var limitRelease: AsyncStream<Void>.Continuation?
 
     public init(
         connect: @escaping @Sendable () -> (any WebSocketConnection)?,
         heartbeatInterval: Duration = .seconds(25),
         reconnect: ReconnectPolicy = ReconnectPolicy(),
-        log: SyncLog = .system
+        log: SyncLog = .system,
+        now: @escaping @Sendable () -> Date = { Date() },
+        jitter: @escaping @Sendable () -> Double = CircuitBreaker.randomJitter
     ) {
         (signals, continuation) = AsyncStream.makeStream(of: Void.self)
         self.connect = connect
         self.heartbeatInterval = heartbeatInterval
         self.policy = reconnect
         self.log = log
+        self.now = now
+        self.jitter = jitter
     }
 
     /// The Realtime endpoint of a Supabase project: `wss://<host>/realtime/v1/websocket?apikey=…&vsn=1.0.0`.
@@ -181,6 +198,13 @@ public actor RealtimeSignal: ChangeSignal {
         runTask = Task { await self.run() }
     }
 
+    /// A sync round succeeded, so the server is answering: the opening limit starts over and a
+    /// reconnect held back by it goes ahead.
+    public func syncSucceeded() {
+        opens.removeAll()
+        limitRelease?.finish()
+    }
+
     /// Closes the connection and stops reconnecting until `start()`.
     public func stop() {
         runTask?.cancel()
@@ -191,18 +215,25 @@ public actor RealtimeSignal: ChangeSignal {
 
     private func run() async {
         while !Task.isCancelled {
+            if let wait = limitWait() {
+                log("realtime.reconnect_limited")
+                await waitForLimit(seconds: wait)
+                if Task.isCancelled { break }
+                continue
+            }
             guard let connection = connect() else {
                 log("realtime.state not_configured")
                 runTask = nil
                 return
             }
             self.connection = connection
+            opens.append(now())
             log("realtime.state connecting")
             await session(on: connection)
             connection.close()
             self.connection = nil
             if Task.isCancelled { break }
-            let delay = policy.nextDelay()
+            let delay = policy.nextDelay() * jitter()
             log("realtime.state reconnecting in=\(delay)")
             do {
                 try await Task.sleep(for: delay)
@@ -211,6 +242,28 @@ public actor RealtimeSignal: ChangeSignal {
             }
         }
         log("realtime.state stopped")
+    }
+
+    /// `nil` when the socket may open now, otherwise the seconds until the oldest opening leaves the
+    /// window.
+    private func limitWait() -> TimeInterval? {
+        let current = now()
+        opens.removeAll { current.timeIntervalSince($0) >= Self.openWindow }
+        guard opens.count >= Self.maxOpensPerWindow, let oldest = opens.first else { return nil }
+        return Self.openWindow - current.timeIntervalSince(oldest)
+    }
+
+    /// Waits until `seconds` pass, `syncSucceeded()` is called or the task is cancelled.
+    private func waitForLimit(seconds: TimeInterval) async {
+        let (release, continuation) = AsyncStream.makeStream(of: Void.self)
+        limitRelease = continuation
+        let timer = Task {
+            try? await Task.sleep(for: .milliseconds(Int((seconds * 1000).rounded(.up))))
+            continuation.finish()
+        }
+        for await _ in release {}
+        timer.cancel()
+        limitRelease = nil
     }
 
     private enum SessionEvent: Sendable {

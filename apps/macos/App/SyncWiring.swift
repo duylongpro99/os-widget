@@ -32,6 +32,12 @@ enum SyncWiring {
         runtime.start()
         self.runtime = runtime
     }
+
+    /// Runs a round now, even while the client holds back because the server failed or refused the
+    /// token. For the "Thử lại ngay" button.
+    static func retryNow() {
+        runtime?.retryNow()
+    }
 }
 
 /// Everything that must stay alive while the app syncs.
@@ -93,6 +99,9 @@ private final class SyncRuntime {
         statusTask = Task {
             for await update in statuses {
                 status.update(update)
+                if case .ok = update {
+                    await realtime.syncSucceeded()
+                }
             }
         }
         Task { await realtime.start() }
@@ -107,6 +116,7 @@ private final class SyncRuntime {
                     if slept > Self.longSleep {
                         await engine.requestReconcile()
                     }
+                    await engine.didWake()
                     await realtime.start()
                     await engine.sync()
                 }
@@ -124,12 +134,19 @@ private final class SyncRuntime {
         engine.trigger()
     }
 
+    func retryNow() {
+        let engine = engine
+        Task { await engine.retryNow() }
+    }
+
     /// Syncs when the operator changed a server setting, reconnecting Realtime first when its URL or key
     /// changed. Saving the settings always writes `UserDefaults`, so a change of the token alone (kept in
     /// the Keychain, which posts no notification) is seen here too.
     private func settingsMayHaveChanged() {
         let current = Self.currentSettings(config: config, tokenStore: tokenStore)
         let change = settings.change(to: current)
+        // A new Worker URL or token may fix what made the server fail or refuse, so the circuit closes.
+        let serverChanged = settings.workerURL != current.workerURL || settings.clientToken != current.clientToken
         settings = current
         let engine = engine
         let realtime = realtime
@@ -137,9 +154,15 @@ private final class SyncRuntime {
         case .none:
             return
         case .sync:
-            engine.trigger()
+            Task {
+                await engine.settingsChanged()
+                await engine.sync()
+            }
         case .reconnectAndSync:
             Task {
+                if serverChanged {
+                    await engine.settingsChanged()
+                }
                 await realtime.stop()
                 await realtime.start()
                 await engine.sync()

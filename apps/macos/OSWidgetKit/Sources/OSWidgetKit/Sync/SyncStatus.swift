@@ -12,8 +12,9 @@ public enum SyncStatus: Sendable, Equatable {
     case ok(lastSuccess: Date)
     /// The Mac has no network path, so the server was not reachable.
     case offline(lastSuccess: Date?)
-    /// The Mac has a network path but rounds have kept failing since `since`.
-    case serverUnreachable(since: Date, lastSuccess: Date?)
+    /// The Mac has a network path but rounds have kept failing since `since`. `retryAt` is when the
+    /// client calls the server again, while it is holding back.
+    case serverUnreachable(since: Date, lastSuccess: Date?, retryAt: Date? = nil)
     /// The server refused the token (401 or 403).
     case authFailed(code: Int)
     /// The Worker URL or the token is missing.
@@ -99,6 +100,15 @@ public enum SyncStatus: Sendable, Equatable {
         }
     }
 
+    /// True when the status line should offer to try again now: the server is unreachable or refused the
+    /// token, and the client is holding back.
+    public var offersRetry: Bool {
+        switch self {
+        case .serverUnreachable, .authFailed: true
+        case .ok, .offline, .notConfigured: false
+        }
+    }
+
     /// True when the status line should offer to open the settings.
     public var needsSettings: Bool {
         if case .authFailed = self { true } else { false }
@@ -111,8 +121,9 @@ public enum SyncStatus: Sendable, Equatable {
             nil
         case .offline(let lastSuccess):
             "Ngoại tuyến · \(Self.lastSuccessText(lastSuccess, now: now, calendar: calendar))"
-        case .serverUnreachable(_, let lastSuccess):
+        case .serverUnreachable(_, let lastSuccess, let retryAt):
             "Máy chủ không phản hồi · \(Self.lastSuccessText(lastSuccess, now: now, calendar: calendar))"
+                + (retryAt.map { " · thử lại lúc \(Self.timeText($0, calendar: calendar))" } ?? "")
         case .authFailed(let code):
             "Token sai (lỗi \(code))"
         case .notConfigured:
@@ -123,11 +134,17 @@ public enum SyncStatus: Sendable, Equatable {
     /// "đồng bộ lần cuối 14:05", with the day when it was not today, or "chưa đồng bộ lần nào".
     static func lastSuccessText(_ date: Date?, now: Date, calendar: Calendar) -> String {
         guard let date else { return "chưa đồng bộ lần nào" }
-        let parts = calendar.dateComponents([.day, .month, .hour, .minute], from: date)
-        let time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+        let parts = calendar.dateComponents([.day, .month], from: date)
+        let time = timeText(date, calendar: calendar)
         if calendar.isDate(date, inSameDayAs: now) {
             return "đồng bộ lần cuối \(time)"
         }
         return "đồng bộ lần cuối \(time) ngày \(String(format: "%02d/%02d", parts.day ?? 0, parts.month ?? 0))"
+    }
+
+    /// "14:05".
+    static func timeText(_ date: Date, calendar: Calendar) -> String {
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
     }
 }
