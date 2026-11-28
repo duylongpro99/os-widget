@@ -19,7 +19,7 @@
 #                          the project's session pooler.
 # Other: WORKER_NAME (default os-widget), DB_LIMIT_BYTES (default 524288000, the free plan's database size).
 #
-# Worker numbers: worker_requests counts fetch invocations, cron_runs counts scheduled ones; the daily
+# Worker numbers: worker_requests counts fetch invocations, cron_runs counts cron ones; the daily
 # limit of 100000 is compared with their sum. cpu_p99_ms is the largest p99 over the invocation groups.
 # Realtime messages, peak connections and egress are not in these sources: copy them from the project's
 # Usage page into the report table.
@@ -33,7 +33,7 @@
 # Expected output for scripts/testdata/usage-ok.json (a day: 346 requests, 288 cron runs):
 #   status success: 634
 #   event fetch: requests 346, cpu p50 2.5 ms, p99 7.9 ms
-#   event scheduled: requests 288, cpu p50 9 ms, p99 9.9 ms
+#   event cron: requests 288, cpu p50 9 ms, p99 9.9 ms
 #   usage date=input worker_requests=346 worker_errors=0 cpu_p99_ms=9.9 exceeded_cpu=0 cron_runs=288 db_bytes=na events_today=na verdict=OK
 # usage-warn.json (cold starts above 10 ms): verdict=WARN, usage-fail.json (exceededCpu rows): verdict=FAIL.
 set -euo pipefail
@@ -71,8 +71,8 @@ summarize() {
   jq -r --arg date "$date" --arg dbb "$db_bytes" --arg ev "$events" \
     --argjson rl "$req_limit" --argjson dl "$db_limit" --argjson cpul "$cpu_limit_ms" '
     .data.viewer.accounts[0].workersInvocationsAdaptive as $r
-    | ([$r[] | select(.dimensions.eventType != "scheduled") | .sum.requests] | add // 0) as $req
-    | ([$r[] | select(.dimensions.eventType == "scheduled") | .sum.requests] | add // 0) as $cron
+    | ([$r[] | select((.dimensions.eventType | IN("cron","scheduled") | not)) | .sum.requests] | add // 0) as $req
+    | ([$r[] | select((.dimensions.eventType | IN("cron","scheduled"))) | .sum.requests] | add // 0) as $cron
     | ([$r[] | .sum.errors] | add // 0) as $err
     | ([$r[] | select(.dimensions.status == "exceededCpu") | .sum.requests] | add // 0) as $exc
     | ([$r[] | select(.dimensions.status != "success" and .dimensions.status != "exceededCpu") | .sum.requests] | add // 0) as $other

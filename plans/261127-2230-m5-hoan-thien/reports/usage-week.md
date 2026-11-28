@@ -44,8 +44,10 @@ Ngưỡng của script: `WARN` khi request hoặc kích thước cơ sở dữ l
 
 | Ngày UTC | Request | Lỗi | CPU p99 (ms) | exceededCpu | Cron | DB (byte) | Sự kiện trong ngày | Realtime msg | Kết nối đỉnh | Egress | Verdict |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 2026-11-27 (đọc 22:33 giờ VN, ngày chưa hết) | chờ token | chờ token | chờ token | chờ token | chờ token | 12.736.179 (2,4% hạn mức) | 47 | chép tay | chép tay | chép tay | chưa có |
+| 2026-11-27 (đọc 12:55 giờ VN ngày 2026-11-28, ngày UTC đã đủ) | 224 | 0 | 40,2 | 0 | 287 | 12.768.947 (2,4% hạn mức) | 56 | chép tay | chép tay | chép tay | WARN |
 
-Số dòng lúc đọc: `items` 168, `events` 349, `vocab_words` 62.
+Số dòng lúc đọc: `items` 48, `events` 364, `vocab_words` 62.
 
-Phần Cloudflare của hàng đầu còn thiếu: token chỉ đọc chưa có trong Keychain. Khi có token, chạy `scripts/usage-report.sh 2026-11-27` và điền các cột còn lại.
+Request cộng cron là 511 trên 100.000 (0,5%), mọi lần chạy đều `success`, `exceededCpu` bằng 0. Cron 287 lần thay vì 288 vì lần chạy đầu ngày nằm gần ranh giới UTC. `WARN` chỉ vì CPU p99 vượt 10 ms: nhóm `fetch` p50 18,6 ms và p99 40,2 ms, nhóm `cron` p50 8,2 ms và p99 21,7 ms. Các con số này cao hơn nhiều so với lần đo ngày 2026-11-24 trong architecture §8 (p50 2 đến 3 ms); chưa rõ nguyên nhân (đơn vị `cpuTimeP50` là micro giây theo tài liệu Cloudflare, chưa đối chiếu với telemetry của một request cụ thể). Không có request nào bị chặn, nên cần theo dõi xu hướng trong tuần chính thức chứ chưa phải lỗi.
+
+Tên trường GraphQL đã kiểm với phản hồi thật: dùng được `workersInvocationsAdaptive` với `sum{requests errors}`, `quantiles{cpuTimeP50 cpuTimeP99}`, `dimensions{status eventType}`; giá trị `eventType` thật là `fetch` và `cron`. Gói miễn phí ở phase này không dùng KV hay D1 nên không có hàng cho hai thứ đó.
