@@ -186,3 +186,43 @@ cp -p ~/.hermes/.env ~/.hermes/backups/.env.261128-0900-os-widget   # giữ mode
 2. Token để ở `.env` với `env_passthrough` (D39) hay đọc từ Keychain trong script? Đề xuất: theo D39; Keychain chỉ khi operator không muốn agent thấy token publish.
 3. Có cần link tới Discord không? Đề xuất: không link. Nếu muốn, operator cho id server Discord `in_a_day` để dựng `https://discord.com/channels/<server>/1571822972681855017`.
 4. Token publish: dùng lại token publish hiện có hay tạo token riêng cho Hermes? Đề xuất: dùng lại, theo "không token mới" của plan.
+
+## Kết quả kiểm
+
+Session `m5-p09-check`, 2026-11-28 13:36 (Asia/Saigon). Chỉ đọc: `GET /items` bằng token client lấy từ Keychain trong lệnh, một phiên `default_transaction_read_only` cho `settings`. Không đổi `~/.hermes`, Worker hay `settings`.
+
+### Áp đề xuất
+
+Operator chọn "A" (D48, 2026-11-28: áp đề xuất của báo cáo này). Khoảng 13:1x cùng ngày operator nhắn trong chat với supervisor: "chạy các lệnh nối giúp tôi luôn nhé"; **supervisor đã áp các bước [operator] theo yêu cầu chat đó**:
+
+- sao lưu `config.yaml`, `cron/jobs.json` và file env trong `~/.hermes/backups/` với hậu tố `261128-1310-os-widget`;
+- cài CLI `os-widget` vào `~/.cargo/bin`;
+- thêm hai biến `OS_WIDGET_` vào file env của Hermes;
+- thêm `terminal.env_passthrough` vào `~/.hermes/config.yaml`;
+- tạo `~/.hermes/scripts/os-widget-publish.sh` (mode 700);
+- tạo cron job `5a5dd874ca73` `os-widget-publish`, mỗi 10 phút;
+- khởi động lại gateway.
+
+Dòng Validation trên file env: supervisor đã đếm được 2 dòng `OS_WIDGET_`. Session kiểm không đọc file này và không chạy `grep` trên nó, nên con số 2 là của supervisor.
+
+### Yêu cầu 4: mục Hermes
+
+- `GET /items` (HTTP 200, `seq` 681, 28 mục chưa xoá và chưa hết hạn) có **đúng một** mục `source` `hermes`:
+  - `id` `69b0564b-1031-48aa-96e8-2823cb87dff7`;
+  - `dedupe_key` `hermes:content-studio-source-digest:2026-11-23_09-02-27`, đúng khoá mong đợi;
+  - `title` `Hermes: content-studio-source-digest`, `priority` `normal`, `created_at` 2026-11-28T06:22:33Z (13:22:33).
+- Lần chạy thứ hai (13:33:32): `cron/output/5a5dd874ca73/2026-11-28_13-33-32.md` ghi `silent (empty output)`; `GET /items` vẫn chỉ một mục `hermes`. App đồng bộ lúc 13:29 và 13:34 đều `sync.applied seq=662..681 new=0`, tức không có sự kiện nào sau mục Hermes. Lần chạy đầu (13:22:33) cũng im lặng, tức đã gửi thành công.
+- `popup.shown`: supervisor quan sát lúc 13:22:34: `popup.shown id=69b0564b-1031-48aa-96e8-2823cb87dff7 others=0 latency_ms=1193`. Khi session kiểm chạy `/usr/bin/log show --info` (13:36), dòng này **không còn trong kho log**, vì `log.info` của app không được lưu bền vững và đã bị loại. Còn lại trong kho: `widget.timeline ... top=69b0564b-...` lúc 13:22:34 (widget đã nhận mục đó) và hai dòng `sync.applied`. Vì vậy session kiểm **không tự xác nhận được số lần `popup.shown` là một**; con số 1 và `latency_ms=1193` dựa vào quan sát của supervisor, và lần chạy thứ hai không có sự kiện mới để sinh popup thứ hai.
+
+Mục này là thông báo thật cho operator, không phải mục thử, nên **không xoá**; xoá dữ liệu live là quyết định của operator. Kiểm lần chạy thật ngày 2026-11-30 09:00 vẫn thuộc Phase 11.
+
+### Yêu cầu 5: bộ sinh từ vựng
+
+`settings` live (đọc 13:3x): `vocab_enabled` `true`, `vocab_interval_minutes` `60`, `vocab_priority` `"normal"`, `vocab_when_exhausted` `"rotate"`, `vocab_item_ttl_seconds` `86400`, `vocab_last_sent_at` 2026-11-28T05:40:31Z (12:40:31).
+
+Mục `vocab-cron` trong 24 giờ gần nhất (từ 2026-11-27 13:3x): **27**, không mục nào bị xoá:
+
+- 23 mục cách nhau đúng 60 phút (phút :55 từ 13:55 tới 20:55 hôm qua, rồi phút :40 từ 22:40 hôm qua tới 12:40 nay; chuyển phút :55 sang :40 do lần chạy lại tiêu chí 4 của M4);
+- 4 mục lúc 21:15, 21:20, 21:25 và 21:40 hôm qua là lần chạy lại tiêu chí 4 (khoảng 5 rồi 15 phút), không phải nhịp 60 phút.
+
+Trừ 4 mục chạy lại, 23 mục trong cửa sổ 24 giờ khớp 60 phút (24 mục nếu cửa sổ tròn một nhịp). Mục kế tiếp dự kiến khoảng 13:40.

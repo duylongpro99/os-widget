@@ -1,7 +1,7 @@
 ---
 phase: 9
 title: "Tích hợp Hermes và bộ sinh từ vựng"
-status: pending
+status: completed
 priority: P2
 effort: "4h"
 dependencies: []
@@ -39,9 +39,9 @@ Hermes gửi thông báo vào os-widget bằng đường publish chung, và bộ
 
 ## Steps
 
-- [ ] Yêu cầu 1; trình đề xuất; chờ supervisor.
-- [ ] **[operator]** Yêu cầu 2 và 3.
-- [ ] Yêu cầu 4 và 5; dọn mục thử.
+- [x] Yêu cầu 1; trình đề xuất; chờ supervisor.
+- [x] **[operator]** Yêu cầu 2 và 3.
+- [x] Yêu cầu 4 và 5. Mục `hermes` là thông báo thật, giữ nguyên; xoá là quyết định của operator.
 
 ## Validation
 
