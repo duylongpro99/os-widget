@@ -340,6 +340,45 @@ struct SyncEngineTests {
         #expect(await engine.status == .ok(lastSuccess: clock.now))
     }
 
+    @Test func tryingAgainNowSeveralTimesWhileTheServerFailsRunsOneTrial() async {
+        let transport = ScriptedTransport(HTTPResponse(status: 503))
+        let engine = makeEngine(syncedStore(), transport: transport)
+        for _ in 0..<5 {
+            await engine.sync()
+        }
+
+        async let first: Void = engine.retryNow()
+        async let second: Void = engine.retryNow()
+        async let third: Void = engine.retryNow()
+        _ = await (first, second, third)
+
+        #expect(transport.count == 6)
+        #expect(await engine.status == .serverUnreachable(since: clock.now, lastSuccess: nil, retryAt: clock.now + 60))
+    }
+
+    /// The retry waits up to the end of a pause, which can be half an hour; an engine let go meanwhile
+    /// must not wake up to call the server.
+    @Test func aRetryScheduledBeforeTheEngineIsReleasedNeverCallsTheServer() async {
+        let transport = ScriptedTransport(HTTPResponse(status: 503))
+        let (gate, open) = AsyncStream.makeStream(of: Void.self)
+        let sleeping = Counter()
+        var engine: SyncEngine? = makeEngine(syncedStore(), transport: transport, sleep: { _ in
+            sleeping.increment()
+            for await _ in gate {}
+        })
+        await engine?.sync()
+        let scheduled = await eventually { sleeping.count == 1 }
+        #expect(scheduled)
+
+        weak let released = engine
+        engine = nil
+        #expect(released == nil)
+        open.finish()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        #expect(transport.count == 1)
+    }
+
     @Test func failuresWithoutANetworkPathNeverOpenTheCircuit() async {
         let transport = ScriptedTransport(failing: URLError(.notConnectedToInternet))
         let engine = makeEngine(syncedStore(), transport: transport, networkUp: { false })

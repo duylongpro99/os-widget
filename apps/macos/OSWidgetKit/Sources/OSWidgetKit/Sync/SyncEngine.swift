@@ -368,13 +368,14 @@ public actor SyncEngine {
     private func scheduleRetry(after delay: Duration) {
         let generation = retryGeneration
         let sleep = sleep
-        Task {
+        // Holding the engine weakly lets it go during a long pause; a retry of a released engine is dropped.
+        Task { [weak self] in
             do {
                 try await sleep(delay)
             } catch {
                 return
             }
-            await self.retryFired(generation: generation)
+            await self?.retryFired(generation: generation)
         }
     }
 
