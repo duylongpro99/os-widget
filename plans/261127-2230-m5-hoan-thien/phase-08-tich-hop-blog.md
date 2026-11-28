@@ -1,7 +1,7 @@
 ---
 phase: 8
 title: "Tích hợp nhóm agent blog"
-status: pending
+status: in-progress
 priority: P2
 effort: "3h"
 dependencies: []

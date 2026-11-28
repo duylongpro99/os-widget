@@ -135,3 +135,17 @@ Gỡ: xoá file workflow, secret và biến trong repo blog; os-widget không c�
 - Envelope dựng bằng đúng lệnh `jq` ở trên, đưa qua `os-widget publish --file - --dry-run` (dùng `envelope::parse` của Worker): slug mẫu `circuit-breaker`, tiêu đề tiếng Việt, tiêu đề có xuống dòng, dấu nháy kép và gạch chéo ngược: tất cả hợp lệ. Tiêu đề còn xuống dòng bị từ chối ("must be a single line") và `ftp://` bị từ chối, đúng như workflow đã chặn.
 - Chưa kiểm được: lệnh `yq` (không có trên máy này; runner `ubuntu-latest` có sẵn `yq` v4, nhưng sẽ chỉ được xác nhận ở lần chạy thử đầu) và POST thật. Nếu `yq` lỗi, tiêu đề rơi về slug và thông báo vẫn được gửi.
 - Server không giới hạn độ dài `title`, nên không có giới hạn để kiểm.
+
+## Kết quả kiểm trên live (2026-11-28)
+
+Workflow `Notify os-widget` đã có trên `origin/main` của `cris_blog`, giống nội dung đã duyệt; secret `OS_WIDGET_PUBLISH_TOKEN` và biến `OS_WIDGET_SERVER` đã đặt (`git grep` chỉ thấy tham chiếu `secrets.`, không có giá trị). Không mở PR thử.
+
+| Bước | Kết quả |
+|---|---|
+| `workflow_dispatch` slug `thu-widget-notify` (run 46114349642, 12:56:43 giờ Sài Gòn) | Log in "HTTP 201 for blog:thu-widget-notify:pr", mục `00f3e88e-7621-4fd7-bad5-934968d08fd2`. |
+| Đọc lại bằng token client | Đúng một mục `source` `cris-blog`, `title` `thu-widget-notify` (workflow thủ công không có file bài nên dùng slug), `url` là trang Actions của lần chạy. |
+| Popup trên MacBook | `popup.shown id=00f3e88e-… others=0 latency_ms=1181` (≤ 5000), lúc 12:56:54. |
+| Chạy lại cùng slug (run 46114374709) | "HTTP 200", cùng `id`; `GET /items` vẫn một mục. |
+| Dọn | `DELETE /items/00f3e88e-…` bằng token client: 204; `GET /items` không còn mục `cris-blog`. |
+
+Chưa kiểm: PR thật `agent/post/<slug>` (tiêu đề từ frontmatter bằng `yq`, `url` là PR, secret đọc được trên sự kiện `pull_request`). Chờ bài đầu tiên do nhóm agent mở; Phase 8 giữ trạng thái In progress tới lúc đó.
