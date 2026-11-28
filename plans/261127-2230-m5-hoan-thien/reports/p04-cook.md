@@ -5,7 +5,7 @@ Branch `usage-report`, worktree `/Users/onedayin20902/personal/os-widget-wt/usag
 ## Đã làm
 - `scripts/usage-report.sh [YYYY-MM-DD] | --input <file> | --self-check`: phần Cloudflare qua GraphQL (`workersInvocationsAdaptive`), phần Supabase qua `psql` phiên chỉ đọc; in dòng `usage date=... verdict=...`.
 - Mẫu `scripts/testdata/usage-ok.json`, `usage-warn.json`, `usage-fail.json`; `--self-check` chạy cả ba và kiểm verdict.
-- Bí mật đọc từ Keychain hoặc biến môi trường trong chính lệnh, token đi qua file header chỉ user đọc; thiếu account ID thì đọc `GET /accounts` và đòi đúng một account.
+- Bí mật đọc từ Keychain hoặc biến môi trường trong chính lệnh, token đi qua file header chỉ user đọc; thiếu account ID thì thử đọc qua GraphQL và đòi đúng một account.
 - `reports/usage-week.md`: lệnh hằng ngày, nguồn, hạn mức, hàng đầu tiên (phần Supabase).
 
 ## Kiểm

@@ -17,7 +17,7 @@ Bí mật lấy từ Keychain (hoặc biến môi trường cùng tên) ngay tro
 | Biến | Keychain (service, account) |
 |---|---|
 | `CLOUDFLARE_API_TOKEN` | `os-widget-usage`, `cloudflare-api-token` (token Account Analytics: Read) |
-| `CLOUDFLARE_ACCOUNT_ID` | tuỳ chọn: `os-widget-usage`, `cloudflare-account-id`; thiếu thì script đọc từ `GET /accounts` và đòi đúng một account |
+| `CLOUDFLARE_ACCOUNT_ID` | tuỳ chọn: `os-widget-usage`, `cloudflare-account-id`; thiếu thì script thử đọc qua GraphQL và đòi đúng một account (với token hiện tại cách này bị từ chối, nên cần `CLOUDFLARE_ACCOUNT_ID`) |
 | `SUPABASE_DB_URL` | `os-widget-supabase-db`, `postgres` (giá trị là mật khẩu trần; script dùng session pooler của project, phiên chỉ đọc) |
 
 ## Nguồn
@@ -48,6 +48,6 @@ Ngưỡng của script: `WARN` khi request hoặc kích thước cơ sở dữ l
 
 Số dòng lúc đọc: `items` 48, `events` 364, `vocab_words` 62.
 
-Request cộng cron là 511 trên 100.000 (0,5%), mọi lần chạy đều `success`, `exceededCpu` bằng 0. Cron 287 lần thay vì 288 vì lần chạy đầu ngày nằm gần ranh giới UTC. `WARN` chỉ vì CPU p99 vượt 10 ms: nhóm `fetch` p50 18,6 ms và p99 40,2 ms, nhóm `cron` p50 8,2 ms và p99 21,7 ms. Các con số này cao hơn nhiều so với lần đo ngày 2026-11-24 trong architecture §8 (p50 2 đến 3 ms); chưa rõ nguyên nhân (đơn vị `cpuTimeP50` là micro giây theo tài liệu Cloudflare, chưa đối chiếu với telemetry của một request cụ thể). Không có request nào bị chặn, nên cần theo dõi xu hướng trong tuần chính thức chứ chưa phải lỗi.
+Request cộng cron là 511 trên 100.000 (0,5%), mọi lần chạy đều `success`, `exceededCpu` bằng 0. Cron 287 lần thay vì 288 vì lần chạy đầu ngày nằm gần ranh giới UTC. `WARN` chỉ vì CPU p99 vượt 10 ms: nhóm `fetch` p50 18,6 ms và p99 40,2 ms, nhóm `cron` p50 8,2 ms và p99 21,7 ms. Các con số này cao hơn nhiều so với lần đo ngày 2026-11-24 trong architecture §8 (p50 2 đến 3 ms); là số thật: `cpuTimeP50` là micro giây (mô tả trường qua introspection), và đó là chi phí isolate mới khởi động vì lưu lượng thưa; xem `reports/p04-review.md`. Không có request nào bị chặn, nên cần theo dõi xu hướng trong tuần chính thức chứ chưa phải lỗi.
 
 Tên trường GraphQL đã kiểm với phản hồi thật: dùng được `workersInvocationsAdaptive` với `sum{requests errors}`, `quantiles{cpuTimeP50 cpuTimeP99}`, `dimensions{status eventType}`; giá trị `eventType` thật là `fetch` và `cron`. Gói miễn phí ở phase này không dùng KV hay D1 nên không có hàng cho hai thứ đó.

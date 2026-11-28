@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Script theo dõi mức dùng và đọc nền"
-status: pending
+status: in-progress
 priority: P1
 effort: "3h"
 dependencies: []
@@ -39,10 +39,10 @@ Có một lệnh đọc mức dùng một ngày của Cloudflare Worker và Supa
 
 ## Steps
 
-- [ ] Viết script và mẫu; `bash -n` và `shellcheck` sạch.
-- [ ] **[operator]** Tạo API token Cloudflare chỉ đọc Account Analytics, cất trong Keychain của MacBook (ví dụ service `os-widget-usage`, account `cloudflare-api-token`); script hướng dẫn đọc bằng `security find-generic-password -w` vào biến môi trường của phiên.
-- [ ] Chạy cho ngày đầu tiên (2026-11-27, đọc ngày 2026-11-28), ghi hàng đầu tiên và hạn mức vào báo cáo.
-- [ ] Ghi cách chạy hằng ngày (lệnh, giờ) vào báo cáo; việc đọc từng ngày sau đó do supervisor xếp, không giữ session này mở.
+- [x] Viết script và mẫu; `bash -n` và `shellcheck` sạch.
+- [x] **[operator]** Tạo API token Cloudflare chỉ đọc Account Analytics, cất trong Keychain của MacBook (ví dụ service `os-widget-usage`, account `cloudflare-api-token`); script hướng dẫn đọc bằng `security find-generic-password -w` vào biến môi trường của phiên.
+- [x] Chạy cho ngày đầu tiên (2026-11-27, đọc ngày 2026-11-28), ghi hàng đầu tiên và hạn mức vào báo cáo.
+- [x] Ghi cách chạy hằng ngày (lệnh, giờ) vào báo cáo; việc đọc từng ngày sau đó do supervisor xếp, không giữ session này mở.
 
 ## Validation
 
