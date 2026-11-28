@@ -134,8 +134,7 @@ tmp="$(mktemp -d)"
 chmod 700 "$tmp"
 trap 'rm -rf "$tmp"' EXIT
 
-# Supabase first: a psql failure should not hide behind the Cloudflare call. The password goes to psql
-# through libpq environment variables, never as an argument.
+# Supabase first. The password reaches psql through libpq environment variables, never as an argument.
 re='^postgres(ql)?://([^:@/]+)(:([^@/]*))?@([^:/?]+)(:([0-9]+))?/([^?]+)(\?(.*))?$'
 decode() { local s="${1//\\/\\\\}"; printf '%b' "${s//%/\\x}"; }
 if [[ "$SUPABASE_DB_URL" =~ $re ]]; then
@@ -148,15 +147,22 @@ else
 fi
 pg_env+=(PGSSLMODE=require PGCONNECT_TIMEOUT=15 PGOPTIONS="-c default_transaction_read_only=on")
 unset SUPABASE_DB_URL
-row="$(env "${pg_env[@]}" psql -X -q -At -F ' ' -v ON_ERROR_STOP=1 -c "
+# The password is exported inside a subshell, not passed as an `env VAR=value` argument, so it never
+# appears in a process listing. A database failure must not hide the Cloudflare numbers: it is reported,
+# the figures become na, and the script still ends with a nonzero exit code.
+db_bytes=na events_today=na db_failed=0
+if row="$(export "${pg_env[@]}"; psql -X -q -At -F ' ' -v ON_ERROR_STOP=1 -c "
   select pg_database_size(current_database()),
          (select count(*) from public.items),
          (select count(*) from public.events),
          (select count(*) from public.vocab_words),
-         (select count(*) from public.events where created_at >= '$date'::timestamptz and created_at < '$next'::timestamptz)")"
-read -r db_bytes items_n events_n vocab_n events_today <<<"$row"
-
-echo "database: $db_bytes bytes (limit $db_limit); rows items=$items_n events=$events_n vocab_words=$vocab_n; events on $date: $events_today"
+         (select count(*) from public.events where created_at >= '$date'::timestamptz and created_at < '$next'::timestamptz)")"; then
+  read -r db_bytes items_n events_n vocab_n events_today <<<"$row"
+  echo "database: $db_bytes bytes (limit $db_limit); rows items=$items_n events=$events_n vocab_words=$vocab_n; events on $date: $events_today"
+else
+  db_failed=1
+  echo "database query failed; the database figures are na" >&2
+fi
 [[ -n "$CLOUDFLARE_API_TOKEN" ]] || { echo "no Cloudflare token: set CLOUDFLARE_API_TOKEN or add Keychain service os-widget-usage, account cloudflare-api-token" >&2; exit 2; }
 
 # The token goes to curl through a header file only this user can read.
@@ -185,4 +191,5 @@ rc=0
 out="$(summarize "$tmp/resp.json" "$date" "$db_bytes" "$events_today")" || rc=$?
 [[ "$rc" -le 1 ]] || exit "$rc"
 echo "$out"
-is_fail "$(tail -n 1 <<<"$out")"
+is_fail "$(tail -n 1 <<<"$out")" || exit 1
+[[ "$db_failed" == 0 ]] || exit 2
