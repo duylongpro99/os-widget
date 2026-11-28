@@ -32,8 +32,8 @@
 #
 # Expected output for scripts/testdata/usage-ok.json (a day: 346 requests, 288 cron runs):
 #   status success: 634
-#   event fetch: requests 346, cpu p50 2.5 ms, p99 7.9 ms
 #   event cron: requests 288, cpu p50 9 ms, p99 9.9 ms
+#   event fetch: requests 346, cpu p50 2.5 ms, p99 7.9 ms
 #   usage date=input worker_requests=346 worker_errors=0 cpu_p99_ms=9.9 exceeded_cpu=0 cron_runs=288 db_bytes=na events_today=na verdict=OK
 # usage-warn.json (cold starts above 10 ms): verdict=WARN, usage-fail.json (exceededCpu rows): verdict=FAIL.
 set -euo pipefail
