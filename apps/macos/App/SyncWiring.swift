@@ -97,9 +97,13 @@ private final class SyncRuntime {
         let status = status
         let statuses = engine.statuses
         statusTask = Task {
+            // Every round publishes a status, and a failing round under the warning threshold or a round the
+            // circuit holds back republishes the last `ok`; only a newer success time is a round that succeeded.
+            var lastSuccess: Date?
             for await update in statuses {
                 status.update(update)
-                if case .ok = update {
+                if case .ok(let at) = update, at != lastSuccess {
+                    lastSuccess = at
                     await realtime.syncSucceeded()
                 }
             }
