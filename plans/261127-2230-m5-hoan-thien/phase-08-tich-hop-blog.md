@@ -1,7 +1,7 @@
 ---
 phase: 8
 title: "Tích hợp nhóm agent blog"
-status: in-progress
+status: completed
 priority: P2
 effort: "3h"
 dependencies: []
@@ -39,10 +39,10 @@ Khi nhóm agent blog viết xong một bài, một thông báo `notification` c�
 
 ## Steps
 
-- [ ] Viết nội dung workflow và trình supervisor để operator duyệt trước khi tạo file trong repo blog.
-- [ ] **[operator]** Tạo nhánh, file, secret, biến; merge theo quy trình repo blog.
-- [ ] Kiểm yêu cầu 5; ghi `popup.shown` trên MacBook.
-- [ ] Dọn mục thử (`DELETE /items/{id}` bằng token client) và PR thử.
+- [x] Viết nội dung workflow và trình supervisor để operator duyệt trước khi tạo file trong repo blog.
+- [x] **[operator]** Tạo nhánh, file, secret, biến; merge theo quy trình repo blog.
+- [x] Kiểm yêu cầu 5; ghi `popup.shown` trên MacBook.
+- [x] Dọn mục thử (`DELETE /items/{id}` bằng token client) và PR thử. (Làm 2026-11-28: mục thử bị xóa, 204; không có PR thử vì lần thử dùng `workflow_dispatch`.)
 
 ## Validation
 

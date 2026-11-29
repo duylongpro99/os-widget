@@ -148,4 +148,20 @@ Workflow `Notify os-widget` đã có trên `origin/main` của `cris_blog`, gi�
 | Chạy lại cùng slug (run 46114374709) | "HTTP 200", cùng `id`; `GET /items` vẫn một mục. |
 | Dọn | `DELETE /items/00f3e88e-…` bằng token client: 204; `GET /items` không còn mục `cris-blog`. |
 
-Chưa kiểm: PR thật `agent/post/<slug>` (tiêu đề từ frontmatter bằng `yq`, `url` là PR, secret đọc được trên sự kiện `pull_request`). Chờ bài đầu tiên do nhóm agent mở; Phase 8 giữ trạng thái In progress tới lúc đó.
+Phần còn chưa kiểm ở ngày này (PR thật `agent/post/<slug>`) đã được kiểm ngày 2026-11-29; xem mục "Kiểm với PR thật (2026-11-29)" bên dưới. Bước "Dọn mục thử và PR thử" đã làm ngày 2026-11-28: mục thử bị xóa (204), và không có PR thử nào được mở (lần thử dùng `workflow_dispatch`).
+
+## Kiểm với PR thật (2026-11-29)
+
+Bài đầu tiên do nhóm agent mở đã đi hết đường, nên ba điểm còn mở từ 2026-11-28 nay đã được xác nhận: tiêu đề lấy bằng `yq`, `url` là PR, và secret đọc được trên sự kiện `pull_request`. Tất cả kiểm chỉ đọc.
+
+| Điểm kiểm | Kết quả |
+|---|---|
+| PR | https://github.com/duylongpro99/cris_blog/pull/16, nhánh `agent/post/rs-01-vi-sao-can-giam-sat-vien`, do `app/cris-blog-mcp` mở lúc 16:24:31 (giờ Sài Gòn). `gh pr view` xác nhận url, nhánh và tác giả. |
+| Workflow `notify-os-widget.yml` run 46247259832 | Sự kiện `pull_request`, kết luận success. Log: "os-widget responded HTTP 201 for blog:rs-01-vi-sao-can-giam-sat-vien:pr" và "item id: c3576654-c82f-4b8f-861d-68eab50d50a8" (09:24:42 UTC). Đọc lại log lần nữa ngày 2026-11-29. |
+| `GET /items` (supervisor quan sát) | Mục `c3576654-c82f-4b8f-861d-68eab50d50a8`, `source` `cris-blog`, `title` "Vì sao một người cần giám sát viên cho nhiều phiên" (từ frontmatter bài bằng `yq`, không phải slug), `url` là PR trên, `dedupe_key` `blog:rs-01-vi-sao-can-giam-sat-vien:pr`, tạo lúc 09:24:42 UTC. |
+| Popup trên MacBook | `popup.shown id=c3576654-c82f-4b8f-861d-68eab50d50a8 others=0 latency_ms=1505` lúc 16:24:44, đọc lại bằng `log show`. |
+| Secret | `git grep OS_WIDGET_PUBLISH_TOKEN` trong bản cục bộ của repo blog chỉ thấy tham chiếu `secrets.` (dòng 33), tên biến môi trường và lệnh kiểm rỗng (dòng 42, 43), và đối số Authorization dùng biến (dòng 79). Không có giá trị token. |
+
+Mục này là thông báo thật cho bài thật, không phải mục thử: không xóa, và không đụng vào PR #16.
+
+Kết luận: Phase 8 hoàn thành.

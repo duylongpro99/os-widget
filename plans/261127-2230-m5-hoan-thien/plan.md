@@ -78,7 +78,7 @@ Thêm: app báo rõ khi server không phản hồi và khi token sai, có circui
 | 5 | [Kiểm A ngày 8, checklist 10 và chọn nhánh cài](./phase-05-kiem-a-ngay-8-va-chon-nhanh.md) | Pending | MacBook, **[operator]**, ngày 2026-11-30 | 2026-11-30 |
 | 6 | [Cài lại MacBook và kiểm báo lỗi, circuit breaker, "+N"](./phase-06-cai-lai-macbook.md) | Pending | MacBook, **[operator]** | 1, 2, 5, 7 |
 | 7 | [Circuit breaker và giới hạn tần suất khi server lỗi](./phase-07-circuit-breaker-va-gioi-han-tan-suat.md) | Completed | MacBook | 1 (cùng `SyncEngine.swift`) |
-| 8 | [Tích hợp nhóm agent blog](./phase-08-tich-hop-blog.md) | In progress | Repo `cris_blog`, **[operator]** | Không |
+| 8 | [Tích hợp nhóm agent blog](./phase-08-tich-hop-blog.md) | Completed | Repo `cris_blog`, **[operator]** | Không |
 | 9 | [Tích hợp Hermes và bộ sinh từ vựng](./phase-09-tich-hop-hermes-va-tu-vung.md) | Completed | `~/.hermes`, **[operator]** | Không |
 | 11 | [Nghiệm thu PRD §10.1–10.6 trên MacBook](./phase-11-nghiem-thu-tren-macbook.md) | Pending | MacBook, **[operator]** | 3, 6, 8, 9 |
 | 12 | [Hướng dẫn cài đặt, token và loại mới](./phase-12-huong-dan.md) | Pending | Tài liệu | 1, 5, 7, 8, 9 |
