@@ -43,7 +43,17 @@ Kết luận ngày 1: App Group dạng `<TeamID>.os-widget` dùng được giữ
 
 ### Ngày 8 (2026-11-30)
 
-_Chưa đến. Kiểm: app còn chạy không, mở lại được không, bấm "Ghi dữ liệu" thì widget có cập nhật không._
+**Đạt.** Chi tiết và đầu ra ở [a-day-8.md](../../261127-2230-m5-hoan-thien/reports/a-day-8.md).
+
+| Câu hỏi | Kết quả |
+|---|---|
+| App còn chạy không | Có. PID 50087 chạy liên tục từ 2026-11-22 21:47:33 đến 2026-11-30 09:28 |
+| Mở lại được không | Có. Thoát sạch rồi `open`, PID mới 72568 sau khoảng 1 giây |
+| Chữ ký | `codesign --verify --deep --strict` đạt, Team `22LZWPB3XL`, vẫn không có provisioning profile; `spctl` `rejected` như ngày 1 |
+| Widget extension | `pluginkit` vẫn thấy `local.oswidget.probe.widget(1.0)` |
+| Bấm "Ghi dữ liệu", widget có cập nhật không | Có. Lời operator (2026-11-30 10:3x, nguyên văn): "1, hiện mốc thời gian vừa ghi / 2. còn" |
+
+Kết luận ngày 8: App Group `<TeamID>.os-widget` với tài khoản Apple miễn phí vẫn dùng được sau 8 ngày; mốc 7 ngày của profile miễn phí không áp dụng vì app không có provisioning profile. Cùng ngày, `OSWidget` (cài lại 2026-11-27, ngày 3) vẫn chạy, ghi store lúc 09:25:26 và widget đọc lại sau 45 ms. Nhánh chọn cho M5: "A đạt" (không đổi mã, không build lại định kỳ).
 
 ## C. Panel không kích hoạt
 

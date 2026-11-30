@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "Kiểm A ngày 8, checklist 10 và chọn nhánh cài"
-status: pending
+status: in-progress
 priority: P1
 effort: "2h"
 dependencies: []
@@ -39,11 +39,11 @@ Có kết quả kiểm ngày 8 của thử nghiệm A và chọn một nhánh �
 
 ## Steps
 
-- [ ] Gửi câu hỏi cho operator qua supervisor trước, rồi mới yêu cầu thao tác (bài học M4: câu hỏi đi chậm).
-- [ ] Yêu cầu 1 và 2; ghi đầu ra.
-- [ ] Chọn nhánh; làm yêu cầu 4 nếu cần.
+- [x] Gửi câu hỏi cho operator qua supervisor trước, rồi mới yêu cầu thao tác (bài học M4: câu hỏi đi chậm).
+- [x] Yêu cầu 1 và 2; ghi đầu ra.
+- [x] Chọn nhánh; làm yêu cầu 4 nếu cần.
 - [ ] Checklist 10.
-- [ ] Báo supervisor nhánh đã chọn, vì Phase 6 cài lại MacBook theo nhánh đó.
+- [x] Báo supervisor nhánh đã chọn, vì Phase 6 cài lại MacBook theo nhánh đó.
 
 ## Validation
 
