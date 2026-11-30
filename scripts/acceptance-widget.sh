@@ -397,7 +397,7 @@ check_offline() {
   title="offline $run_id"
   show_on_widget c-offline "$title" || { fail "offline" "the item did not reach the widgets"; return; }
   id="$shown_id"
-  echo "TAP: turn Wi-Fi off, click the "Đã đọc" pill on the large item '$title' in the widget, wait 10 s, turn Wi-Fi on."
+  echo "TAP: turn Wi-Fi off, click the \"Đã đọc\" pill on the large item '$title' in the widget, wait 10 s, turn Wi-Fi on."
   echo "waiting up to ${TAP_WAIT_SECONDS:-600} s for the network to drop"
   deadline=$((SECONDS + ${TAP_WAIT_SECONDS:-600}))
   while server_reachable; do
