@@ -80,7 +80,7 @@ Thêm: app báo rõ khi server không phản hồi và khi token sai, có circui
 | 7 | [Circuit breaker và giới hạn tần suất khi server lỗi](./phase-07-circuit-breaker-va-gioi-han-tan-suat.md) | Completed | MacBook | 1 (cùng `SyncEngine.swift`) |
 | 8 | [Tích hợp nhóm agent blog](./phase-08-tich-hop-blog.md) | Completed | Repo `cris_blog`, **[operator]** | Không |
 | 9 | [Tích hợp Hermes và bộ sinh từ vựng](./phase-09-tich-hop-hermes-va-tu-vung.md) | Completed | `~/.hermes`, **[operator]** | Không |
-| 11 | [Nghiệm thu PRD §10.1–10.6 trên MacBook](./phase-11-nghiem-thu-tren-macbook.md) | Pending | MacBook, **[operator]** | 3, 6, 8, 9 |
+| 11 | [Nghiệm thu PRD §10.1–10.6 trên MacBook](./phase-11-nghiem-thu-tren-macbook.md) | Completed | MacBook, **[operator]** | 3, 6, 8, 9 |
 | 12 | [Hướng dẫn cài đặt, token và loại mới](./phase-12-huong-dan.md) | Completed | Tài liệu | 1, 5, 7, 8, 9 |
 | 13 | [Tuần theo dõi mức dùng và đóng Giai đoạn 5](./phase-13-tuan-theo-doi-va-dong.md) | Pending | **[operator]** | 4, 8, 9, 11, 12 |
 

@@ -1,7 +1,7 @@
 ---
 phase: 11
 title: "Nghiệm thu PRD §10.1–10.6 trên MacBook"
-status: pending
+status: completed
 priority: P1
 effort: "3h"
 dependencies: [3, 6, 8, 9]
@@ -40,10 +40,14 @@ Nếu không chạy được workflow từ thiết bị khác cho mục 4: ghi "
 
 ## Steps
 
-- [ ] Gửi trước các câu hỏi cần mắt người cho supervisor.
-- [ ] Chạy bảng theo thứ tự; ghi đầu ra, dòng log và câu trả lời nguyên văn.
-- [ ] Dọn mục thử (script tự xoá; mục blog thử xoá bằng `DELETE /items/{id}` với token client; PR hoặc lần chạy thử trong repo blog do operator dọn).
-- [ ] Mục nào FAIL: dừng, báo supervisor kèm log; không sửa mã trong phase này.
+- [x] Gửi trước các câu hỏi cần mắt người cho supervisor.
+- [x] Chạy bảng theo thứ tự; ghi đầu ra, dòng log và câu trả lời nguyên văn.
+- [x] Dọn mục thử (script tự xoá; mục blog thử xoá bằng `DELETE /items/{id}` với token client; PR hoặc lần chạy thử trong repo blog do operator dọn).
+- [x] Mục nào FAIL: dừng, báo supervisor kèm log; không sửa mã trong phase này.
+
+## Kết quả
+
+Ngày 2026-11-30, xem [acceptance-macbook.md](reports/acceptance-macbook.md). Không có FAIL. Yêu cầu 1, 2, 3, 6 PASS. Yêu cầu 4 không kiểm được (Wi-Fi không tắt), operator chấp nhận. Yêu cầu 5 PASS trong danh sách và về trường; bấm trên popup được operator chấp nhận bằng thẻ thử `kind` `vocab`. Không còn mục `acceptance-*` hay `blog:m5-*` trên server.
 
 ## Validation
 
