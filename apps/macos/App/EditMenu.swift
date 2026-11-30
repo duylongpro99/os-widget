@@ -19,8 +19,8 @@ enum EditMenu {
 
         let main = NSMenu()
         // The first item of a main menu is the application menu; the Edit menu has to come after it.
-        main.addItem(NSMenuItem(title: "OS Widget", action: nil, keyEquivalent: ""))
-        main.items[0].submenu = NSMenu(title: "OS Widget")
+        main.addItem(NSMenuItem(title: "What's up", action: nil, keyEquivalent: ""))
+        main.items[0].submenu = NSMenu(title: "What's up")
         let editItem = NSMenuItem(title: "Edit", action: nil, keyEquivalent: "")
         editItem.submenu = edit
         main.addItem(editItem)

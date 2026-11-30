@@ -23,7 +23,7 @@ final class PopupPanel: NSPanel {
             backing: .buffered,
             defer: false
         )
-        title = "OS Widget"
+        title = "What's up"
         level = .floating
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
