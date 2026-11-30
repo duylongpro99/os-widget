@@ -46,7 +46,8 @@ public struct ItemDetailContent: View {
     }
 }
 
-private extension EnvironmentValues {
+extension EnvironmentValues {
+    /// Multiplies the text sizes of the detail content, generic blocks included: 1 everywhere but the window.
     @Entry var detailTextScale: CGFloat = 1
 }
 
