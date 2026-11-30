@@ -45,7 +45,14 @@ Ghi chú rủi ro của phase: kiểm này chỉ chứng minh đến ngày 8 v�
 
 ## 4. Checklist 10 (đăng xuất rồi đăng nhập)
 
-**Chưa làm.** Đăng xuất đóng mọi session terminal, nên nằm ngoài session kiểm này và đã hẹn với operator qua supervisor. Bước vẫn để chưa đánh dấu trong phase 5, trạng thái phase giữ "In progress".
+**Không kiểm trên máy thật; operator chấp nhận.** Ghi nhận lúc 13:24 ngày 2026-11-30 (Asia/Saigon). Đây không phải kết quả đạt: chưa ai đăng xuất rồi đăng nhập lại để xem app tự chạy.
+
+- Quyết định của operator (chat 2026-11-30 13:23, nguyên văn): "cứ approve lần kiểm này quà cho qua". Operator chấp nhận checklist 10 mà không đăng xuất thật.
+- Câu "A2 done" lúc 13:02 cùng ngày không phải một lần đăng xuất: OSWidget vẫn giữ PID 63177 (lstart 10:35:53) và `loginwindow` đã chạy từ 2026-11-22, nên không có phiên đăng nhập mới.
+- Việc tự chạy khi đăng nhập chỉ còn được hỗ trợ bởi bằng chứng cũ, không phải bằng chứng ngày 30:
+  - `apps/macos/App/LaunchAtLogin.swift` đăng ký `SMAppService.mainApp` ở lần chạy đầu (log category `login`).
+  - [Báo cáo nghiệm thu M2](../../261123-1547-m2-menu-bar-app/reports/acceptance.md), mục "Kiểm app đang chạy": lần chạy đầu ghi `login.set enabled=true status=SMAppServiceStatus(rawValue: 1)` (trạng thái `enabled`). Cùng báo cáo ghi mục 10 là "Chờ operator" và chưa bao giờ được đóng bằng một lần đăng xuất.
+- Chưa chứng minh: app có tự chạy sau đăng nhập, không icon Dock, và vòng sync đầu có chạy hay không. Phase 13 có thể kiểm lại nếu operator tình cờ đăng xuất trong tuần theo dõi.
 
 ## Bảo mật
 

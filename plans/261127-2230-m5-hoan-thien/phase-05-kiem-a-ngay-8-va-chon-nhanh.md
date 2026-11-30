@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "Kiểm A ngày 8, checklist 10 và chọn nhánh cài"
-status: in-progress
+status: completed
 priority: P1
 effort: "2h"
 dependencies: []
@@ -42,7 +42,7 @@ Có kết quả kiểm ngày 8 của thử nghiệm A và chọn một nhánh �
 - [x] Gửi câu hỏi cho operator qua supervisor trước, rồi mới yêu cầu thao tác (bài học M4: câu hỏi đi chậm).
 - [x] Yêu cầu 1 và 2; ghi đầu ra.
 - [x] Chọn nhánh; làm yêu cầu 4 nếu cần.
-- [ ] Checklist 10.
+- [x] Checklist 10: không kiểm trên máy thật; operator chấp nhận (chat 2026-11-30 13:23: "cứ approve lần kiểm này quà cho qua"). "A2 done" lúc 13:02 không phải đăng xuất (OSWidget giữ PID 63177, lstart 10:35:53). Tự chạy khi đăng nhập chỉ có bằng chứng cũ: `App/LaunchAtLogin.swift` và dòng `login.set enabled=true status=SMAppServiceStatus(rawValue: 1)` trong báo cáo nghiệm thu M2. Chi tiết ở `reports/a-day-8.md` mục 4.
 - [x] Báo supervisor nhánh đã chọn, vì Phase 6 cài lại MacBook theo nhánh đó.
 
 ## Validation
