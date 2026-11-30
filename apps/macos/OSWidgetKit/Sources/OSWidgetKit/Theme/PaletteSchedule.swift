@@ -41,15 +41,20 @@ public enum PaletteSchedule {
         return candidates.min() ?? date.addingTimeInterval(3600)
     }
 
-    /// Fisher–Yates with the Park–Miller generator. Integer-only, so every process gets the same order.
+    /// Fisher–Yates driven by SplitMix64. Integer-only, so every process gets the same order, and its
+    /// output mixes every bit of the seed, so consecutive dates give unrelated orders.
     private static func shuffled(_ palettes: [Palette], seed: Int) -> [Palette] {
-        let modulus: Int64 = 2_147_483_647
-        var state = Int64(seed) % modulus
-        if state <= 0 { state = 1 }
+        var state = UInt64(bitPattern: Int64(seed))
+        func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
         var result = palettes
         for i in stride(from: result.count - 1, to: 0, by: -1) {
-            state = state * 16_807 % modulus
-            let j = Int(state * Int64(i + 1) / modulus)
+            let j = Int(next() % UInt64(i + 1))
             result.swapAt(i, j)
         }
         return result

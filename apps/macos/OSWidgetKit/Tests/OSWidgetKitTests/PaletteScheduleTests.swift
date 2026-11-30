@@ -51,6 +51,31 @@ struct PaletteScheduleTests {
         #expect(orders.count > 1)
     }
 
+    @Test func orderIsFixedForAKnownDay() {
+        // The app and the widget extension are separate processes; a pinned order catches any change to
+        // the seed or the generator that would make them, or two releases, disagree.
+        let cal = saigon
+        #expect(PaletteSchedule.order(forDayOf: date(2026, 11, 30, 12, in: cal), calendar: cal)
+            == [.dusty, .mist, .ocean, .lavender, .matcha])
+        #expect(PaletteSchedule.order(forDayOf: date(2027, 1, 1, 12, in: cal), calendar: cal)
+            == [.matcha, .mist, .ocean, .dusty, .lavender])
+    }
+
+    @Test func consecutiveDaysDoNotRepeatTheSameSlotPalette() {
+        // A weak shuffle keeps a slot on the same palette day after day; across a year each slot should
+        // repeat the previous day's palette about one day in five.
+        let cal = saigon
+        let start = date(2026, 1, 1, 12, in: cal)
+        let orders = (0..<365).map {
+            PaletteSchedule.order(forDayOf: cal.date(byAdding: .day, value: $0, to: start)!, calendar: cal)
+        }
+        for slot in PaletteSchedule.slotStartHours.indices {
+            let repeats = zip(orders, orders.dropFirst()).filter { $0[slot] == $1[slot] }.count
+            #expect(repeats < 120, "slot \(slot) repeats on \(repeats) of 364 days")
+        }
+        #expect(Set(orders).count > 60)
+    }
+
     @Test func orderDependsOnTheLocalDayNotTheInstant() {
         let order = PaletteSchedule.order(forDayOf: date(2026, 11, 30, 10, in: saigon), calendar: saigon)
         let sameLocalDay = PaletteSchedule.order(forDayOf: date(2026, 11, 30, 10, in: newYork), calendar: newYork)
