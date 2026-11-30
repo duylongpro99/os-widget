@@ -1,0 +1,196 @@
+# Hướng dẫn cài đặt, token và loại nội dung mới
+
+Hướng dẫn này đủ để cài lại app trên một Mac mới, cấu hình token cho app và cho một bên gửi mới, hiểu những gì app báo khi lỗi, và thêm một loại nội dung mới. Mọi lệnh dưới đây đã chạy thật trên MacBook trong [Giai đoạn 5](roadmap.md#giai-đoạn-5-hoàn-thiện); thiết kế nằm ở [architecture.md](architecture.md). Hướng dẫn không ghi giá trị token, khoá hay URL nào: chỗ nào cần thì nó chỉ nêu tên biến môi trường hoặc tên mục Keychain.
+
+## 1. Cài app trên một Mac
+
+### Yêu cầu
+
+- macOS có Xcode (đã kiểm với macOS 26) và công cụ dòng lệnh của Xcode.
+- XcodeGen: `brew install xcodegen`.
+- Một Apple ID đã đăng nhập trong Xcode (Settings → Accounts). Gói Personal Team miễn phí là đủ. Mã Team của Apple ID đó là `DEVELOPMENT_TEAM`; repo đang đặt Team `22LZWPB3XL` trong `apps/macos/project.yml`. Trên Mac của một Apple ID khác, sửa đúng một dòng này: App Group (`<TeamID>.os-widget`) và `AppGroupID` trong `Info.plist` đều suy ra từ nó.
+- Tuỳ chọn, để chạy test: Rust (`cargo`) cho crate Rust và `swift test` cho package `OSWidgetKit`.
+
+### Build và cài
+
+Đây là chỗ duy nhất ghi lệnh cài; các file khác trỏ về đây. Ký bằng Personal Team theo nhánh "A đạt" của thử nghiệm A: bản ký này vẫn mở được và widget vẫn đọc được App Group sau 8 ngày (kiểm ngày 2026-11-30, xem [báo cáo ngày 8](../plans/261127-2230-m5-hoan-thien/reports/a-day-8.md)). Vì vậy **không cần build lại định kỳ**.
+
+```sh
+cd apps/macos
+xcodegen generate
+build_dir="$(mktemp -d)"
+xcodebuild -project OSWidget.xcodeproj -scheme OSWidget -configuration Release \
+  -derivedDataPath "$build_dir" -allowProvisioningUpdates build
+
+osascript -e 'quit app "OSWidget"' 2>/dev/null   # bỏ qua nếu app chưa chạy
+rm -rf /Applications/OSWidget.app
+ditto "$build_dir/Build/Products/Release/OSWidget.app" /Applications/OSWidget.app
+open /Applications/OSWidget.app
+rm -rf "$build_dir"
+```
+
+Xoá thư mục build ngay sau khi cài là có chủ đích, xem mục "Gỡ widget trùng" bên dưới. Việc cài lại không đụng Keychain hay `store.json`, nên cấu hình và danh sách mục còn nguyên.
+
+Kiểm sau khi cài:
+
+```sh
+codesign --verify --deep --strict /Applications/OSWidget.app && echo ok
+codesign -d --entitlements - /Applications/OSWidget.app 2>&1 | grep -E "app-sandbox|network.client|application-groups"
+pluginkit -m -v -i local.oswidget.app.widget
+```
+
+Kỳ vọng: chữ ký đạt; app có `app-sandbox`, `network.client` và App Group `<TeamID>.os-widget`; `pluginkit` liệt kê đúng một plug-in, `/Applications/OSWidget.app/Contents/PlugIns/OSWidgetWidget.appex`. Widget không có `network.client`: chỉ app gọi server.
+
+Nếu `xcodebuild` báo không có chứng chỉ ký, mở Xcode một lần, đăng nhập Apple ID rồi chạy lại; `-allowProvisioningUpdates` sẽ tạo chứng chỉ Apple Development. Lần cài đầu có thể hiện hộp thoại Keychain hay Gatekeeper để xác nhận bản ký development; `spctl -a -vv` báo `rejected` với bản chưa notarize là bình thường.
+
+### Cấu hình app
+
+Bấm icon trên thanh menu, chọn "Cài đặt…" và nhập bốn ô:
+
+| Ô | Giá trị | Nơi lưu |
+|---|---|---|
+| URL Worker | URL `https://…workers.dev` của Worker | `UserDefaults` của app |
+| Token client | token client (mục 2) | Keychain, service `local.oswidget.app`, account `client-token` |
+| URL Supabase | URL `https://….supabase.co` của project | `UserDefaults` của app |
+| Khoá publishable | khoá publishable `sb_publishable_…` của project Supabase | `UserDefaults` của app |
+
+Bấm "Lưu". Cửa sổ ở lại với dòng "Đã lưu."; đóng bằng tay. Vòng sync đầu chạy ngay sau khi lưu; log có `sync.start`, `realtime.state joined` và `sync.applied`. Chưa nhập đủ thì app chỉ báo "Chưa cấu hình máy chủ".
+
+### Thêm widget
+
+Chạy app đã ký ít nhất một lần, bấm chuột phải lên desktop, chọn "Edit Widgets…", tìm "OS Widget" và kéo cỡ vừa hoặc cỡ lớn ra desktop.
+
+### Gỡ widget trùng
+
+Một bản build nằm trong derived data cũng được macOS đăng ký thành một widget thứ hai cùng bundle id, nên gallery có hai widget "OS Widget". Cách tránh là xoá thư mục build ngay sau khi cài như trên. Nếu đã có widget trùng:
+
+```sh
+pluginkit -m -v -i local.oswidget.app.widget     # liệt kê mọi plug-in, thấy đường dẫn của từng bản
+pluginkit -r /đường/dẫn/tới/OSWidgetWidget.appex  # gỡ bản không nằm trong /Applications
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
+  -u /đường/dẫn/tới/OSWidget.app
+rm -rf /đường/dẫn/tới/thư-mục-build
+```
+
+Sau đó `pluginkit -m` phải còn đúng một dòng.
+
+### Chạy khi đăng nhập
+
+App tự đăng ký `SMAppService.mainApp` ở lần chạy đầu (log category `login`: `login.set enabled=true`) và chỉ đổi theo lựa chọn của người dùng ở menu sau đó. Kiểm trong System Settings → General → Login Items. Lưu ý về mức chứng minh: việc app tự chạy sau một lần đăng xuất thật **chưa được kiểm trên máy thật**; operator đã chấp nhận mục này không kiểm (xem [báo cáo ngày 8](../plans/261127-2230-m5-hoan-thien/reports/a-day-8.md), mục 4). Bằng chứng duy nhất là bản đăng ký thành công ở lần chạy đầu trong [báo cáo nghiệm thu M2](../plans/261123-1547-m2-menu-bar-app/reports/acceptance.md).
+
+## 2. Token
+
+Worker có hai token tách riêng, đặt làm secret `PUBLISH_TOKEN` và `CLIENT_TOKEN` ([architecture §4.1](architecture.md#41-api-của-worker)):
+
+| Token | Gọi được | Ai giữ |
+|---|---|---|
+| Token publish (`PUBLISH_TOKEN`) | `POST /items`, `POST /vocab/words` | Bên gửi: CLI, workflow, cron |
+| Token client (`CLIENT_TOKEN`) | `GET /items`, `GET /events`, `PATCH` và `DELETE /items/{id}` | App trên Mac của bạn |
+
+Lộ token publish không cho phép đọc nội dung. Dùng sai loại cho endpoint thì Worker trả 403; thiếu hoặc sai token thì 401.
+
+Nơi đặt từng token, không bao giờ ghi vào repo:
+
+- **App (token client).** Nhập ở "Cài đặt…"; app giữ trong Keychain (service `local.oswidget.app`, account `client-token`).
+- **CLI trên máy của bạn (token publish).** Lệnh `os-widget` chỉ nhận token qua biến môi trường `OS_WIDGET_PUBLISH_TOKEN` và URL qua `OS_WIDGET_SERVER` (hoặc cờ `--server`); token không bao giờ đi qua cờ. Bản sao trong Keychain của chủ dự án nằm ở service `os-widget-publish-token` (và `os-widget-client-token` cho token client dùng với script nghiệm thu). Đọc vào biến ngay trong lệnh dùng nó, không in ra:
+
+  ```sh
+  OS_WIDGET_SERVER="https://…" \
+  OS_WIDGET_PUBLISH_TOKEN="$(security find-generic-password -s os-widget-publish-token -w)" \
+    os-widget publish --source thu --title "Thử"
+  ```
+
+  Không chạy `security … -w` một mình, không `echo` hay `cat` token, không bật `set -x`.
+- **Bên gửi.** Đặt token publish ở chỗ chứa secret của nơi chạy: repo variable `OS_WIDGET_SERVER` và repo secret `OS_WIDGET_PUBLISH_TOKEN` của GitHub Actions (blog); hai biến cùng tên trong `~/.hermes/.env` (Hermes).
+- **Worker.** Secret của Worker đặt bằng `npx wrangler secret put PUBLISH_TOKEN` và `npx wrangler secret put CLIENT_TOKEN`, chạy trong `crates/worker`.
+
+### Đổi token
+
+1. Sinh giá trị mới: `openssl rand -hex 32` (đừng dán ra nơi có log).
+2. Đặt secret mới ở Worker: `npx wrangler secret put CLIENT_TOKEN` (hoặc `PUBLISH_TOKEN`) trong `crates/worker`. Có hiệu lực ngay, không cần deploy lại.
+3. Cập nhật mọi nơi giữ token đó: ô "Token client" của app, mục Keychain `os-widget-*-token`, secret của GitHub Actions, `~/.hermes/.env`. Với Hermes, khởi động lại gateway (`hermes gateway restart`) vì môi trường script dựng lúc gateway chạy.
+4. App hết cảnh báo ở vòng sync sau (xem "Token sai" ở mục 3): lưu cấu hình mới làm circuit đóng và chạy một vòng ngay.
+
+## 3. App báo gì khi lỗi
+
+App có năm trạng thái đồng bộ. Trạng thái hiện ở dòng đầu menu chuột phải và ở một dải dưới tiêu đề danh sách; không bao giờ mở popup.
+
+| Trạng thái | Dòng hiện ra | Icon | Khi nào | Xử lý |
+|---|---|---|---|---|
+| `ok` | không hiện gì | bình thường | Vòng sync gần nhất thành công | Không cần làm gì |
+| `offline` | "Ngoại tuyến · đồng bộ lần cuối HH:mm" | không đổi | Vòng sync hỏng và máy không có đường mạng | Chờ có mạng; app tự đồng bộ khi mạng trở lại |
+| `server_unreachable` | "Máy chủ không phản hồi · đồng bộ lần cuối HH:mm · thử lại lúc HH:mm" | tam giác cảnh báo | Máy có mạng nhưng server hỏng tới 120 giây, hoặc circuit đang mở | Chờ, hoặc bấm "Thử lại ngay"; kiểm URL Worker và trạng thái Worker/Supabase |
+| `auth_failed` | "Token sai (lỗi 401)" hoặc "(lỗi 403)" | tam giác cảnh báo | Server trả 401 hoặc 403 | Bấm "Mở Cài đặt…", nhập lại token client đúng loại |
+| `not_configured` | "Chưa cấu hình máy chủ" | bình thường | Thiếu URL Worker hoặc token | Nhập cấu hình ở "Cài đặt…" |
+
+Thêm ngày `dd/MM` vào "đồng bộ lần cuối" khi lần đó không phải hôm nay, và "chưa đồng bộ lần nào" khi chưa có. Log `sync.status state=<ok|offline|server_unreachable|auth_failed|not_configured>` chỉ ghi khi trạng thái đổi.
+
+Câu chữ "Ngoại tuyến" chưa được nhìn trên máy thật (operator chấp nhận không kiểm); hành vi của nó được test bằng `SyncStatusTests` và `SyncEngineTests`.
+
+### Circuit breaker và giới hạn tần suất
+
+Để app không gọi dồn khi server lỗi (số liệu nằm ở `Sync/CircuitBreaker.swift`, `Sync/RequestBudget.swift`, `Sync/RealtimeSignal.swift`):
+
+- **Mở circuit sau 5 vòng sync hỏng liên tiếp** khi máy có mạng. Lỗi tính là: mạng, 5xx, 408, 429. Mất mạng, 404 hay body hỏng không tính.
+- **Thời gian nghỉ** khi circuit mở: 30 giây, gấp đôi sau mỗi vòng thử hỏng, tối đa 15 phút, nhân hệ số ngẫu nhiên ±20% (nên một lần nghỉ dài nhất là 18 phút). Hết nghỉ thì chạy đúng một vòng thử; thành công thì circuit đóng và thời gian nghỉ về 30 giây. Trong lúc nghỉ, mọi trigger (poll, mạng có lại, thao tác mới) không gọi server.
+- **429 hoặc 503 có `Retry-After`**: nghỉ ít nhất bằng giá trị đó, chặn ở 15 phút.
+- **401 hoặc 403**: app dừng mọi vòng tự động cho tới khi đổi cấu hình (hàng đợi thao tác được giữ), trừ một vòng thử mỗi 30 phút. Lưu cấu hình mới đóng circuit và chạy một vòng ngay.
+- **Giới hạn tần suất**: mỗi request tới Worker lấy một token của bucket 20 request; hết thì cứ 6 giây thêm một request (tối đa khoảng 10 mỗi phút khi đã dùng hết đợt đầu). Vòng đang dở hết token thì dừng trước request tiếp theo và chạy lại khi có token; không mất thao tác nào. Log `sync.rate_limited wait_ms=<n>`.
+- **Realtime**: nối lại có jitter và tối đa 20 lần mở socket mỗi giờ (`realtime.reconnect_limited`).
+- **Máy thức dậy** xoá đoạn lỗi và bộ đếm khi circuit đang đóng, nên không có cảnh báo nháy ngay sau khi thức; circuit đang mở giữ nguyên thời gian nghỉ.
+- **"Thử lại ngay"** (mục trong menu khi `server_unreachable` hoặc `auth_failed`) chạy đúng một vòng thử, kể cả khi chưa hết nghỉ; thử hỏng thì circuit mở lại với thời gian nghỉ dài hơn.
+
+Chuỗi thấy thật trên MacBook ngày 2026-11-30 (xem [báo cáo cài lại](../plans/261127-2230-m5-hoan-thien/reports/macbook-install.md)):
+
+- **Token sai** (token client sai): `sync.circuit state=auth_blocked … cooldown_s=1800`, `sync.status state=auth_failed`. Icon thành tam giác, dòng đầu "Token sai (lỗi 401)", có "Mở Cài đặt…". Nhập lại token đúng: `sync.circuit state=closed`, `sync.applied`, icon trở lại bình thường. Lưu ý một bẫy thật đã gặp: token nhập thiếu ký tự vẫn bị 401 và vòng sau lưu vẫn báo tam giác; so độ dài token, đừng nghi app.
+- **URL Worker sai khi máy có mạng**: `sync.retry in=2s`, `4s`, `8s`, `16s`, rồi ở vòng hỏng thứ 5 sau 32 giây thì `sync.circuit state=open failures=5 cooldown_s=27` và `sync.status state=server_unreachable`. Cảnh báo hiện sau 32 giây chứ không đợi 120 giây, vì circuit đang mở được coi là `server_unreachable` ngay. Menu hiện giờ thử lại.
+- **Giữ URL sai hơn 10 phút**: các lần nghỉ thực là 27, 67, 115, 193, 394 và 836 giây (danh định 30, 60, 120, 240, 480, 900, trong khoảng ±20%), mỗi lần hết nghỉ có đúng một vòng thử. Số request không quá 3 mỗi phút, dưới giới hạn 10 mỗi phút.
+- **"Thử lại ngay"**: một lần bấm chạy đúng một vòng (`sync.circuit state=half_open`, `sync.start`, rồi mở lại với thời gian nghỉ lâu hơn).
+- Đặt lại URL đúng thì `sync.circuit state=closed` và trạng thái trở về `ok` sau khoảng một giây.
+
+## 4. Thêm một bên gửi
+
+Một bên gửi chỉ cần gọi `POST /items` với token publish (envelope ở [architecture §3](architecture.md#3-envelope)). Chọn:
+
+- **`source`**: tên bên gửi, hiện trên thẻ; một tên cố định cho mỗi bên, ví dụ `cris-blog`, `hermes`, `vocab-cron`.
+- **`dedupe_key`**: một khoá ổn định cho mỗi sự kiện, với tiền tố là tên bên gửi: `blog:<slug>:pr`, `hermes:<tên job>:<thời điểm chạy>`. Gửi lại cùng khoá không tạo mục mới (server trả 200 với `id` cũ), nên bên gửi có thể thử lại an toàn. Khoá cố định đi với `ttl` ngắn có thể nhận 200 mà không có mục nào hiện ra (xem §4.1).
+- **`priority`**: `normal` (mặc định) có thể mở popup; `low` không tự mở popup (mục vẫn vào danh sách và widget). Popup còn phụ thuộc cài đặt theo từng `kind`, chế độ yên lặng và việc danh sách có đang mở.
+- **`ttl`**: số giây mục còn tồn tại; bỏ trống là 7 ngày. Thông báo "bài chờ duyệt" dùng 7 ngày; thẻ từ vựng dùng 1 ngày.
+
+Ví dụ CLI (`cargo install --path crates/cli --locked` đặt `os-widget` vào `~/.cargo/bin`):
+
+```sh
+export OS_WIDGET_SERVER="https://…"            # URL Worker
+export OS_WIDGET_PUBLISH_TOKEN="…"             # lấy từ nơi chứa secret, không gõ vào lịch sử shell
+os-widget publish --source my-agent --title "Xong việc X" --summary "3 tệp đổi" \
+  --link "https://…" --dedupe-key "my-agent:job-42" --priority normal --ttl 86400
+```
+
+Lệnh in `id` của mục. Mã thoát 2 khi envelope sai (nêu trường sai), 1 với lỗi khác; `--dry-run` chỉ validate. Đọc envelope đầy đủ từ `--file <đường dẫn>` hoặc `-` (stdin) khi cần `kind` khác `notification`.
+
+Ví dụ `curl`, cùng envelope:
+
+```sh
+curl -sS -X POST "$OS_WIDGET_SERVER/items" \
+  -H "Authorization: Bearer $OS_WIDGET_PUBLISH_TOKEN" -H "Content-Type: application/json" \
+  --data '{"v":1,"kind":"notification","source":"my-agent","title":"Xong việc X","summary":"3 tệp đổi","dedupe_key":"my-agent:job-42","body":{}}'
+```
+
+201 là mục mới, 200 là mục đã có cùng `dedupe_key`; 400 trả `field` và `message` của lỗi; 401 hoặc 403 là sai token hoặc sai loại token.
+
+Hai bên gửi thật đã chạy, xem cách nối (không chép cấu hình) trong báo cáo của chúng:
+
+- **Nhóm agent blog**: workflow `notify-os-widget.yml` trong repo blog, bắn khi GitHub App mở PR bài mới, `source` `cris-blog`, `dedupe_key` `blog:<slug>:pr`. Xem [báo cáo bên gửi blog](../plans/261127-2230-m5-hoan-thien/reports/producer-blog.md), kèm lần kiểm với PR thật.
+- **Hermes**: một cron job `no_agent` của chính Hermes chạy `~/.hermes/scripts/os-widget-publish.sh`, đọc kết quả mỗi lần chạy của job đã chọn rồi gọi `os-widget publish` với `source` `hermes`. Xem [báo cáo Hermes và bộ sinh từ vựng](../plans/261127-2230-m5-hoan-thien/reports/producer-hermes-vocab.md).
+- **Bộ sinh từ vựng** không phải bên gửi ngoài: Cron Trigger của Worker `*/5 * * * *` gọi hàm SQL `vocab_tick`, mỗi `vocab_interval_minutes` gửi một thẻ `vocab-cron`. Nạp từ bằng `os-widget ingest words` và `os-widget ingest book` ([architecture §4.4](architecture.md#44-bộ-từ-vựng)).
+
+## 5. Thêm một loại nội dung mới
+
+Làm theo ba việc ở [architecture §3.3](architecture.md#33-quy-tắc-tiến-hoá). Ví dụ thêm `kind` tên `poll`:
+
+1. **Kiểu Rust dùng chung (crate `envelope`).** Thêm một biến thể vào enum `Body` ở `crates/envelope/src/lib.rs` (và tên `kind` trong hàm trả tên ngay bên dưới nó), kiểu của `body` trong một file mới cạnh `crates/envelope/src/vocab.rs` và `generic.rs`, và nhánh `"poll" => …` ở `crates/envelope/src/parse.rs`, cùng các kiểm riêng của loại này (như `check_vocab`). Thêm test ở `crates/envelope/tests/` (như `vocab.rs`, `parse.rs`): một envelope hợp lệ, và mỗi lỗi nêu đúng `field`. Worker và CLI dùng chung `envelope::parse`, nên không phải sửa chỗ nào khác ở đó; chạy `cargo test --workspace`.
+2. **Kiểu và view ở client (`apps/macos/OSWidgetKit/Sources/OSWidgetKit/`).** Kiểu `Codable` hoặc kiểu bao `JSONValue` ở `Model/` (xem `Model/VocabContent.swift`) và một case mới của `ItemContent` ở `Model/Item.swift`; view đầy đủ ở `Cards/` (xem `Cards/VocabCardView.swift`) và nhánh tương ứng trong `Cards/CardView.swift`.
+3. **Bố cục rút gọn cho widget.** Một view ở `Cards/Compact/` (xem `CompactVocabView.swift`) và một case mới trong `switch` ở `Cards/Compact/CompactCardView.swift`. Test ở `apps/macos/OSWidgetKit/Tests/OSWidgetKitTests/`: `ModelDecodingTests.swift`, `CardsTests.swift`, `CompactCardTests.swift` (chạy `swift test` trong `apps/macos/OSWidgetKit`).
+4. **Deploy Worker** để `POST /items` chấp nhận `kind` mới: từ `crates/worker`, `npx wrangler deploy`. Máy deploy cần `worker-build` (`cargo install worker-build`), target Wasm (`rustup target add wasm32-unknown-unknown`) và `wrangler` (qua `npx`). Sau đó cài lại app theo mục 1 để có view mới.
+
+Trong lúc app chưa cập nhật, một `kind` lạ vẫn hiện `title` và `summary` ở popup, danh sách và widget (view dự phòng), và client bỏ qua block lạ. Thêm trường tuỳ chọn không đổi `v`; đổi nghĩa hoặc bỏ trường thì tăng `v`.

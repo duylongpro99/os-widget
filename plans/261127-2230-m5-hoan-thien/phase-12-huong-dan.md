@@ -1,7 +1,7 @@
 ---
 phase: 12
 title: "Hướng dẫn cài đặt, token và loại mới"
-status: pending
+status: completed
 priority: P2
 effort: "3h"
 dependencies: [1, 5, 7, 8, 9]
@@ -39,9 +39,9 @@ Một hướng dẫn trong `docs/` đủ để cài lại app trên một Mac m�
 
 ## Steps
 
-- [ ] Viết theo báo cáo thật, không theo trí nhớ; mỗi lệnh đã chạy ở Phase 5, 6, 8 hoặc 9.
-- [ ] Kiểm mọi đường dẫn và tên kiểu được nhắc tới bằng `git grep` hoặc `ls`.
-- [ ] Đọc lại như một người cài Mac thứ ba: thiếu bước nào thì thêm.
+- [x] Viết theo báo cáo thật, không theo trí nhớ; mỗi lệnh đã chạy ở Phase 5, 6, 8 hoặc 9.
+- [x] Kiểm mọi đường dẫn và tên kiểu được nhắc tới bằng `git grep` hoặc `ls`.
+- [x] Đọc lại như một người cài Mac thứ ba: thiếu bước nào thì thêm.
 
 ## Validation
 

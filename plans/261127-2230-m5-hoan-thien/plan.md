@@ -81,7 +81,7 @@ Thêm: app báo rõ khi server không phản hồi và khi token sai, có circui
 | 8 | [Tích hợp nhóm agent blog](./phase-08-tich-hop-blog.md) | Completed | Repo `cris_blog`, **[operator]** | Không |
 | 9 | [Tích hợp Hermes và bộ sinh từ vựng](./phase-09-tich-hop-hermes-va-tu-vung.md) | Completed | `~/.hermes`, **[operator]** | Không |
 | 11 | [Nghiệm thu PRD §10.1–10.6 trên MacBook](./phase-11-nghiem-thu-tren-macbook.md) | Pending | MacBook, **[operator]** | 3, 6, 8, 9 |
-| 12 | [Hướng dẫn cài đặt, token và loại mới](./phase-12-huong-dan.md) | Pending | Tài liệu | 1, 5, 7, 8, 9 |
+| 12 | [Hướng dẫn cài đặt, token và loại mới](./phase-12-huong-dan.md) | Completed | Tài liệu | 1, 5, 7, 8, 9 |
 | 13 | [Tuần theo dõi mức dùng và đóng Giai đoạn 5](./phase-13-tuan-theo-doi-va-dong.md) | Pending | **[operator]** | 4, 8, 9, 11, 12 |
 
 Số phase giữ như bản đầu để brief của các session đang chạy không lệch: số 10 (script hai máy) đã bỏ, số 7 (trước là cài Mac mini) nay là circuit breaker, số 11 nay là nghiệm thu trên MacBook.

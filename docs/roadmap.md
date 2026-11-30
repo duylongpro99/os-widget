@@ -99,7 +99,11 @@ Phát hiện khi nghiệm thu và đã sửa: danh sách mục không tự đón
 
 Một đêm ngủ máy (bắt kịp sau khi thức): đạt. Đêm 2026-11-26 tới 27 máy ngủ lúc 22:07:16 và thức lúc 08:56:12; vòng sync đầu sau khi thức (08:56:13) áp 2 mục mới, xem mục 7 của [báo cáo nghiệm thu widget](../plans/261124-1415-m3-widget/reports/acceptance.md).
 
-Còn chờ: đăng xuất rồi đăng nhập lại (app tự chạy), và kết quả kiểm ngày 8 của thử nghiệm A (2026-11-30). App đang theo nhánh "A đạt"; nếu A trượt, cách ký và cài hoặc vị trí kho có thể đổi (xem plan M2, mục "Nhánh theo kết quả thử nghiệm").
+Còn chờ khi M2 đóng, nay đã khép lại ở Giai đoạn 5:
+
+- Kiểm ngày 8 của thử nghiệm A (2026-11-30): đạt, app giữ nhánh "A đạt" (ký Personal Team, kho trong group container), không build lại định kỳ.
+- Đăng xuất rồi đăng nhập lại (app tự chạy): **không kiểm trên máy thật**; operator chấp nhận ngày 2026-11-30. Việc tự chạy chỉ có bằng chứng là bản đăng ký `SMAppService` thành công ở lần chạy đầu.
+- Tiêu chí 4 (PRD §10.4) với một Mac thứ hai chạy CLI: **không còn được chứng minh**. Operator bỏ máy thứ hai khỏi Giai đoạn 5 ngày 2026-11-27 (D37); runner GitHub Actions của blog và nơi chạy Hermes làm "máy khác" gửi vào kênh.
 
 Ghi chú cho Giai đoạn 3: thử nghiệm B cho thấy widget vẽ lại trong khoảng 0,1 s khi app được phép reload, nên giữ WidgetKit; app phải gộp các lần reload, không quá một lần mỗi 5 giây, và ngân sách reload khi app chạy nền còn phải đo. View thẻ và kho nằm trong `OSWidgetKit`, M2 không gọi `WidgetCenter`, nên nếu cần vẫn chuyển được sang cửa sổ desktop dùng lại package này. Ở M2 chỉ app ghi `store.json`; nếu nút trong widget ghi hàng đợi thì Giai đoạn 3 phải phối hợp ghi giữa hai tiến trình.
 
@@ -126,7 +130,7 @@ Phát hiện khi nghiệm thu: mỗi lần bấm nút trên widget gây khoảng
 
 Một đêm ngủ máy (2026-11-26 tới 27, thẻ vocab mỗi 5 phút): sau khi máy thức lúc 08:56:12, vòng sync đầu áp 2 thẻ mới và đúng một reload theo sau, widget hiện thẻ mới trên cùng sau khoảng 0,2 s.
 
-Hoãn sang Giai đoạn 5: kiểm thao tác trong widget đồng bộ sang Mac mini thật (ở Giai đoạn 3 máy thứ hai được giả bằng API với token client).
+Từng hoãn sang Giai đoạn 5, nay **không còn được chứng minh**: thao tác đã đọc trong widget đồng bộ sang một Mac khác thật (operator bỏ máy thứ hai ngày 2026-11-27, D37). Phần đã kiểm là thao tác trong widget tới server trên MacBook, và máy thứ hai giả bằng API với token client như ở Giai đoạn 3.
 
 ## Giai đoạn 4: Từ vựng
 
@@ -164,14 +168,16 @@ Phát hiện khi nghiệm thu: URL audio của Free Dictionary API (`api.diction
 
 ## Giai đoạn 5: Hoàn thiện
 
-- Cài và chạy trên cả MacBook và Mac mini.
-- Kiểm tiêu chí 4 của Giai đoạn 2 (PRD §10.4) còn hoãn, nếu chưa kiểm trước đó.
+- Cài và chạy trên MacBook. Mac mini đã được operator bỏ khỏi Giai đoạn 5 ngày 2026-11-27 (D37), nên chỉ còn một máy.
+- Tiêu chí 4 của Giai đoạn 2 (PRD §10.4) với một Mac thứ hai không còn được kiểm, cũng theo D37; bên gửi thật (runner GitHub Actions của blog, nơi chạy Hermes) làm "máy khác".
 - App báo rõ khi server không phản hồi hoặc token sai.
 - Tích hợp ba bên gửi thật: nhóm agent blog, Hermes, bộ sinh từ vựng.
 - Hướng dẫn cài đặt, cấu hình token và cách thêm một loại nội dung mới.
 - Theo dõi mức dùng Cloudflare và Supabase trong một tuần.
 
-**Hoàn thành khi:** đạt đủ bảy tiêu chí ở mục 10 của PRD trên cả hai máy.
+**Hoàn thành khi:** đạt đủ bảy tiêu chí ở mục 10 của PRD **trên MacBook**, với bên gửi thật làm "máy khác". Bản gốc yêu cầu "trên cả hai máy"; operator bỏ máy thứ hai ngày 2026-11-27 (D37), nên phần chỉ máy thứ hai chứng minh được (PRD §10.3 và §10.4 với Mac thứ hai thật, thao tác widget sang Mac khác) không còn được chứng minh.
+
+Hướng dẫn cài đặt, cấu hình token và thêm loại nội dung mới: [setup-guide.md](setup-guide.md).
 
 ## Sau này
 

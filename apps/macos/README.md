@@ -45,6 +45,12 @@ imports WidgetKit.
 To put the widget on the desktop, run the signed app once, then right-click the desktop, choose
 "Edit Widgets…", search for "OS Widget", and drag the medium or large size onto the desktop.
 
+## Install on another Mac
+
+The Release build, the copy into `/Applications`, adding the widget, removing a duplicate widget and
+launch at login are in the [setup guide](../../docs/setup-guide.md#1-cài-app-trên-một-mac), the one
+place that keeps the install commands. The signed app needs no periodic rebuild.
+
 ## Configuration
 
 Open the menu bar icon and choose "Cài đặt…". The Worker URL, Supabase URL and publishable key are
