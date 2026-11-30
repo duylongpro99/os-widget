@@ -87,7 +87,7 @@ struct ExpandedItemCard: View {
                     .frame(width: 26, height: 26)
                     .background(base.color.opacity(0.55), in: Circle())
                 Text(item.source).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                Text(ageSince: item.createdAt).font(.system(size: 13)).opacity(0.65).lineLimit(1)
+                Text(ageSince: item.createdAt).font(.system(size: 13)).opacity(0.65).lineLimit(1).layoutPriority(1)
                 badge(ItemKindLabel.text(for: item))
                 if item.isRead { badge("Đã đọc") }
                 Spacer(minLength: 0)
@@ -119,9 +119,11 @@ struct ExpandedItemCard: View {
         .background { bandBackground }
         .overlay(alignment: .topTrailing) {
             if isNewest {
-                badge("Mới nhất").padding(12)
+                // Same top inset and 26 pt height as the source row, so the centres line up with its chips.
+                badge("Mới nhất").frame(height: 26).padding(.top, 12).padding(.trailing, 14)
             } else {
-                iconButton("chevron.up", label: "Thu gọn", size: 26, action: collapse).padding(10)
+                iconButton("chevron.up", label: "Thu gọn", size: 26, action: collapse)
+                    .padding(.top, 12).padding(.trailing, 14)
             }
         }
     }
