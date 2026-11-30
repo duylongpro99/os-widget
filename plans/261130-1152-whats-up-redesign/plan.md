@@ -45,7 +45,7 @@ Design sources (open in a browser):
 | 5 | [Item list with expanded newest item](./phase-05-item-list-expanded.md) | Done |
 | 6 | [Detail window](./phase-06-detail-window.md) | Pending |
 | 7 | [Aurora widgets](./phase-07-aurora-widgets.md) | Done |
-| 8 | [Widget deep links](./phase-08-widget-deep-links.md) | Pending |
+| 8 | [Widget deep links](./phase-08-widget-deep-links.md) | Done |
 | 9 | [Verification and docs](./phase-09-verification-and-docs.md) | Pending |
 
 Dependencies: 1 before 3, 4, 5, 6, 7. 5 before 6. 5 and 7 before 8. 9 last. Phase 2 is independent.
