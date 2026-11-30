@@ -7,10 +7,8 @@ import SwiftUI
 /// become key, so clicking a button inside it does not take keyboard focus from the frontmost app.
 /// Changing the style mask or the level means checking focus by hand again.
 final class PopupPanel: NSPanel {
-    /// Room for the close button beside the card.
-    static let closeColumnWidth: CGFloat = 32
-    /// The card's fixed width plus the close button.
-    static let width: CGFloat = CardMetrics.width + closeColumnWidth
+    /// The card's fixed width; the greeting band and the countdown bar span the same width.
+    static let width: CGFloat = CardMetrics.width
 
     private let hostingView: PopupHostingView
 
