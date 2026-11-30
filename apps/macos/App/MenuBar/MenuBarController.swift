@@ -9,9 +9,8 @@ extension Notification.Name {
 }
 
 /// Owns the menu bar icon. A left click toggles the item list in a popover; a right click (or
-/// control-click) opens the status menu. The icon shows `tray.full` while there are unread items, and a
-/// warning triangle (filled while there are unread items) while the server is unreachable or refuses the
-/// token.
+/// control-click) opens the status menu. The icon is Peek, which plays a short animation per state change
+/// (see `MenuBarIconAnimator`).
 @MainActor
 final class MenuBarController: NSObject, NSPopoverDelegate {
     private let environment: AppEnvironment
@@ -28,6 +27,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         self?.settingsWindow.show()
     }
     private var lastAnnouncementSerial: Int?
+    private var iconAnimator: MenuBarIconAnimator?
     private var openListObserver: NSObjectProtocol?
     private var resignActiveObserver: NSObjectProtocol?
     /// Watches clicks in other apps while the list shows; `nil` while it is closed.
@@ -59,6 +59,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             button.target = self
             button.action = #selector(handleClick(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            iconAnimator = MenuBarIconAnimator(button: button)
         }
         openListObserver = NotificationCenter.default.addObserver(
             forName: .openItemListRequested, object: nil, queue: .main
@@ -150,13 +151,14 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     private func observeStore() {
         let store = environment.store
         let syncStatus = syncStatus
-        let (unread, announcement, status) = withObservationTracking {
-            (store.unreadCount, store.announcement, syncStatus.status)
+        let (unread, announcement, status, quietMode) = withObservationTracking {
+            (store.unreadCount, store.announcement, syncStatus.status, store.popupSettings.quietMode)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeStore() }
         }
-        updateIcon(hasUnread: unread > 0, status: status)
-        if let announcement, announcement.serial != lastAnnouncementSerial {
+        let isNewAnnouncement = announcement != nil && announcement?.serial != lastAnnouncementSerial
+        updateIcon(unreadCount: unread, status: status, quietMode: quietMode, isAnnouncing: isNewAnnouncement)
+        if let announcement, isNewAnnouncement {
             lastAnnouncementSerial = announcement.serial
             if popover.isShown {
                 listModel.highlight(announcement.items.map(\.id))
@@ -164,24 +166,21 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         }
     }
 
-    private func updateIcon(hasUnread: Bool, status: SyncStatus?) {
-        guard let button = statusItem.button else { return }
-        let warning = status?.isWarning == true
-        let symbol = switch (warning, hasUnread) {
-        case (true, true): "exclamationmark.triangle.fill"
-        case (true, false): "exclamationmark.triangle"
-        case (false, true): "tray.full"
-        case (false, false): "tray"
-        }
+    private func updateIcon(unreadCount: Int, status: SyncStatus?, quietMode: Bool, isAnnouncing: Bool) {
+        guard let iconAnimator else { return }
         var description = ["What's up"]
-        if warning, let message = status?.message(now: Date()) {
+        if status?.isWarning == true, let message = status?.message(now: Date()) {
             description.append(message)
         }
-        if hasUnread {
+        if unreadCount > 0 {
             description.append("có mục chưa đọc")
         }
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: description.joined(separator: ", "))
-        image?.isTemplate = true
-        button.image = image
+        iconAnimator.update(
+            state: MenuBarIconState.resolve(
+                unreadCount: unreadCount, status: status, quietMode: quietMode, isAnnouncing: isAnnouncing
+            ),
+            showsBadge: MenuBarIconState.showsBadge(unreadCount: unreadCount),
+            accessibilityDescription: description.joined(separator: ", ")
+        )
     }
 }
