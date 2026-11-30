@@ -25,7 +25,14 @@ final class PopupController {
     }()
     /// What the panel shows, or `nil` when it is closed.
     private var showing: PopupDecision?
-    private var countdown: PopupCountdown?
+    private var countdown: PopupCountdown? {
+        didSet { countdownModel.countdown = countdown }
+    }
+    /// What the countdown bar draws.
+    private let countdownModel = PopupCountdownModel()
+    /// The opener the popup shows now, and the one it showed last so the next one differs.
+    private var opener = Greeting.openers[0]
+    private var lastOpener: String?
     private var closeTimer: Timer?
     /// Whether the pointer is inside the panel, from its tracking area.
     private var pointerIsInside = false
@@ -118,6 +125,8 @@ final class PopupController {
 
     private func show(_ decision: PopupDecision, now: Date) {
         guard case .show(let item, _) = decision else { return }
+        opener = Greeting.opener(previous: lastOpener)
+        lastOpener = opener
         render(decision)
         // Resizing replaces the tracking area without reporting an exit, so read the pointer directly.
         pointerIsInside = panel.frame.contains(NSEvent.mouseLocation)
@@ -133,13 +142,15 @@ final class PopupController {
         showing = decision
         panel.setContent(AnyView(PopupContentView(
             item: item,
+            opener: opener,
             othersCount: decision.othersCount,
+            countdown: countdownModel,
             card: { CardView(item: $0) },
             onOpenItem: { [weak self] in self?.openItem(item) },
             onOpenLink: { [weak self] url in self?.openLink(url, in: item) },
             onShowList: { [weak self] in self?.showList() },
             onClose: { [weak self] in self?.close(reason: "button") }
-        )))
+        ).environment(environment.themeClock)))
         panel.place(under: anchor())
     }
 
