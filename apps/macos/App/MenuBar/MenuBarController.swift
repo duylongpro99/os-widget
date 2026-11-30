@@ -50,8 +50,9 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             store: env.store,
             model: listModel,
             syncStatus: syncStatus,
-            openSettings: { [weak self] in self?.openSettingsFromList() }
-        ))
+            openSettings: { [weak self] in self?.openSettingsFromList() },
+            openDetail: { [weak self] id in self?.openDetail(id) }
+        ).environment(env.themeClock))
         hosting.sizingOptions = .preferredContentSize
         popover.contentViewController = hosting
 
@@ -64,7 +65,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         openListObserver = NotificationCenter.default.addObserver(
             forName: .openItemListRequested, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.showList() }
+            MainActor.assumeIsolated { self?.showList(focus: nil) }
         }
         resignActiveObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
@@ -90,7 +91,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         } else if popover.isShown {
             closeList(.icon)
         } else {
-            showList()
+            showList(focus: nil)
         }
     }
 
@@ -101,8 +102,23 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         statusItem.menu = nil
     }
 
-    private func showList() {
-        guard !popover.isShown, let button = statusItem.button else { return }
+    /// Shows the list, or keeps it open, and expands, scrolls to and flashes the item with this id when
+    /// there is one. An id that is not listed opens the list without focus.
+    func showList(focus id: String?) {
+        guard let button = statusItem.button else { return }
+        if !popover.isShown {
+            presentList(from: button)
+        }
+        if let id {
+            let store = environment.store
+            let ids = store.visibleItems.map(\.id)
+            if listModel.focus(id, in: ids).marksRead {
+                store.markRead(id)
+            }
+        }
+    }
+
+    private func presentList(from button: NSStatusBarButton) {
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         log.info("list.shown active=\(NSApp.isActive, privacy: .public)")
@@ -119,6 +135,11 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
                 }
             }
         }
+    }
+
+    /// Opens the larger window on an item. There is no such window yet, so this only logs.
+    private func openDetail(_ id: String) {
+        log.info("detail.requested")
     }
 
     private func closeList(_ reason: ItemListDismissal.Reason) {
