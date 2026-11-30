@@ -6,5 +6,6 @@ import WidgetKit
 struct OSWidgetWidgetBundle: WidgetBundle {
     var body: some Widget {
         ItemsWidget()
+        VocabWidget()
     }
 }
