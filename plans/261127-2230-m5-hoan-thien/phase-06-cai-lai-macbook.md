@@ -1,7 +1,7 @@
 ---
 phase: 6
 title: "Cài lại MacBook và kiểm báo lỗi, circuit breaker, \"+N\""
-status: pending
+status: completed
 priority: P1
 effort: "2h"
 dependencies: [1, 2, 5, 7]
@@ -37,9 +37,9 @@ MacBook chạy bản có Phase 1, 2 và 7, và các thay đổi đó được ki
 
 ## Steps
 
-- [ ] Gửi trước các câu hỏi cần mắt người cho supervisor, rồi mới publish (popup đóng sau 30 giây).
-- [ ] Cài, yêu cầu 1 và 2.
-- [ ] Yêu cầu 3 đến 7, ghi dòng log và câu trả lời của operator nguyên văn.
+- [x] Gửi trước các câu hỏi cần mắt người cho supervisor, rồi mới publish (popup đóng sau 30 giây).
+- [x] Cài, yêu cầu 1 và 2.
+- [x] Yêu cầu 3 đến 7, ghi dòng log và câu trả lời của operator nguyên văn. Kết quả ở [macbook-install.md](reports/macbook-install.md): cài `f443b5e` lúc 2026-11-30 10:35:54; 1, 2, 3, 4, 6, 7 đạt; 5 không chạy trên máy thật, operator chấp nhận ("approce yêu cầu này luôn nhé", 11:33).
 
 ## Validation
 
