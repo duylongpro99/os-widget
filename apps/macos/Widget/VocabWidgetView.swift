@@ -36,6 +36,7 @@ struct VocabWidgetContent: View {
         }
         .padding(AuroraMetrics.padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .widgetURL(vocab.map { DeepLink.url(forItem: $0.item.id) })
         .auroraWidget(palette: entry.palette)
     }
 

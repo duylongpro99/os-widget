@@ -44,6 +44,9 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         AppGroupID: $(APP_GROUP_ID)
+        CFBundleURLTypes:
+          - CFBundleURLName: local.oswidget.app.deeplink
+            CFBundleURLSchemes: [whatsup]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: local.oswidget.app

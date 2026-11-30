@@ -2,29 +2,33 @@ import OSWidgetKit
 import SwiftUI
 
 /// One older item in the large widget: a frosted row with the unread dot, the title, the kind and age,
-/// and the row's read and delete buttons at the end. Tapping the row itself does nothing; only the
-/// buttons act.
+/// and the row's read and delete buttons at the end. Tapping the row opens the item in the app; the
+/// buttons sit beside that link, not inside it, so they act on their own.
 struct ItemRow: View {
     let item: Item
     @Environment(\.auroraInk) private var ink
 
     var body: some View {
         HStack(spacing: 8) {
-            UnreadDot(isRead: item.isRead)
-            Text(verbatim: item.title)
-                .font(.system(size: 13, weight: item.isRead ? .regular : .semibold))
-                .opacity(item.isRead ? 0.75 : 1)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 3) {
-                Self.kindLabel(for: item)
-                Text(verbatim: "·")
-                Text(ageSince: item.createdAt)
+            Link(destination: DeepLink.url(forItem: item.id)) {
+                HStack(spacing: 8) {
+                    UnreadDot(isRead: item.isRead)
+                    Text(verbatim: item.title)
+                        .font(.system(size: 13, weight: item.isRead ? .regular : .semibold))
+                        .opacity(item.isRead ? 0.75 : 1)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: 3) {
+                        Self.kindLabel(for: item)
+                        Text(verbatim: "·")
+                        Text(ageSince: item.createdAt)
+                    }
+                    .font(.system(size: 11))
+                    .opacity(0.6)
+                    .lineLimit(1)
+                    .fixedSize()
+                }
             }
-            .font(.system(size: 11))
-            .opacity(0.6)
-            .lineLimit(1)
-            .fixedSize()
             ItemRowActions(item: item)
         }
         .padding(.horizontal, 10)

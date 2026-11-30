@@ -71,6 +71,7 @@ struct ItemsWidgetContent: View {
         }
         .padding(AuroraMetrics.padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .widgetURL(entry.snapshot?.items.first.map { DeepLink.url(forItem: $0.id) })
         .overlay(alignment: .bottomTrailing) {
             PeekShape(pose: PeekMood.pose(for: entry.snapshot))
                 .frame(width: 92, height: 92)
@@ -90,7 +91,9 @@ struct ItemsWidgetContent: View {
             }
             if let snapshot = entry.snapshot {
                 if let newest = snapshot.items.first {
-                    HeroItem(item: newest, titleLines: rows == 0 ? 1 : 2)
+                    Link(destination: DeepLink.url(forItem: newest.id)) {
+                        HeroItem(item: newest, titleLines: rows == 0 ? 1 : 2)
+                    }
                     HeroButtons(item: newest)
                     if rows > 0 {
                         VStack(spacing: 6) {
@@ -154,9 +157,9 @@ private struct HeroButtons: View {
                     Text("Đã đọc").pill(fill: ink.strongFill, text: ink.onStrongFill)
                 }
             }
-            // Opening the item from the widget arrives with the deep links; until then a tap here
-            // opens the app like any other tap on the widget.
-            Text("Xem chi tiết").pill(fill: ink.softFill, text: ink.text)
+            Link(destination: DeepLink.url(forItem: item.id)) {
+                Text("Xem chi tiết").pill(fill: ink.softFill, text: ink.text)
+            }
             Spacer(minLength: 0)
             Button(intent: DeleteItemIntent(itemID: item.id)) {
                 Image(systemName: "trash")

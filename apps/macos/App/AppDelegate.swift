@@ -1,4 +1,5 @@
 import AppKit
+import OSWidgetKit
 
 /// Entry point of the menu bar agent. It builds the shared environment and starts the parts of the app
 /// (theme clock, sync, widget wiring, menu bar, popup); everything else lives in those parts.
@@ -8,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var environment: AppEnvironment?
     private var menuBar: MenuBarController?
     private var popup: PopupController?
+    /// An item link that arrived before the menu bar existed (the tap launched the app).
+    private var pendingFocus: String?
 
     static func main() {
         let app = NSApplication.shared
@@ -35,6 +38,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         self.menuBar = menuBar
         environment = env
+        if let id = pendingFocus {
+            pendingFocus = nil
+            menuBar.showList(focus: id)
+        }
+    }
+
+    /// A widget tap arrives as `whatsup://item/<id>`: open the list on that item. A link that names no
+    /// listed item (deleted, unknown) still opens the list, without focus; a URL that is not an item
+    /// link is ignored.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let id = urls.lazy.compactMap(DeepLink.itemID(from:)).first else { return }
+        if let menuBar {
+            menuBar.showList(focus: id)
+        } else {
+            pendingFocus = id
+        }
     }
 
     /// True when an older instance is running. Comparing launch order means two instances started at
