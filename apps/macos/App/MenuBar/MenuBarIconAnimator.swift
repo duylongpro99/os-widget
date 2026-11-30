@@ -50,29 +50,35 @@ final class MenuBarIconAnimator {
         self.showsBadge = showsBadge
         self.accessibilityDescription = accessibilityDescription
 
+        if let playingState, MenuBarIconState.finishesBeforeShowing(newState, whilePlaying: playingState) {
+            // `finish()` moves on to the latest state when the animation ends.
+            return
+        }
         let rest = PeekAnimation.restPose(for: newState, showsBadge: showsBadge)
         if previous == nil {
             // The first icon shown at launch is not a change, so it does not animate.
             show(rest)
             scheduleBlinkIfIdle()
         } else if MenuBarIconState.shouldAnimate(from: previous, to: newState, reduceMotion: reduceMotion()) {
-            play(PeekAnimation.animation(for: newState, showsBadge: showsBadge))
+            play(newState)
         } else if previous != newState {
             stopTimer()
             show(rest)
             scheduleBlinkIfIdle()
-        } else if !isPlaying {
+        } else if playingState == nil {
             show(rest)
         }
     }
 
     // MARK: Playing
 
-    private var isPlaying = false
+    /// The state whose animation is playing, or `nil` while Peek rests.
+    private var playingState: MenuBarIconState?
 
-    private func play(_ animation: PeekAnimation) {
+    private func play(_ playing: MenuBarIconState) {
         stopTimer()
-        isPlaying = true
+        playingState = playing
+        let animation = PeekAnimation.animation(for: playing, showsBadge: showsBadge)
         let start = now()
         let frameTime = 1 / Double(PeekAnimation.framesPerSecond)
         show(animation.frames[0])
@@ -92,10 +98,16 @@ final class MenuBarIconAnimator {
         self.timer = timer
     }
 
-    /// Ends the animation on the rest pose and, while idle, schedules the next blink.
+    /// Ends the animation on the rest pose and, while idle, schedules the next blink. When the state
+    /// changed while the animation was allowed to finish, the new state's animation plays instead.
     private func finish() {
+        let played = playingState
         stopTimer()
         guard let state else { return }
+        if let played, MenuBarIconState.shouldAnimate(from: played, to: state, reduceMotion: reduceMotion()) {
+            play(state)
+            return
+        }
         show(PeekAnimation.restPose(for: state, showsBadge: showsBadge))
         scheduleBlinkIfIdle()
     }
@@ -114,13 +126,13 @@ final class MenuBarIconAnimator {
     private func blink() {
         timer = nil
         guard state == .idle, !reduceMotion() else { return }
-        play(PeekAnimation.animation(for: .idle, showsBadge: showsBadge))
+        play(.idle)
     }
 
     private func stopTimer() {
         timer?.invalidate()
         timer = nil
-        isPlaying = false
+        playingState = nil
     }
 
     private func reduceMotionChanged() {
@@ -128,7 +140,7 @@ final class MenuBarIconAnimator {
         if reduceMotion() {
             stopTimer()
             show(PeekAnimation.restPose(for: state, showsBadge: showsBadge))
-        } else if !isPlaying, timer == nil {
+        } else if playingState == nil, timer == nil {
             scheduleBlinkIfIdle()
         }
     }

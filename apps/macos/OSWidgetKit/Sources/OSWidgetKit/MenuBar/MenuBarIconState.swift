@@ -46,6 +46,14 @@ public enum MenuBarIconState: CaseIterable, Hashable, Sendable {
         if reduceMotion || previous == state { return false }
         return !(previous == .new && state == .unread)
     }
+
+    /// Whether the animation playing for `playing` runs to its end before the icon moves on to `next`.
+    /// Only the `new` greeting does: the sync round that announced the items publishes its status right
+    /// after, which settles the state on unread or quiet within milliseconds. A connection or settings
+    /// problem still cuts in at once.
+    public static func finishesBeforeShowing(_ next: MenuBarIconState, whilePlaying playing: MenuBarIconState) -> Bool {
+        playing == .new && next != .attention && next != .offline
+    }
 }
 
 /// When the idle Peek blinks: once, at a random moment two to three minutes after the last animation.

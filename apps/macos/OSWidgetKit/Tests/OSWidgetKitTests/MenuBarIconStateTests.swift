@@ -114,6 +114,25 @@ struct MenuBarIconStateTests {
         #expect(MenuBarIconState.shouldAnimate(from: .new, to: .unread, reduceMotion: false) == false)
     }
 
+    @Test func newGreetingFinishesBeforeTheStateSettles() {
+        for next in [MenuBarIconState.unread, .quiet, .idle] {
+            #expect(MenuBarIconState.finishesBeforeShowing(next, whilePlaying: .new), "\(next)")
+        }
+    }
+
+    @Test func problemsCutTheNewGreetingShort() {
+        #expect(MenuBarIconState.finishesBeforeShowing(.attention, whilePlaying: .new) == false)
+        #expect(MenuBarIconState.finishesBeforeShowing(.offline, whilePlaying: .new) == false)
+    }
+
+    @Test func otherAnimationsGiveWayToAStateChange() {
+        for playing in MenuBarIconState.allCases where playing != .new {
+            for next in MenuBarIconState.allCases {
+                #expect(MenuBarIconState.finishesBeforeShowing(next, whilePlaying: playing) == false, "\(playing) to \(next)")
+            }
+        }
+    }
+
     @Test func reduceMotionNeverAnimates() {
         for from in MenuBarIconState.allCases {
             for to in MenuBarIconState.allCases {
