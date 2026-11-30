@@ -23,7 +23,7 @@ public struct PeekPose: Hashable, Sendable {
     public var dashedArc = false
     /// Size of the unread dot: 0 hidden, 1 full, above 1 while it pops.
     public var badgeScale: Double = 0
-    /// Draws the dot at the top left, clear of the exclamation mark.
+    /// Draws the dot at the top left, clear of the exclamation mark and the floating "z".
     public var badgeLeading = false
 
     public init() {}
@@ -71,6 +71,7 @@ public struct PeekAnimation: Equatable, Sendable {
             pose.eyes = .happy
         case .quiet:
             pose.headOffset = 4.5
+            pose.badgeLeading = true
         case .offline:
             pose.dashedArc = true
         case .attention:

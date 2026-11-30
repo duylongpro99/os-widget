@@ -226,6 +226,12 @@ struct MenuBarIconStateTests {
         #expect(PeekAnimation.restPose(for: .unread, showsBadge: true).badgeLeading == false)
     }
 
+    @Test func quietBadgeStepsAsideFromTheFloatingZ() {
+        let frames = PeekAnimation.animation(for: .quiet, showsBadge: true).frames
+        #expect(frames.filter { $0.zMark != nil }.allSatisfy { $0.badgeLeading })
+        #expect(PeekAnimation.restPose(for: .quiet, showsBadge: true).badgeLeading)
+    }
+
     @Test func offlineLooksBothWaysOnce() {
         let looks = PeekAnimation.animation(for: .offline, showsBadge: false).frames.map(\.lookOffset)
         #expect(looks.contains { $0 < -1 })
