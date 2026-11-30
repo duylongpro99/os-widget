@@ -25,11 +25,12 @@ xcodebuild -project OSWidget.xcodeproj -scheme OSWidget -configuration Release \
 osascript -e 'quit app "OSWidget"' 2>/dev/null   # bỏ qua nếu app chưa chạy
 rm -rf /Applications/OSWidget.app
 ditto "$build_dir/Build/Products/Release/OSWidget.app" /Applications/OSWidget.app
+pkill -x OSWidgetWidget || true   # dừng extension widget cũ để hệ thống nạp bản mới
 open /Applications/OSWidget.app
 rm -rf "$build_dir"
 ```
 
-Xoá thư mục build ngay sau khi cài là có chủ đích, xem mục "Gỡ widget trùng" bên dưới. Việc cài lại không đụng Keychain hay `store.json`, nên cấu hình và danh sách mục còn nguyên.
+Lệnh `pkill` là bắt buộc: tiến trình extension của widget vẫn giữ binary cũ trong bộ nhớ sau khi `ditto` thay file, nên widget tiếp tục vẽ bản cũ cho tới khi tiến trình đó dừng; khi nó dừng, hệ thống tự chạy lại extension từ file mới ở lần nạp timeline kế tiếp. Xoá thư mục build ngay sau khi cài là có chủ đích, xem mục "Gỡ widget trùng" bên dưới. Việc cài lại không đụng Keychain hay `store.json`, nên cấu hình và danh sách mục còn nguyên.
 
 Kiểm sau khi cài:
 
