@@ -1,7 +1,7 @@
 import AppKit
 
 /// Entry point of the menu bar agent. It builds the shared environment and starts the parts of the app
-/// (sync, widget wiring, menu bar, popup); everything else lives in those parts.
+/// (theme clock, sync, widget wiring, menu bar, popup); everything else lives in those parts.
 @main
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         let env = AppEnvironment.live()
+        env.themeClock.start()
         SyncWiring.start(env: env)
         WidgetWiring.start(env: env)
         let menuBar = MenuBarController(env: env)
