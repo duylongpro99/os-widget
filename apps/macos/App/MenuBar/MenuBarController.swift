@@ -112,7 +112,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         if let id {
             let store = environment.store
             let ids = store.visibleItems.map(\.id)
-            if listModel.focus(id, in: ids).marksRead {
+            if listModel.focus(id, in: ids).marksRead, store.item(id: id)?.isRead == false {
                 store.markRead(id)
             }
         }
