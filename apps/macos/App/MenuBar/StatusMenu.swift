@@ -74,7 +74,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.addItem(login)
         menu.addItem(item("Cài đặt…", #selector(showSettings), key: ","))
         menu.addItem(.separator())
-        menu.addItem(item("Thoát OS Widget", #selector(quit), key: "q"))
+        menu.addItem(item("Thoát What's up", #selector(quit), key: "q"))
     }
 
     private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {

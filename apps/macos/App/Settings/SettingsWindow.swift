@@ -39,7 +39,7 @@ final class SettingsWindowController {
 
     private func makeWindow() -> NSWindow {
         let window = NSWindow(contentViewController: makeContent())
-        window.title = "Cài đặt OS Widget"
+        window.title = "Cài đặt What's up"
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
         window.center()

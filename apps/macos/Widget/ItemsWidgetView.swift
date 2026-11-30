@@ -18,7 +18,7 @@ struct ItemsWidgetView: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(verbatim: "OS Widget")
+            Text(verbatim: "What's up")
                 .font(.headline)
             Spacer(minLength: 4)
             if let unread = entry.snapshot?.unreadCount, unread > 0 {
@@ -45,7 +45,7 @@ struct ItemsWidgetView: View {
                 }
             }
         } else {
-            message("Mở OS Widget để đồng bộ")
+            message("Mở What's up để đồng bộ")
         }
     }
 

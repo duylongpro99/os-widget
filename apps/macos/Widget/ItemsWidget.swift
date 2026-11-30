@@ -8,7 +8,7 @@ struct ItemsWidget: Widget {
         StaticConfiguration(kind: WidgetKind.items, provider: ItemsProvider()) { entry in
             ItemsWidgetView(entry: entry)
         }
-        .configurationDisplayName("OS Widget")
+        .configurationDisplayName("What's up")
         .description("Các mục mới nhất")
         .supportedFamilies([.systemMedium, .systemLarge])
     }

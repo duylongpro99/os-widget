@@ -173,7 +173,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         case (false, true): "tray.full"
         case (false, false): "tray"
         }
-        var description = ["OS Widget"]
+        var description = ["What's up"]
         if warning, let message = status?.message(now: Date()) {
             description.append(message)
         }

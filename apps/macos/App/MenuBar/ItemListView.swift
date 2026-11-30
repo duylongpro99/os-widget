@@ -73,7 +73,7 @@ struct ItemListView: View {
 
     private var header: some View {
         HStack {
-            Text("OS Widget").font(.headline)
+            Text("What's up").font(.headline)
             Spacer()
             let unread = store.unreadCount
             if unread > 0 {

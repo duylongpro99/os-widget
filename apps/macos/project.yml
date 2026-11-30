@@ -39,7 +39,8 @@ targets:
       path: App/Info.plist
       properties:
         LSUIElement: true
-        CFBundleDisplayName: OS Widget
+        CFBundleDisplayName: "What's up"
+        CFBundleName: "What's up"
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         AppGroupID: $(APP_GROUP_ID)
@@ -63,7 +64,8 @@ targets:
     info:
       path: Widget/Info.plist
       properties:
-        CFBundleDisplayName: OS Widget
+        CFBundleDisplayName: "What's up"
+        CFBundleName: "What's up"
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         AppGroupID: $(APP_GROUP_ID)
