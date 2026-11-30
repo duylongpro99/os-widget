@@ -1,6 +1,6 @@
 # PRD: os-widget
 
-Cập nhật: 2026-11-22. Trạng thái: bản nháp đầu tiên, chưa triển khai.
+Cập nhật: 2026-11-30. Trạng thái: các mục thanh menu, widget và hiển thị đã triển khai; giao diện đã làm lại và đổi tên hiển thị thành "What's up" (FR-5, FR-5a, FR-6, FR-9, FR-9a, FR-10a, FR-10d, FR-13). Tên kho và dự án vẫn là os-widget.
 
 Tài liệu liên quan: [architecture.md](architecture.md), [roadmap.md](roadmap.md).
 
@@ -49,13 +49,16 @@ Một người dùng duy nhất, dùng một MacBook và một Mac mini (macOS 2
 
 ### Thanh menu
 
-- **FR-5.** App có một icon trên thanh menu, không có icon Dock, tự chạy khi đăng nhập.
-- **FR-6.** Khi có mục mới, popup dưới icon tự mở và hiện mục đó, bất kể desktop có đang bị che hay không. Popup tự đóng sau 30 giây hoặc khi người dùng bấm nút đóng. Bộ đếm dừng khi chuột đang nằm trong popup.
+- **FR-5.** App tên hiển thị "What's up" có một icon trên thanh menu, không có icon Dock, tự chạy khi đăng nhập. Icon là Peek, một nhân vật nhỏ dạng template image, có sáu trạng thái: idle, có tin mới, còn chưa đọc, yên lặng, mất kết nối, cần người dùng xử lý (token hoặc cài đặt). Mỗi lần đổi trạng thái chạy đúng một animation ngắn (không quá 2 giây); đứng yên thì không chạy gì, trừ việc Peek ở trạng thái idle chớp mắt một lần mỗi 2 đến 3 phút. Khi bật Reduce Motion của macOS thì không có animation nào, kể cả chớp mắt. Dấu báo chưa đọc hiện ở mọi trạng thái còn mục chưa đọc.
+- **FR-5a.** Màu của popup, danh sách, cửa sổ lớn và widget lấy từ cùng một trong năm bảng màu dịu (Sương sớm, Trà xanh, Biển lặng, Hoàng hôn dịu, Oải hương). Bảng màu đổi theo khung giờ 05–09, 09–13, 13–17, 17–20 và 20–05; thứ tự năm bảng được xáo trộn mỗi ngày, cố định trong ngày. Mỗi bảng có biến thể sáng và tối theo giao diện macOS.
+- **FR-6.** Khi có mục mới, popup dưới icon tự mở và hiện mục đó, bất kể desktop có đang bị che hay không. Popup tự đóng sau 30 giây hoặc khi người dùng bấm nút đóng. Bộ đếm dừng khi chuột đang nằm trong popup. Popup mở đầu bằng lời chào (xoay vòng giữa "What's up!", "Yo!", "Ê!", "Hey!", không lặp lại lời lần trước) kèm một dòng theo loại nội dung, và có thanh đếm ngược 30 giây ở cuối.
 - **FR-7.** Popup tự mở không cướp focus bàn phím của app đang dùng và mặc định không phát âm thanh.
 - **FR-8.** Không bao giờ có hai popup cùng lúc. Mục mới tới khi popup đang mở thì thay nội dung popup và đếm lại 30 giây. Nhiều mục tới cùng lúc (ví dụ sau khi máy thức dậy) mở một popup hiện mục mới nhất kèm số mục còn lại.
-- **FR-9.** Bấm icon mở danh sách các mục, mục mới nhất ở trên cùng, phân biệt rõ đã đọc và chưa đọc. Icon hiện dấu báo khi còn mục chưa đọc.
+- **FR-9.** Bấm icon mở danh sách các mục, mục mới nhất ở trên cùng, phân biệt rõ đã đọc và chưa đọc. Icon hiện dấu báo khi còn mục chưa đọc. Mục mới nhất luôn mở rộng, hiện đủ nội dung, cao tối đa 320 pt; dài hơn thì cắt và có dòng "Xem tiếp trong cửa sổ lớn". Các mục khác thu gọn và mở rộng tại chỗ khi bấm; có thể mở nhiều mục cùng lúc.
+- **FR-9a.** Cửa sổ lớn hiện đủ nội dung một mục, mở từ nút ⤢ hoặc nhấp đúp trên mục mở rộng của danh sách, hoặc từ dòng "Xem tiếp trong cửa sổ lớn". Có danh sách mục bên cạnh; mũi tên ↑ và ↓ (và nút trước, sau) chuyển giữa các mục, Esc đóng cửa sổ, vị trí và kích thước được nhớ cho lần mở sau. Mục đang hiện trong cửa sổ được đánh dấu đã đọc.
 - **FR-10.** Mục có `priority: low` không tự mở popup, chỉ cập nhật dấu báo và danh sách.
-- **FR-10a.** Popup tự đóng không tính là đã đọc: mục vẫn chưa đọc và dấu báo vẫn còn. Bấm vào thẻ thì đánh dấu đã đọc và mở liên kết nếu có.
+- **FR-10a.** Popup tự đóng không tính là đã đọc: mục vẫn chưa đọc và dấu báo vẫn còn. Bấm vào thẻ popup thì đánh dấu đã đọc và mở liên kết nếu có.
+- **FR-10d.** Trong danh sách, mục được đánh dấu đã đọc khi người dùng mở rộng một mục đang thu gọn, mở liên kết của mục, hoặc mở mục trong cửa sổ lớn; chạm một mục thu gọn trên widget (mở danh sách với mục đó mở rộng) cũng vậy. Mục mới nhất mở rộng sẵn thì vẫn chưa đọc cho tới khi người dùng đánh dấu hoặc mở liên kết của nó. Quy tắc này thay cho việc bấm vào thẻ ở danh sách; FR-10a chỉ còn áp dụng cho popup.
 - **FR-10b.** Khi danh sách đang mở, mục mới chèn lên đầu danh sách và được làm nổi bật, không mở popup riêng.
 - **FR-10c.** Người dùng bật, tắt việc tự mở popup theo từng loại nội dung (ví dụ tắt cho `vocab` nếu popup mỗi giờ gây phiền), và có chế độ yên lặng tạm thời tắt mọi popup. Khi popup bị tắt, mục vẫn vào danh sách, widget và dấu báo.
 
@@ -63,7 +66,7 @@ Một người dùng duy nhất, dùng một MacBook và một Mac mini (macOS 2
 
 - **FR-11.** Widget hiện các mục mới nhất, mục mới nhất nằm trên cùng.
 - **FR-12.** Widget hiện được phần rút gọn của mọi loại nội dung, tối thiểu là `title` và `summary`.
-- **FR-13.** Có ít nhất hai cỡ widget: cỡ vừa (vài mục) và cỡ lớn (nhiều mục hơn hoặc một thẻ từ vựng đầy đủ hơn).
+- **FR-13.** Widget "What's up" (các mục mới nhất, kiểu Aurora) có ba cỡ: nhỏ (một mục), vừa (3 mục) và lớn (6 mục). Có thêm widget từ vựng "Từ của giờ này" cỡ nhỏ và vừa, hiện từ vựng mới nhất. Widget đổi màu đúng giờ ở mỗi lần đổi khung giờ mà app không phải làm mới, và vẫn đọc được khi hệ thống làm mờ hoặc nhuộm màu widget (dimmed, accented). Chạm một mục trên widget mở danh sách với mục đó mở rộng (liên kết `whatsup://item/<id>`).
 
 ### Hiển thị nội dung
 

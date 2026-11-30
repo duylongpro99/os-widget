@@ -1,13 +1,16 @@
-# OS Widget for macOS
+# What's up for macOS
 
-Menu bar agent app (`OSWidget`) and the shared Swift package `OSWidgetKit`.
+Menu bar agent app and the shared Swift package `OSWidgetKit`. The app shows as "What's up"; the Xcode
+project, targets, product name (`OSWidget.app`), module and bundle ids (`local.oswidget.*`) keep the
+older `OSWidget` name, so Login Items and the app file still read `OSWidget`.
 
 - `project.yml` is the XcodeGen spec. The generated `OSWidget.xcodeproj` is not committed.
-- `App/` holds the app target: entry point, environment, menu bar, popup and settings window.
+- `App/` holds the app target: entry point, environment, theme clock, menu bar (Peek icon and item list),
+  popup, detail window and settings window.
   `App/Widget/` connects the app to the widget (`WidgetWiring`).
 - `Widget/` holds the widget extension target `OSWidgetWidget`, embedded in the app.
-- `OSWidgetKit/` holds code meant to be shared with a future widget and iPhone app (configuration,
-  local store).
+- `OSWidgetKit/` holds code shared by the app and the widget, and meant for a future iPhone app
+  (configuration, local store, sync, cards, theme palettes, widget timeline, deep links).
 
 The Team ID is set once, as `DEVELOPMENT_TEAM` in `project.yml`. The App Group
 (`<TeamID>.os-widget`) and `AppGroupID` in `Info.plist` derive from it, so changing teams is a
@@ -34,16 +37,33 @@ xcodebuild -project OSWidget.xcodeproj -scheme OSWidget -configuration Debug \
   -derivedDataPath /tmp/oswidget-dd CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" build
 ```
 
-## Widget
+## Look and feel
+
+- **Palettes.** Five soft palettes (Sương sớm, Trà xanh, Biển lặng, Hoàng hôn dịu, Oải hương) follow the
+  time of day in slots 05–09, 09–13, 13–17, 17–20 and 20–05, shuffled once per day, with light and dark
+  variants. The popup, list, detail window and widgets all read the same one (`OSWidgetKit/Theme/`).
+- **Peek icon.** The menu bar icon has six states, plays one animation per state change, blinks while
+  idle every 2 to 3 minutes, and plays nothing under Reduce Motion.
+- **List and window.** The newest item is always expanded (capped at 320 pt, "Xem tiếp trong cửa sổ
+  lớn" for the rest); other items expand in place. The ⤢ button or a double-click opens the detail
+  window, which steps between items with ↑/↓, closes on Esc and remembers its frame.
+- **Deep links.** `whatsup://item/<id>` opens the list with that item expanded. The widget uses it for taps.
+
+Design and decisions: [architecture](../../docs/architecture.md#giao-diện-whats-up) and the
+[PRD](../../docs/prd.md).
+
+## Widgets
 
 The app embeds a WidgetKit extension, `OSWidgetWidget.appex` (bundle id `local.oswidget.app.widget`),
-in `Contents/PlugIns/`. It offers medium and large sizes and uses the same Team ID and App Group as
-the app, so it reads the same store. It has no network entitlement: only the app talks to the server.
-The kind string shared by both sides is `WidgetKind.items` in `OSWidgetKit`; the package itself never
-imports WidgetKit.
+in `Contents/PlugIns/`. It declares two widgets: "What's up" (`WidgetKind.items`; small, medium and
+large) and "Từ của giờ này" (`WidgetKind.vocab`; small and medium). They use the same Team ID and App
+Group as the app, so they read the same store, and have no network entitlement: only the app talks to
+the server. The kind strings shared by both sides live in `OSWidgetKit`; the package itself never
+imports WidgetKit. Timelines carry an entry at each palette change, so the colour changes on time, and
+the widgets stay readable in the dimmed and accented modes.
 
-To put the widget on the desktop, run the signed app once, then right-click the desktop, choose
-"Edit Widgets…", search for "OS Widget", and drag the medium or large size onto the desktop.
+To put a widget on the desktop, run the signed app once, then right-click the desktop, choose
+"Edit Widgets…", search for "What's up", and drag a size onto the desktop.
 
 ## Install on another Mac
 

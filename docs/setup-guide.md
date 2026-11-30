@@ -59,11 +59,11 @@ Bấm "Lưu". Cửa sổ ở lại với dòng "Đã lưu."; đóng bằng tay. 
 
 ### Thêm widget
 
-Chạy app đã ký ít nhất một lần, bấm chuột phải lên desktop, chọn "Edit Widgets…", tìm "OS Widget" và kéo cỡ vừa hoặc cỡ lớn ra desktop.
+Chạy app đã ký ít nhất một lần, bấm chuột phải lên desktop, chọn "Edit Widgets…", tìm "What's up" (các mục mới nhất, cỡ nhỏ, vừa hoặc lớn) hoặc "Từ của giờ này" (từ vựng, cỡ nhỏ hoặc vừa) và kéo ra desktop. Tên hiển thị của app là "What's up", nhưng file app, tiến trình và mục trong Login Items vẫn đọc là `OSWidget`: đó là tên sản phẩm kỹ thuật, không đổi để bundle id, Keychain và App Group giữ nguyên, nên cài bản mới không mất token hay danh sách mục.
 
 ### Gỡ widget trùng
 
-Một bản build nằm trong derived data cũng được macOS đăng ký thành một widget thứ hai cùng bundle id, nên gallery có hai widget "OS Widget". Cách tránh là xoá thư mục build ngay sau khi cài như trên. Nếu đã có widget trùng:
+Một bản build nằm trong derived data cũng được macOS đăng ký thành một widget thứ hai cùng bundle id, nên gallery có hai widget "What's up". Cách tránh là xoá thư mục build ngay sau khi cài như trên. Nếu đã có widget trùng:
 
 ```sh
 pluginkit -m -v -i local.oswidget.app.widget     # liệt kê mọi plug-in, thấy đường dẫn của từng bản
