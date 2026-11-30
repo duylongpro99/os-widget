@@ -18,6 +18,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     private let popover = NSPopover()
     private let listModel = ItemListModel()
     private lazy var settingsWindow = SettingsWindowController(env: environment)
+    private lazy var detailWindow = DetailWindowController(env: environment)
     private let syncStatus = SyncWiring.status
     private lazy var statusMenu = StatusMenu(
         store: environment.store,
@@ -137,9 +138,13 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         }
     }
 
-    /// Opens the larger window on an item. There is no such window yet, so this only logs.
+    /// Opens the larger window on an item and closes the list under the icon.
     private func openDetail(_ id: String) {
-        log.info("detail.requested")
+        if popover.isShown {
+            log.info("list.closed reason=open_detail")
+            popover.performClose(nil)
+        }
+        detailWindow.show(itemID: id)
     }
 
     private func closeList(_ reason: ItemListDismissal.Reason) {

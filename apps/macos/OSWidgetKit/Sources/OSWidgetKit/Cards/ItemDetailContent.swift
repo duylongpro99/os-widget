@@ -9,11 +9,14 @@ import SwiftUI
 public struct ItemDetailContent: View {
     let item: Item
     let tint: Color
+    let textScale: CGFloat
 
-    /// `tint` colours the synonym chips and the quote bar of vocab examples.
-    public init(item: Item, tint: Color = .secondary) {
+    /// `tint` colours the synonym chips and the quote bar of vocab examples. `textScale` multiplies every
+    /// text size: 1 for the list, larger for the window.
+    public init(item: Item, tint: Color = .secondary, textScale: CGFloat = 1) {
         self.item = item
         self.tint = tint
+        self.textScale = textScale
     }
 
     public var body: some View {
@@ -37,15 +40,21 @@ public struct ItemDetailContent: View {
                 EmptyView()
             }
         }
-        .font(.system(size: 14))
+        .font(.system(size: 14 * textScale))
+        .environment(\.detailTextScale, textScale)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
+
+private extension EnvironmentValues {
+    @Entry var detailTextScale: CGFloat = 1
 }
 
 /// Every meaning with its examples, the context, and the synonyms and antonyms as chips.
 private struct VocabDetailSections: View {
     let vocab: VocabContent
     let tint: Color
+    @Environment(\.detailTextScale) private var scale
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -54,9 +63,9 @@ private struct VocabDetailSections: View {
                     ForEach(Array(vocab.meanings.enumerated()), id: \.offset) { index, meaning in
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(verbatim: "\(index + 1)")
-                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .font(.system(size: 13 * scale, weight: .bold, design: .rounded))
                                 .foregroundStyle(.secondary)
-                                .frame(width: 16, alignment: .leading)
+                                .frame(width: 16 * scale, alignment: .leading)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(verbatim: meaning.definition)
                                 ForEach(meaning.examples, id: \.self) { example in
@@ -88,7 +97,7 @@ private struct VocabDetailSections: View {
     private func section(_ label: String, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(.system(size: 12.5 * scale, weight: .semibold))
                 .foregroundStyle(.secondary)
             content()
         }
@@ -99,12 +108,13 @@ private struct Chips: View {
     let words: [String]
     let tint: Color
     let outlined: Bool
+    @Environment(\.detailTextScale) private var scale
 
     var body: some View {
         FlowLayout(spacing: 6) {
             ForEach(words, id: \.self) { word in
                 Text(verbatim: word)
-                    .font(.system(size: 13))
+                    .font(.system(size: 13 * scale))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 3)
                     .background {
