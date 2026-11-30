@@ -24,6 +24,13 @@ final class ThemeClock {
         palette = PaletteSchedule.palette(at: now(), calendar: calendar)
     }
 
+    isolated deinit {
+        timer?.invalidate()
+        for observer in observers {
+            observer.center.removeObserver(observer.token)
+        }
+    }
+
     /// Starts the timer and the wake and clock observers. Calling it again does nothing.
     func start() {
         guard observers.isEmpty else { return }
