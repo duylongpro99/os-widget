@@ -5,4 +5,9 @@
 public enum WidgetKind {
     /// The items widget: the newest items with read and delete buttons.
     public static let items = "OSWidgetItems"
+    /// The vocab widget: the latest vocab item's word, pronunciation and first meaning.
+    public static let vocab = "OSWidgetVocab"
+
+    /// Every kind the extension declares, so the app can reload them all.
+    public static let all = [items, vocab]
 }

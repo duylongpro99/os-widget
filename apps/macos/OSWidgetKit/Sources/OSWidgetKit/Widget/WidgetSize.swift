@@ -1,13 +1,15 @@
-/// The widget sizes the items widget supports and how many rows and lines each one shows. It stays free
+/// The widget sizes the widgets support and how many rows and lines each one shows. It stays free
 /// of WidgetKit so the same numbers can size a non-widget desktop view; the extension maps its widget
 /// family onto it.
 public enum WidgetSize: String, Sendable, Hashable, CaseIterable {
+    case small
     case medium
     case large
 
     /// The most item rows shown. Never more than `WidgetSnapshot.maxItems`.
     public var rowLimit: Int {
         switch self {
+        case .small: 1
         case .medium: 3
         case .large: 6
         }
@@ -17,7 +19,7 @@ public enum WidgetSize: String, Sendable, Hashable, CaseIterable {
     /// for a new kind fits there.
     public var leadRowLines: Int {
         switch self {
-        case .medium: 2
+        case .small, .medium: 2
         case .large: 4
         }
     }

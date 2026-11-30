@@ -1,7 +1,7 @@
 import Foundation
 
-/// Exactly what the widget shows: the newest visible items, the unread count and when the next shown
-/// item expires.
+/// Exactly what the widgets show: the newest visible items, the unread count, the latest vocab item and
+/// when the next shown item expires.
 ///
 /// It holds only data derived from the items and the pending widget actions, never the current time,
 /// so two snapshots built from the same data compare equal and a changed snapshot means the widget
@@ -18,11 +18,15 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
     /// The earliest expiry among the visible items, so the widget timeline can drop an item when it
     /// expires without the app asking for a reload.
     public let nextExpiry: Date?
+    /// The newest visible `vocab` item whose body decodes, read or not, for the vocab widget. It is kept
+    /// even when it is not among `items`. A snapshot saved before this field existed decodes it as `nil`.
+    public let latestVocab: Item?
 
-    public init(items: [Item], unreadCount: Int, nextExpiry: Date?) {
+    public init(items: [Item], unreadCount: Int, nextExpiry: Date?, latestVocab: Item? = nil) {
         self.items = items
         self.unreadCount = unreadCount
         self.nextExpiry = nextExpiry
+        self.latestVocab = latestVocab
     }
 
     public static let empty = WidgetSnapshot(items: [], unreadCount: 0, nextExpiry: nil)
@@ -47,7 +51,8 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
         return WidgetSnapshot(
             items: Array(visible.prefix(max(limit, 0))),
             unreadCount: visible.count(where: { !$0.isRead }),
-            nextExpiry: visible.compactMap(\.expiresAt).min()
+            nextExpiry: visible.compactMap(\.expiresAt).min(),
+            latestVocab: visible.first { if case .vocab = $0.content { true } else { false } }
         )
     }
 

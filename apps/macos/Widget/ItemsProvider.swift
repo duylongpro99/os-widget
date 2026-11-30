@@ -3,17 +3,45 @@ import OSWidgetKit
 import os
 import WidgetKit
 
-/// What the items widget draws at one point in time.
+/// What a widget draws from one point in time.
 struct ItemsEntry: TimelineEntry {
     let date: Date
     /// `nil` when the shared store cannot be read: no App Group, no store yet, or an unreadable file.
     let snapshot: WidgetSnapshot?
+    /// The palette of the slot `date` falls in.
+    let palette: Palette
+
+    init(date: Date, snapshot: WidgetSnapshot?, palette: Palette? = nil) {
+        self.date = date
+        self.snapshot = snapshot
+        self.palette = palette ?? PaletteSchedule.palette(at: date)
+    }
 }
 
 /// Reads the store the app keeps in the App Group container, lays the actions still waiting in the
-/// inbox over it, and hands WidgetKit one entry. It never writes anything.
+/// inbox over it, and hands WidgetKit a timeline. It never writes anything.
+///
+/// The timeline has an entry now, one at each item expiry before the next palette change and one at
+/// that change; WidgetKit asks for a new timeline after the last one. So the colour follows the slot
+/// and expired items drop out without the app asking for a reload.
 struct ItemsProvider: TimelineProvider {
+    /// What the widget shows, which decides how many items its snapshot keeps.
+    enum Content: String {
+        case items
+        case vocab
+
+        func limit(for size: WidgetSize) -> Int {
+            switch self {
+            case .items: size.rowLimit
+            // The vocab widget reads only `latestVocab`, which is kept whatever the limit.
+            case .vocab: 0
+            }
+        }
+    }
+
     private static let log = Logger(subsystem: "local.oswidget.app", category: "widget")
+
+    let content: Content
 
     func placeholder(in context: Context) -> ItemsEntry {
         ItemsEntry(date: Date(), snapshot: ItemsSamples.snapshot)
@@ -23,67 +51,101 @@ struct ItemsProvider: TimelineProvider {
         if context.isPreview {
             completion(placeholder(in: context))
         } else {
-            completion(Self.entry(size: WidgetSize(family: context.family), now: Date()))
+            completion(entries(size: WidgetSize(family: context.family), now: Date())[0])
         }
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<ItemsEntry>) -> Void) {
         let size = WidgetSize(family: context.family)
-        let entry = Self.entry(size: size, now: Date())
-        let shown = entry.snapshot?.items ?? []
-        Self.log.notice("widget.timeline family=\(size.rawValue, privacy: .public) items=\(shown.count, privacy: .public) unread=\(entry.snapshot?.unreadCount ?? 0, privacy: .public) top=\(shown.first?.id ?? "none", privacy: .public)")
-        // An expiring item drops out when its time comes without the app asking for a reload.
-        let policy: TimelineReloadPolicy = entry.snapshot?.nextExpiry.map { .after($0) } ?? .never
-        completion(Timeline(entries: [entry], policy: policy))
+        let entries = entries(size: size, now: Date())
+        let first = entries[0].snapshot
+        let shown = first?.items ?? []
+        Self.log.notice("widget.timeline family=\(size.rawValue, privacy: .public) items=\(shown.count, privacy: .public) unread=\(first?.unreadCount ?? 0, privacy: .public) top=\(shown.first?.id ?? "none", privacy: .public) widget=\(content.rawValue, privacy: .public) entries=\(entries.count, privacy: .public)")
+        completion(Timeline(entries: entries, policy: .atEnd))
     }
 
-    /// The entry for `size` built from the shared store and the inbox.
-    static func entry(size: WidgetSize, now: Date) -> ItemsEntry {
-        let location: StoreLocation
-        do {
-            location = try StoreLocation.appGroup()
-        } catch {
-            log.error("widget.store_unavailable error=\(String(describing: error), privacy: .public)")
-            return ItemsEntry(date: now, snapshot: nil)
+    /// The entries for `size` built from the shared store and the inbox, first one at `now`.
+    private func entries(size: WidgetSize, now: Date) -> [ItemsEntry] {
+        guard let location = Self.storeLocation(), let contents = StoreReader.read(location: location) else {
+            return WidgetTimeline.paletteDates(now: now).map {
+                ItemsEntry(date: $0.date, snapshot: nil, palette: $0.palette)
+            }
         }
-        guard let contents = StoreReader.read(location: location) else {
-            return ItemsEntry(date: now, snapshot: nil)
-        }
-        let snapshot = WidgetSnapshot.make(
+        return WidgetTimeline.entries(
             items: contents.items,
             pending: ActionInbox(location: location).pending(),
             now: now,
-            limit: size.rowLimit
-        )
-        return ItemsEntry(date: now, snapshot: snapshot)
+            limit: content.limit(for: size)
+        ).map { ItemsEntry(date: $0.date, snapshot: $0.snapshot, palette: $0.palette) }
+    }
+
+    private static func storeLocation() -> StoreLocation? {
+        do {
+            return try StoreLocation.appGroup()
+        } catch {
+            log.error("widget.store_unavailable error=\(String(describing: error), privacy: .public)")
+            return nil
+        }
     }
 }
 
-/// Fixed items for the widget gallery and placeholders, so neither reads a file.
+/// Fixed items for the widget gallery, placeholders and previews, so none of them reads a file.
 enum ItemsSamples {
-    static let snapshot: WidgetSnapshot = {
+    static let vocab = Item(
+        id: "sample-vocab", kind: "vocab", source: "Từ vựng",
+        title: "serendipity", summary: "Sự tình cờ may mắn tìm ra điều hay.",
+        body: .object([
+            "word": .string("serendipity"),
+            "ipa": .string("/ˌser.ənˈdɪp.ə.ti/"),
+            "pos": .string("noun"),
+            "meanings": .array([
+                .object(["definition": .string("Sự tình cờ may mắn tìm ra điều hay mà mình không định tìm.")]),
+            ]),
+        ]),
+        createdAt: Date().addingTimeInterval(-43 * 60)
+    )
+
+    static let items: [Item] = {
         let now = Date()
-        let items = [
+        return [
             Item(
-                id: "sample-notification", kind: "notification", source: "deploy-bot",
-                title: "Deploy xong", summary: "Worker đã lên bản mới",
-                body: .object(["text": .string("Bản 0.3 đã chạy trên production.")]),
+                id: "sample-notification", kind: "notification", source: "Deploy bot",
+                title: "Deploy xong bản 0.3 lên production",
+                summary: "Worker đã lên bản mới, mọi kiểm tra đều xanh.",
+                body: .object(["text": .string("Worker đã lên bản mới, mọi kiểm tra đều xanh.")]),
                 createdAt: now.addingTimeInterval(-5 * 60)
             ),
+            vocab,
             Item(
-                id: "sample-generic", kind: "generic", source: "report-cron",
+                id: "sample-generic", kind: "generic", source: "Báo cáo tuần",
                 title: "Báo cáo tuần", summary: "Tóm tắt số liệu",
                 body: .object(["blocks": .array([
                     .object(["type": .string("heading"), "text": .string("Tuần này ổn định")]),
                 ])]),
-                createdAt: now.addingTimeInterval(-40 * 60)
+                createdAt: now.addingTimeInterval(-2 * 3600)
             ),
             Item(
-                id: "sample-vocab", kind: "vocab", source: "vocab-cron",
-                title: "serendipity", summary: "(n.) sự tình cờ may mắn",
-                createdAt: now.addingTimeInterval(-3 * 3600), readAt: now.addingTimeInterval(-3600)
+                id: "sample-backup", kind: "notification", source: "Sao lưu",
+                title: "Sao lưu cơ sở dữ liệu xong", summary: "214 MB trong 41 giây",
+                createdAt: now.addingTimeInterval(-5 * 3600), readAt: now.addingTimeInterval(-4 * 3600)
+            ),
+            Item(
+                id: "sample-reminder", kind: "notification", source: "Nhắc việc",
+                title: "Gia hạn tên miền trước thứ Sáu", summary: "Còn 4 ngày",
+                createdAt: now.addingTimeInterval(-26 * 3600), readAt: now.addingTimeInterval(-20 * 3600)
             ),
         ]
-        return WidgetSnapshot(items: items, unreadCount: 2, nextExpiry: nil)
+    }()
+
+    static let snapshot = WidgetSnapshot(items: items, unreadCount: 3, nextExpiry: nil, latestVocab: vocab)
+
+    /// Every item read: no count, a resting Peek.
+    static let allRead: WidgetSnapshot = {
+        let read = items.map { item -> Item in
+            var item = item
+            item.readAt = item.readAt ?? Date()
+            return item
+        }
+        return WidgetSnapshot(items: read, unreadCount: 0, nextExpiry: nil, latestVocab: read[1])
     }()
 }

@@ -3,12 +3,13 @@ import OSLog
 import OSWidgetKit
 import WidgetKit
 
-/// Asks WidgetKit to reload the items widget when what the widget shows has changed.
+/// Asks WidgetKit to reload every widget kind when what the widgets show has changed.
 ///
 /// Every change to the store's items builds a `WidgetSnapshot`, with the actions still waiting in the
 /// inbox laid over it, and offers it to `WidgetReloadPolicy`. Sync rounds that change nothing the
 /// widget shows, and queue or cursor changes, produce an equal snapshot and no reload. Each request
-/// is logged at `notice` so `scripts/widget-reload-count.sh` can count them.
+/// is logged at `notice` so `scripts/widget-reload-count.sh` can count them. Palette changes need no
+/// reload: each widget timeline already holds an entry for the next slot.
 @MainActor
 final class WidgetReloader {
     private static let logger = Logger(subsystem: "local.oswidget.app", category: "widget")
@@ -101,11 +102,13 @@ final class WidgetReloader {
         }
     }
 
-    /// Logs before asking WidgetKit: the count script measures the gap between requests from the log
+    /// Logs once per request, before asking WidgetKit to reload each kind: the count script measures the gap between requests from the log
     /// timestamps, so they must track the policy's times and not how long the reload call takes.
     private func perform(reason: String, since previous: Date?, at time: Date) {
         let gapMs = previous.map { Int((time.timeIntervalSince($0) * 1000).rounded()) } ?? 0
         Self.logger.notice("widget.reload n_today=\(self.policy.reloadsToday, privacy: .public) reason=\(reason, privacy: .public) gap_ms=\(gapMs, privacy: .public)")
-        requestReload(WidgetKind.items)
+        for kind in WidgetKind.all {
+            requestReload(kind)
+        }
     }
 }
