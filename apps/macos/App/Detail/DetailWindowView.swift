@@ -112,36 +112,43 @@ private struct Sidebar: View {
 
     var body: some View {
         let stops = themeClock.palette.stops(for: colorScheme)
-        ScrollView {
-            LazyVStack(spacing: 2) {
-                ForEach(items) { item in
-                    Button { select(item.id) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.title)
-                                .font(.system(size: 14, weight: item.isRead ? .regular : .semibold))
-                                .lineLimit(1)
-                            HStack(spacing: 4) {
-                                Text(item.source).lineLimit(1)
-                                Text(verbatim: "·")
-                                Text(ageSince: item.createdAt).lineLimit(1)
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 2) {
+                    ForEach(items) { item in
+                        Button { select(item.id) } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.title)
+                                    .font(.system(size: 14, weight: item.isRead ? .regular : .semibold))
+                                    .lineLimit(1)
+                                HStack(spacing: 4) {
+                                    Text(item.source).lineLimit(1)
+                                    Text(verbatim: "·")
+                                    Text(ageSince: item.createdAt).lineLimit(1)
+                                }
+                                .font(.system(size: 12))
+                                .opacity(0.65)
                             }
-                            .font(.system(size: 12))
-                            .opacity(0.65)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(
+                                item.id == selectedID ? stops[1].color.opacity(0.45) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            )
+                            .contentShape(Rectangle())
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 8)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            item.id == selectedID ? stops[1].color.opacity(0.45) : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        )
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(item.id == selectedID ? .isSelected : [])
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(item.id == selectedID ? .isSelected : [])
                 }
+                .padding(8)
             }
-            .padding(8)
+            // Stepping with the arrows or the toolbar keeps the shown item in sight.
+            .onChange(of: selectedID) { _, id in
+                guard let id else { return }
+                withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) }
+            }
         }
     }
 }
