@@ -43,7 +43,7 @@ Design sources (open in a browser):
 | 3 | [Peek menu bar icon](./phase-03-peek-menu-bar-icon.md) | Done |
 | 4 | [Arrival greeting popup](./phase-04-arrival-greeting-popup.md) | Done |
 | 5 | [Item list with expanded newest item](./phase-05-item-list-expanded.md) | Done |
-| 6 | [Detail window](./phase-06-detail-window.md) | Pending |
+| 6 | [Detail window](./phase-06-detail-window.md) | Done |
 | 7 | [Aurora widgets](./phase-07-aurora-widgets.md) | Done |
 | 8 | [Widget deep links](./phase-08-widget-deep-links.md) | Done |
 | 9 | [Verification and docs](./phase-09-verification-and-docs.md) | Pending |
