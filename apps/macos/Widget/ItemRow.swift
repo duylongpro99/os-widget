@@ -19,7 +19,7 @@ struct ItemRow: View {
             HStack(spacing: 3) {
                 Self.kindLabel(for: item)
                 Text(verbatim: "·")
-                Text(item.createdAt, style: .relative)
+                Text(ageSince: item.createdAt)
             }
             .font(.system(size: 11))
             .opacity(0.6)

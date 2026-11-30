@@ -122,7 +122,7 @@ private struct HeroItem: View {
             HStack(spacing: 3) {
                 Text(verbatim: item.source)
                 Text(verbatim: "·")
-                Text(item.createdAt, style: .relative)
+                Text(ageSince: item.createdAt)
             }
             .font(.system(size: 11.5, weight: .semibold))
             .opacity(0.75)
