@@ -41,7 +41,7 @@ Design sources (open in a browser):
 | 1 | [Theme palettes and schedule](./phase-01-theme-palettes.md) | Done |
 | 2 | [Rebrand](./phase-02-rebrand.md) | Done |
 | 3 | [Peek menu bar icon](./phase-03-peek-menu-bar-icon.md) | Pending |
-| 4 | [Arrival greeting popup](./phase-04-arrival-greeting-popup.md) | Pending |
+| 4 | [Arrival greeting popup](./phase-04-arrival-greeting-popup.md) | Done |
 | 5 | [Item list with expanded newest item](./phase-05-item-list-expanded.md) | Pending |
 | 6 | [Detail window](./phase-06-detail-window.md) | Pending |
 | 7 | [Aurora widgets](./phase-07-aurora-widgets.md) | Pending |
