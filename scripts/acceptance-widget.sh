@@ -55,7 +55,8 @@ preflight_widget_extension() {
     return 0
   fi
   for pid in $pids; do
-    running=$(lsof -a -p "$pid" -d txt -Fi 2>/dev/null | awk '/^i/ { print substr($0, 2); exit }')
+    # `|| true`: lsof fails for a pid that just exited, and that must reach the message below, not set -e.
+    running=$(lsof -a -p "$pid" -d txt -Fi 2>/dev/null | awk '/^i/ { print substr($0, 2); exit }' || true)
     if [[ -z "$running" ]]; then
       echo "FAIL preflight: could not read the executable of OSWidgetWidget pid $pid" >&2
       stale=1
