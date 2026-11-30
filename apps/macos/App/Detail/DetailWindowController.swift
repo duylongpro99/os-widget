@@ -52,8 +52,11 @@ final class DetailWindowController: NSObject, NSWindowDelegate {
         window.minSize = NSSize(width: 640, height: 420)
         window.setContentSize(Self.defaultSize)
         window.delegate = self
-        // A saved frame wins; the first launch has none and centres the window.
-        if !window.setFrameAutosaveName(Self.frameAutosaveName) {
+        // A saved frame wins; the first launch has none and centres the window. `setFrameAutosaveName`
+        // only reports whether the name was taken, so ask for the saved frame first.
+        let restored = window.setFrameUsingName(Self.frameAutosaveName)
+        window.setFrameAutosaveName(Self.frameAutosaveName)
+        if !restored {
             window.center()
         }
         return window
