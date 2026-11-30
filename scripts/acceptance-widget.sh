@@ -4,13 +4,13 @@
 # desktop, and reads the app and widget log here.
 #
 # Usage: PUBLISH_TOKEN=... CLIENT_TOKEN=... OS_WIDGET_SERVER=<worker-url> \
-#          scripts/acceptance-widget.sh <2|read|delete|offline|reload|checklist|day|all> [day options]
+#          scripts/acceptance-widget.sh <preflight|2|read|delete|offline|reload|checklist|day|all> [day options]
 #
 # Criteria:
 #   2          A published notification reaches the top of both widgets in under 5 s, measured
 #              from the app's first "sync.applied ... new=N" (N >= 1) after the publish to the
 #              widget's "widget.timeline family=<f> ... top=<id>". Five rounds, 40 s apart.
-#   read       Tapping the check mark in the widget reaches GET /items (read_at) and GET /events
+#   read       Tapping the "Đã đọc" pill on the large item at the top of the widget reaches GET /items (read_at) and GET /events
 #              (item.read), through "widget.intent" and "widget.inbox_drained" in the log.
 #   delete     Same with the trash button: item.deleted, and the item leaves GET /items.
 #   offline    With Wi-Fi off, the tap is drained into the app's queue; once Wi-Fi is back the
@@ -19,8 +19,10 @@
 #              least 5 s apart, and the last timeline shows the last item; a later sync round with
 #              no change causes no reload.
 #   checklist  Publishes one notification, generic and vocab item and walks the operator checklist
-#              (rows per size, compact layouts, dimmed read items, a tap with the app quit, a tap
+#              (layout per size, compact layouts, read items, a tap with the app quit, a tap
 #              on the row body, light and dark mode).
+#   preflight  Fails when the running OSWidgetWidget process executes an older binary than the installed
+#              one (also runs first before 2, read, delete, offline, reload, checklist and all).
 #   day        Runs scripts/widget-reload-count.sh over the given window (pass --input <file> for a
 #              saved `log stream`, or --start/--end) and also requires at least one request.
 #   all        2, read, delete, reload. offline, checklist and day run on their own.
@@ -32,12 +34,42 @@
 # second session can relay the operator's answers).
 set -euo pipefail
 
-which_check="${1:?usage: PUBLISH_TOKEN=... CLIENT_TOKEN=... OS_WIDGET_SERVER=... $0 <2|read|delete|offline|reload|checklist|day|all>}"
+which_check="${1:?usage: PUBLISH_TOKEN=... CLIENT_TOKEN=... OS_WIDGET_SERVER=... $0 <preflight|2|read|delete|offline|reload|checklist|day|all>}"
 shift
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 subsystem="local.oswidget.app"
 
+# preflight_widget_extension: fails when the running widget extension executes a different file than the
+# installed one. After an install over /Applications, a widget extension process that was already running
+# keeps the old binary in memory and draws the old layout, so no tap or timeline here would describe the
+# installed build. The first "txt" entry of the process is its executable; its inode is compared with the
+# installed file's. Nothing running is fine: the system starts the installed one on the next reload.
+preflight_widget_extension() {
+  local installed="/Applications/OSWidget.app/Contents/PlugIns/OSWidgetWidget.appex/Contents/MacOS/OSWidgetWidget"
+  local pids pid running installed_inode stale=0
+  [[ -f "$installed" ]] || { echo "FAIL preflight: $installed is not installed" >&2; return 1; }
+  installed_inode=$(stat -f %i "$installed")
+  pids=$(pgrep -x OSWidgetWidget || true)
+  if [[ -z "$pids" ]]; then
+    echo "preflight: no OSWidgetWidget process running (the system starts the installed one on the next reload)"
+    return 0
+  fi
+  for pid in $pids; do
+    running=$(lsof -a -p "$pid" -d txt -Fi 2>/dev/null | awk '/^i/ { print substr($0, 2); exit }')
+    if [[ -z "$running" ]]; then
+      echo "FAIL preflight: could not read the executable of OSWidgetWidget pid $pid" >&2
+      stale=1
+    elif [[ "$running" != "$installed_inode" ]]; then
+      echo "FAIL preflight: OSWidgetWidget pid $pid runs an older binary (inode $running, installed $installed_inode). Run: pkill -x OSWidgetWidget, wait for the widget to reload, then start again." >&2
+      stale=1
+    fi
+  done
+  ((stale == 0)) || return 1
+  echo "preflight: running OSWidgetWidget matches the installed file (inode $installed_inode)"
+}
+
 case "$which_check" in
+  preflight) preflight_widget_extension; exit $? ;;
   2 | read | delete | offline | reload | checklist | all) ;;
   day)
     command -v jq >/dev/null || { echo "jq is required" >&2; exit 2; }
@@ -68,7 +100,7 @@ case "$which_check" in
     exit 0
     ;;
   *)
-    echo "unknown criterion '$which_check' (want 2, read, delete, offline, reload, checklist, day or all)" >&2
+    echo "unknown criterion '$which_check' (want preflight, 2, read, delete, offline, reload, checklist, day or all)" >&2
     exit 2
     ;;
 esac
@@ -266,6 +298,7 @@ show_on_widget() {
   fi
 }
 
+preflight_widget_extension || exit 1
 echo "building the CLI once so publishing does not wait for the compiler"
 (cd "$repo_root" && cargo build -q -p cli)
 pgrep -x OSWidget >/dev/null || echo "warning: OSWidget is not running; start /Applications/OSWidget.app first"
@@ -313,16 +346,16 @@ check_tap() {
   local name="$1" action="$2" title id seq start intent drained deadline ok="" ev
   echo
   title="$name $run_id"
-  [[ "$action" == read ]] && echo "== read. The check mark in the widget marks the item read on the server" ||
+  [[ "$action" == read ]] && echo "== read. The \"Đã đọc\" pill in the widget marks the item read on the server" ||
     echo "== delete. The trash button in the widget deletes the item on the server"
   show_on_widget "c-$name" "$title" || { fail "$name" "the item did not reach the widgets"; return; }
   id="$shown_id"
   seq=$(latest_seq)
   start=$(now_stamp)
   if [[ "$action" == read ]]; then
-    echo "TAP: in the widget, click the check mark on '$title' (once)."
+    echo "TAP: in the widget, click the \"Đã đọc\" pill on the large item at the top, '$title' (once)."
   else
-    echo "TAP: in the widget, click the trash button on '$title' (once)."
+    echo "TAP: in the widget, click the trash button on the large item at the top, '$title' (once)."
   fi
   if ! intent=$(wait_event "$start" "widget.intent action=$action id=$id" "${TAP_WAIT_SECONDS:-600}"); then
     fail "$name" "no widget.intent action=$action id=$id within ${TAP_WAIT_SECONDS:-600} s (a tap in the app list or popup does not count)"
@@ -347,7 +380,7 @@ check_tap() {
   ev_seq=$(event_seq "$seq" "$ev" "$id")
   if [[ -z "$ok" || -z "$ev_seq" ]]; then
     fail "$name" "server after 30 s: state changed '${ok:-no}', $ev seq '${ev_seq}'"
-  elif [[ "$action" == read ]] && ! ask "Do both widgets and the item list show '$title' as read (dimmed, no check mark)?"; then
+  elif [[ "$action" == read ]] && ! ask "Do both widgets and the item list show '$title' as read (no more \"Đã đọc\" pill on the large item, no ✓ on its row)?"; then
     fail "$name" "server has read_at and $ev seq $ev_seq but the operator did not see it read"
   elif [[ "$action" == delete ]] && ! ask "Is '$title' gone from both widgets and from the item list?"; then
     fail "$name" "server deleted it ($ev seq $ev_seq) but the operator still saw it"
@@ -363,7 +396,7 @@ check_offline() {
   title="offline $run_id"
   show_on_widget c-offline "$title" || { fail "offline" "the item did not reach the widgets"; return; }
   id="$shown_id"
-  echo "TAP: turn Wi-Fi off, click the check mark on '$title' in the widget, wait 10 s, turn Wi-Fi on."
+  echo "TAP: turn Wi-Fi off, click the "Đã đọc" pill on the large item '$title' in the widget, wait 10 s, turn Wi-Fi on."
   echo "waiting up to ${TAP_WAIT_SECONDS:-600} s for the network to drop"
   deadline=$((SECONDS + ${TAP_WAIT_SECONDS:-600}))
   while server_reachable; do
@@ -468,7 +501,7 @@ check_checklist() {
   echo
   echo "== checklist. Operator checks that need eyes"
   local start note generic vocab id seq tap read_at deadline i
-  # Four older items first, so the large widget has more than its 6 rows to fill.
+  # Four older items first, so the large widget has more than its four rows below the large item to fill.
   for i in 1 2 3 4; do
     id=$(post_item "$(jq -cn --arg r "$run_id" --arg s "$source_name" --arg i "$i" '{v:1, kind:"notification",
       source:$s, title:("filler " + $i + " " + $r), summary:("run " + $r), ttl:3600,
@@ -489,13 +522,13 @@ check_checklist() {
   start=$(now_stamp)
   wait_top "$start" "$vocab" 30 >/dev/null || echo "note: no timeline with top=$vocab yet"
 
-  confirm "checklist 1" "1. Medium shows 3 rows, large 6 rows, newest on top, and the unread count at the top matches the menu bar badge?" "checklist 1 rows per size, newest on top, unread count"
+  confirm "checklist 1" "1. Medium shows only the newest item large, large shows it plus four rows below, newest on top, and the unread count matches the menu bar badge?" "checklist 1 layout per size, newest on top, unread count"
   confirm "checklist 2" "2. The notification, generic and vocab rows ('vocab $run_id' shows title and summary) fit without text overflow, in both sizes?" "checklist 2 compact rows fit"
 
-  echo "TAP: click the check mark on 'note $run_id' in the widget (marks it read)."
+  echo "TAP: in the large widget, click the ✓ on the row of 'note $run_id' (marks it read; only rows of the large widget have a ✓)."
   start=$(now_stamp)
   wait_event "$start" "widget.intent action=read id=$note" 600 >/dev/null || echo "note: no tap logged for 'note $run_id'"
-  confirm "checklist 3" "3. Is 'note $run_id' now dimmed with no check mark, while unread rows keep theirs?" "checklist 3 read rows dimmed without check mark"
+  confirm "checklist 3" "3. Is 'note $run_id' now read (no more \"Đã đọc\" pill or ✓ on it), while unread rows in the large widget keep their ✓?" "checklist 3 read items lose their pill or check mark"
 
   echo "STEP: quit OS Widget from its menu bar menu (Quit). Leave it closed."
   deadline=$((SECONDS + 600))
@@ -505,7 +538,7 @@ check_checklist() {
   done
   if ! pgrep -x OSWidget >/dev/null; then
     seq=$(latest_seq)
-    echo "TAP: with the app quit, click the check mark on 'generic $run_id' in the widget."
+    echo "TAP: with the app quit, click the ✓ on the row of 'generic $run_id' in the large widget."
     start=$(now_stamp)
     if tap=$(wait_event "$start" "widget.intent action=read id=$generic" 600); then
       echo "log: ${tap#* } (app running: $(pgrep -x OSWidget >/dev/null && echo yes || echo no))"
