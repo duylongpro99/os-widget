@@ -25,7 +25,10 @@ final class SettingsWindowController {
             window = makeWindow()
             self.window = window
         }
-        NSApp.activate()
+        // `activate()` is only a request that macOS may refuse while another app is in front; the app
+        // then stays inactive and the window opens behind that app without keyboard focus. The
+        // deprecated form still brings this agent app forward, so the window is on top and key.
+        NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
     }
 
