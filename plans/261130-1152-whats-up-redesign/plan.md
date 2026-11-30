@@ -38,7 +38,7 @@ Design sources (open in a browser):
 
 | # | Phase | Status |
 |---|-------|--------|
-| 1 | [Theme palettes and schedule](./phase-01-theme-palettes.md) | Pending |
+| 1 | [Theme palettes and schedule](./phase-01-theme-palettes.md) | Done |
 | 2 | [Rebrand](./phase-02-rebrand.md) | Done |
 | 3 | [Peek menu bar icon](./phase-03-peek-menu-bar-icon.md) | Pending |
 | 4 | [Arrival greeting popup](./phase-04-arrival-greeting-popup.md) | Pending |
