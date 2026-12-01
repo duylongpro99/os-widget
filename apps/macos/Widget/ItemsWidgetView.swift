@@ -183,16 +183,6 @@ enum AuroraMetrics {
     static let padding: CGFloat = 14
 }
 
-/// Peek's pose for what the widget shows: happy while something is unread, resting when everything is
-/// read, dozing when there is nothing, and under the dashed arc when the store cannot be read.
-enum PeekMood {
-    static func pose(for snapshot: WidgetSnapshot?) -> PeekShape.Pose {
-        guard let snapshot else { return .offline }
-        if snapshot.unreadCount > 0 { return .unread }
-        return snapshot.items.isEmpty && snapshot.latestVocab == nil ? .quiet : .idle
-    }
-}
-
 extension EnvironmentValues {
     @Entry var auroraInk = AuroraInk(colorScheme: .light, renderingMode: .fullColor)
 }
