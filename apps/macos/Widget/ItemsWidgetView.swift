@@ -154,11 +154,15 @@ private struct HeroButtons: View {
         HStack(spacing: 6) {
             if !item.isRead {
                 Button(intent: MarkItemReadIntent(itemID: item.id)) {
-                    Text("Đã đọc").pill(fill: ink.strongFill, text: ink.onStrongFill)
+                    Text("Đã đọc")
+                        .pill(fill: ink.strongFill, text: ink.onStrongFill)
+                        .widgetAccentable(ink.strongPillAccentable)
                 }
             }
             Link(destination: DeepLink.url(forItem: item.id)) {
-                Text("Xem chi tiết").pill(fill: ink.softFill, text: ink.text)
+                Text("Xem chi tiết")
+                    .pill(fill: ink.softFill, text: ink.text)
+                    .widgetAccentable(ink.softPillAccentable)
             }
             Spacer(minLength: 0)
             Button(intent: DeleteItemIntent(itemID: item.id)) {
@@ -186,34 +190,6 @@ enum PeekMood {
         guard let snapshot else { return .offline }
         if snapshot.unreadCount > 0 { return .unread }
         return snapshot.items.isEmpty && snapshot.latestVocab == nil ? .quiet : .idle
-    }
-}
-
-/// The colours text and controls use. On the gradient they follow the palette's ink; in the dimmed and
-/// accented modes the system tints the content, so they fall back to the primary colour, which it
-/// keeps readable on its own background.
-struct AuroraInk {
-    let text: Color
-    let softFill: Color
-    let strongFill: Color
-    let onStrongFill: Color
-    let rowFill: Color
-
-    init(colorScheme: ColorScheme, renderingMode: WidgetRenderingMode) {
-        if renderingMode == .fullColor {
-            let ink = Palette.ink(for: colorScheme).color
-            text = ink
-            softFill = ink.opacity(0.12)
-            strongFill = ink
-            onStrongFill = Palette.base(for: colorScheme).color
-            rowFill = Palette.base(for: colorScheme).color.opacity(0.38)
-        } else {
-            text = .primary
-            softFill = Color.primary.opacity(0.12)
-            strongFill = Color.primary.opacity(0.12)
-            onStrongFill = .primary
-            rowFill = Color.primary.opacity(0.08)
-        }
     }
 }
 
