@@ -1,7 +1,7 @@
 ---
 phase: 7
 title: "On-device verification"
-status: pending
+status: done
 priority: P1
 effort: "2.5h"
 dependencies: [1, 2, 3, 4, 5, 6]

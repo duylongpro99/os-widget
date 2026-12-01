@@ -1,7 +1,7 @@
 ---
 title: "What's up follow-ups"
 description: "Rename the installed app to What's up.app, fix the offline Peek arc, widget accented mode, the vocab Peek pose, the popup countdown cost and a stale acceptance prompt, then verify on the MacBook."
-status: pending
+status: done
 priority: P2
 effort: 14h
 branch: main
@@ -62,7 +62,7 @@ path changes, so the Background Task Management record carries the new name and 
 | 4 | [Vocab widget Peek pose](./phase-04-vocab-widget-peek-pose.md) | Done | 3 |
 | 5 | [Popup countdown bar](./phase-05-popup-countdown-bar.md) | Done | none |
 | 6 | [Acceptance criterion 6 prompt](./phase-06-acceptance-criterion-6-prompt.md) | Done | none |
-| 7 | [On-device verification](./phase-07-on-device-verification.md) | Pending | 1, 2, 3, 4, 5, 6 |
+| 7 | [On-device verification](./phase-07-on-device-verification.md) | Done | 1, 2, 3, 4, 5, 6 |
 
 ### Waves (at most 3 in parallel)
 
@@ -109,33 +109,33 @@ Phase 7 changes no tracked file except this plan's status and its report.
 
 Each line is checked by a command or a recorded measurement in the phase reports.
 
-- [ ] `cd apps/macos/OSWidgetKit && swift test` passes with 0 failures and more than 351 tests (the new
+- [x] `cd apps/macos/OSWidgetKit && swift test` passes with 0 failures and more than 351 tests (the new
       tests from phases 1 to 5 included).
-- [ ] The Release build product is `Build/Products/Release/What's up.app`; its `Info.plist` has
+- [x] The Release build product is `Build/Products/Release/What's up.app`; its `Info.plist` has
       `CFBundleIdentifier` `local.oswidget.app` and `CFBundleExecutable` `OSWidget`; it contains
       `Contents/PlugIns/OSWidgetWidget.appex` with bundle id `local.oswidget.app.widget`.
-- [ ] On the MacBook: `test -d "/Applications/What's up.app" && test ! -e /Applications/OSWidget.app`.
-- [ ] `pluginkit -m -v -i local.oswidget.app.widget` prints exactly one line, under
+- [x] On the MacBook: `test -d "/Applications/What's up.app" && test ! -e /Applications/OSWidget.app`.
+- [x] `pluginkit -m -v -i local.oswidget.app.widget` prints exactly one line, under
       `/Applications/What's up.app/`.
-- [ ] `sfltool dumpbtm` lists exactly one item for `local.oswidget.app`, with the new path; System
+- [x] `sfltool dumpbtm` lists exactly one item for `local.oswidget.app`, with the new path; System
       Settings → Login Items (read through AX) shows "What's up" and no "OSWidget". The record's `Name`
       field may stay "OSWidget": Background Task Management keeps the stored name and only
       `sfltool resetbtm`, which resets every app's items, would change it.
-- [ ] After the rename install the app syncs without asking for configuration: a `sync.applied` log line
+- [x] After the rename install the app syncs without asking for configuration: a `sync.applied` log line
       within 60 s of launch and no `sync.status state=not_configured`.
-- [ ] `scripts/acceptance-widget.sh preflight` and `scripts/acceptance-widget.sh large-draw` exit 0 on the
+- [x] `scripts/acceptance-widget.sh preflight` and `scripts/acceptance-widget.sh large-draw` exit 0 on the
       final install; `bash -n` passes for both acceptance scripts.
-- [ ] `PeekGeometryTests`: in the offline rest pose with the badge, every point of the dashed arc stays at
+- [x] `PeekGeometryTests`: in the offline rest pose with the badge, every point of the dashed arc stays at
       least 0.9 pt (half the stroke) outside the badge's clear ring.
-- [ ] `AuroraInkTests`: in accented and vibrant modes the "Đã đọc" fill differs from the "Xem chi tiết"
+- [x] `AuroraInkTests`: in accented and vibrant modes the "Đã đọc" fill differs from the "Xem chi tiết"
       fill, and the row check mark is not drawn in the secondary style.
-- [ ] `PeekMoodTests`: the vocab pose is `unread` when the latest vocab item is unread and `idle` when it is
+- [x] `PeekMoodTests`: the vocab pose is `unread` when the latest vocab item is unread and `idle` when it is
       read, whatever the other items' unread count.
-- [ ] `CountdownBarMotionTests` pass, and the `OSWidget` process's mean CPU over seconds 5–30 of a popup is
+- [x] `CountdownBarMotionTests` pass, and the `OSWidget` process's mean CPU over seconds 5–30 of a popup is
       at most half of the baseline phase 5 records.
-- [ ] `scripts/acceptance-menu-bar.sh 6` asks about the word "serendipity" and the summary, not the title,
+- [x] `scripts/acceptance-menu-bar.sh 6` asks about the word "serendipity" and the summary, not the title,
       and passes on the final install.
-- [ ] The phase 7 report records PASS for each on-device check, and the session's temporary changes (added
+- [x] The phase 7 report records PASS for each on-device check, and the session's temporary changes (added
       widgets, Reduce Motion, widget style, read states) are back as they were.
 
 ## Unresolved questions
