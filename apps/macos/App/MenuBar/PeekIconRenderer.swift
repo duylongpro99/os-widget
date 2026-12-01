@@ -33,7 +33,7 @@ final class PeekIconRenderer {
 
     // MARK: Drawing
 
-    private static let lineWidth: CGFloat = 1.8
+    private static let lineWidth = PeekGeometry.lineWidth
 
     private static func draw(_ pose: PeekPose, in context: CGContext, size: CGSize) {
         context.saveGState()
@@ -154,12 +154,11 @@ final class PeekIconRenderer {
         context.saveGState()
         defer { context.restoreGState() }
         context.setLineDash(phase: 0, lengths: [3, 2.6])
-        let centre = CGPoint(x: 12, y: 4.5 + (64 - 30.25).squareRoot())
+        let angles = PeekGeometry.arcAngles
         stroke(context) {
             $0.addArc(
-                center: centre, radius: 8,
-                startAngle: atan2(4.5 - centre.y, 6.5 - centre.x),
-                endAngle: atan2(4.5 - centre.y, 17.5 - centre.x),
+                center: PeekGeometry.arcCentre, radius: PeekGeometry.arcRadius,
+                startAngle: angles.start, endAngle: angles.end,
                 clockwise: false
             )
         }
@@ -169,10 +168,11 @@ final class PeekIconRenderer {
     private static func drawBadge(_ pose: PeekPose, in context: CGContext) {
         context.saveGState()
         defer { context.restoreGState() }
-        let centre = CGPoint(x: pose.badgeLeading ? 4 : 20, y: 6)
-        let radius = 3 * CGFloat(pose.badgeScale)
+        let centre = PeekGeometry.badgeCentre(for: pose)
+        let radius = PeekGeometry.badgeRadius * CGFloat(pose.badgeScale)
+        let clear = PeekGeometry.clearRadius(badgeScale: pose.badgeScale)
         context.setBlendMode(.clear)
-        context.fillEllipse(in: CGRect(x: centre.x - radius - 1, y: centre.y - radius - 1, width: (radius + 1) * 2, height: (radius + 1) * 2))
+        context.fillEllipse(in: CGRect(x: centre.x - clear, y: centre.y - clear, width: clear * 2, height: clear * 2))
         context.setBlendMode(.normal)
         context.fillEllipse(in: CGRect(x: centre.x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2))
     }
