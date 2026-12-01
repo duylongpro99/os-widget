@@ -658,7 +658,7 @@ check_checklist() {
     fi
   fi
 
-  confirm "checklist 5" "5. Clicking the body of a row (not the buttons) does nothing?" "checklist 5 row body does nothing"
+  confirm "checklist 5" "5. Clicking the body of a row (not the buttons) opens the What's up list scrolled to that item, expanded with its border flashing, and marks it read?" "checklist 5 row body opens the item in the list"
   confirm "checklist 6" "6. Switch System Settings > Appearance to Light, then Dark: both widgets readable in both?" "checklist 6 light and dark readable"
 }
 
