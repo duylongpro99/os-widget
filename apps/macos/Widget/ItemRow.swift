@@ -21,7 +21,10 @@ struct ItemRow: View {
                     HStack(spacing: 3) {
                         Self.kindLabel(for: item)
                         Text(verbatim: "·")
+                        // A fixed width: the system renderer measures the live age text's ideal
+                        // width as NaN, which left the whole large widget blank.
                         Text(ageSince: item.createdAt)
+                            .frame(width: Self.ageWidth, alignment: .leading)
                     }
                     .font(.system(size: 11))
                     .opacity(0.6)
@@ -35,6 +38,9 @@ struct ItemRow: View {
         .padding(.vertical, 6)
         .background(ink.rowFill, in: .rect(cornerRadius: 12))
     }
+
+    /// Room for the longest age the row can show, "59 seconds" at 11 pt.
+    static let ageWidth: CGFloat = 62
 
     /// The kind as the user reads it; an unknown kind shows its source instead.
     static func kindLabel(for item: Item) -> Text {
