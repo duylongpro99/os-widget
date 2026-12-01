@@ -1,8 +1,9 @@
 # What's up for macOS
 
-Menu bar agent app and the shared Swift package `OSWidgetKit`. The app shows as "What's up"; the Xcode
-project, targets, product name (`OSWidget.app`), module and bundle ids (`local.oswidget.*`) keep the
-older `OSWidget` name, so Login Items and the app file still read `OSWidget`.
+Menu bar agent app and the shared Swift package `OSWidgetKit`. The app shows as "What's up" and its
+bundle is `What's up.app`, so Login Items reads "What's up" too. The Xcode project, targets, scheme,
+module, executable and process (`OSWidget`) and the bundle ids (`local.oswidget.*`) keep the older name,
+so the Keychain token and the App Group data survive the rename.
 
 - `project.yml` is the XcodeGen spec. The generated `OSWidget.xcodeproj` is not committed.
 - `App/` holds the app target: entry point, environment, theme clock, menu bar (Peek icon and item list),

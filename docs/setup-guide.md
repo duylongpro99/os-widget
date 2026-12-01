@@ -22,11 +22,17 @@ build_dir="$(mktemp -d)"
 xcodebuild -project OSWidget.xcodeproj -scheme OSWidget -configuration Release \
   -derivedDataPath "$build_dir" -allowProvisioningUpdates build
 
-osascript -e 'quit app "OSWidget"' 2>/dev/null   # bỏ qua nếu app chưa chạy
-rm -rf /Applications/OSWidget.app
-ditto "$build_dir/Build/Products/Release/OSWidget.app" /Applications/OSWidget.app
+pgrep -x OSWidget >/dev/null && osascript -e 'tell application id "local.oswidget.app" to quit'
+sleep 2
+lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+if [ -e /Applications/OSWidget.app ]; then   # bản cài trước khi đổi tên file app
+  "$lsregister" -u /Applications/OSWidget.app
+  rm -rf /Applications/OSWidget.app
+fi
+rm -rf "/Applications/What's up.app"
+ditto "$build_dir/Build/Products/Release/What's up.app" "/Applications/What's up.app"
 pkill -x OSWidgetWidget || true   # dừng extension widget cũ để hệ thống nạp bản mới
-open /Applications/OSWidget.app
+open "/Applications/What's up.app"
 rm -rf "$build_dir"
 ```
 
@@ -35,12 +41,12 @@ Lệnh `pkill` là bắt buộc: tiến trình extension của widget vẫn gi�
 Kiểm sau khi cài:
 
 ```sh
-codesign --verify --deep --strict /Applications/OSWidget.app && echo ok
-codesign -d --entitlements - /Applications/OSWidget.app 2>&1 | grep -E "app-sandbox|network.client|application-groups"
+codesign --verify --deep --strict "/Applications/What's up.app" && echo ok
+codesign -d --entitlements - "/Applications/What's up.app" 2>&1 | grep -E "app-sandbox|network.client|application-groups"
 pluginkit -m -v -i local.oswidget.app.widget
 ```
 
-Kỳ vọng: chữ ký đạt; app có `app-sandbox`, `network.client` và App Group `<TeamID>.os-widget`; `pluginkit` liệt kê đúng một plug-in, `/Applications/OSWidget.app/Contents/PlugIns/OSWidgetWidget.appex`. Widget không có `network.client`: chỉ app gọi server.
+Kỳ vọng: chữ ký đạt; app có `app-sandbox`, `network.client` và App Group `<TeamID>.os-widget`; `pluginkit` liệt kê đúng một plug-in, `/Applications/What's up.app/Contents/PlugIns/OSWidgetWidget.appex`. Widget không có `network.client`: chỉ app gọi server.
 
 Nếu `xcodebuild` báo không có chứng chỉ ký, mở Xcode một lần, đăng nhập Apple ID rồi chạy lại; `-allowProvisioningUpdates` sẽ tạo chứng chỉ Apple Development. Lần cài đầu có thể hiện hộp thoại Keychain hay Gatekeeper để xác nhận bản ký development; `spctl -a -vv` báo `rejected` với bản chưa notarize là bình thường.
 
@@ -59,7 +65,7 @@ Bấm "Lưu". Cửa sổ ở lại với dòng "Đã lưu."; đóng bằng tay. 
 
 ### Thêm widget
 
-Chạy app đã ký ít nhất một lần, bấm chuột phải lên desktop, chọn "Edit Widgets…", tìm "What's up" (các mục mới nhất, cỡ nhỏ, vừa hoặc lớn) hoặc "Từ của giờ này" (từ vựng, cỡ nhỏ hoặc vừa) và kéo ra desktop. Tên hiển thị của app là "What's up", nhưng file app, tiến trình và mục trong Login Items vẫn đọc là `OSWidget`: đó là tên sản phẩm kỹ thuật, không đổi để bundle id, Keychain và App Group giữ nguyên, nên cài bản mới không mất token hay danh sách mục.
+Chạy app đã ký ít nhất một lần, bấm chuột phải lên desktop, chọn "Edit Widgets…", tìm "What's up" (các mục mới nhất, cỡ nhỏ, vừa hoặc lớn) hoặc "Từ của giờ này" (từ vựng, cỡ nhỏ hoặc vừa) và kéo ra desktop. File app (`What's up.app`) và mục trong Login Items đọc là "What's up", nhưng tiến trình vẫn là `OSWidget` (`pgrep -x OSWidget`, log lọc `process BEGINSWITH "OSWidget"`). Bundle id, Keychain và App Group giữ nguyên, nên cài bản mới, kể cả lần đầu đổi tên file app cũ, không mất token hay danh sách mục. Ở lần chạy đầu sau khi file app đổi chỗ hay đổi tên, app đăng ký lại mục Login Items (log `login.migrate`) để mục đó mang tên và đường dẫn mới, trừ khi người dùng đã tắt "Mở khi đăng nhập".
 
 ### Gỡ widget trùng
 
@@ -69,7 +75,7 @@ Một bản build nằm trong derived data cũng được macOS đăng ký thàn
 pluginkit -m -v -i local.oswidget.app.widget     # liệt kê mọi plug-in, thấy đường dẫn của từng bản
 pluginkit -r /đường/dẫn/tới/OSWidgetWidget.appex  # gỡ bản không nằm trong /Applications
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
-  -u /đường/dẫn/tới/OSWidget.app
+  -u "/đường/dẫn/tới/What's up.app"
 rm -rf /đường/dẫn/tới/thư-mục-build
 ```
 
