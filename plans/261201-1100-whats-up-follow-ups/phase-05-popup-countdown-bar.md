@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "Popup countdown bar"
-status: pending
+status: done
 priority: P2
 effort: "2.5h"
 dependencies: []
