@@ -27,7 +27,9 @@
 #              "x is NaN" or wrote a new NotificationCenter-*.ips crash report. Needs no token, no server
 #              and no answer; needs Xcode's swiftc and Accessibility access for the terminal.
 #   preflight  Fails when the running OSWidgetWidget process executes an older binary than the installed
-#              one (also runs first before 2, read, delete, offline, reload, checklist and all).
+#              one, when the old /Applications/OSWidget.app is still there, or when pluginkit lists more
+#              than one widget plug-in (also runs first before 2, read, delete, offline, reload, checklist
+#              and all).
 #   day        Runs scripts/widget-reload-count.sh over the given window (pass --input <file> for a
 #              saved `log stream`, or --start/--end) and also requires at least one request.
 #   all        large-draw, 2, read, delete, reload. offline, checklist and day run on their own.
@@ -43,16 +45,26 @@ which_check="${1:?usage: PUBLISH_TOKEN=... CLIENT_TOKEN=... OS_WIDGET_SERVER=...
 shift
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 subsystem="local.oswidget.app"
+# The installed app. Its file name is "What's up" while the executable and process stay OSWidget.
+app_path="/Applications/What's up.app"
+old_app_path="/Applications/OSWidget.app"
 
 # preflight_widget_extension: fails when the running widget extension executes a different file than the
 # installed one. After an install over /Applications, a widget extension process that was already running
 # keeps the old binary in memory and draws the old layout, so no tap or timeline here would describe the
 # installed build. The first "txt" entry of the process is its executable; its inode is compared with the
 # installed file's. Nothing running is fine: the system starts the installed one on the next reload.
+# The app from before the rename to "What's up.app", or a second registered widget plug-in, would let
+# the system run another copy of the extension, so both fail too.
 preflight_widget_extension() {
-  local installed="/Applications/OSWidget.app/Contents/PlugIns/OSWidgetWidget.appex/Contents/MacOS/OSWidgetWidget"
-  local pids pid running installed_inode stale=0
+  local installed="$app_path/Contents/PlugIns/OSWidgetWidget.appex/Contents/MacOS/OSWidgetWidget"
+  local pids pid running installed_inode plugins stale=0
   [[ -f "$installed" ]] || { echo "FAIL preflight: $installed is not installed" >&2; return 1; }
+  [[ ! -e "$old_app_path" ]] ||
+    { echo "FAIL preflight: $old_app_path still exists; remove it as the setup guide's install block does" >&2; return 1; }
+  plugins=$(pluginkit -m -v -i local.oswidget.app.widget 2>/dev/null | grep -c "OSWidgetWidget\.appex" || true)
+  ((plugins <= 1)) ||
+    { echo "FAIL preflight: pluginkit lists $plugins widget plug-ins; see \"Gỡ widget trùng\" in docs/setup-guide.md" >&2; return 1; }
   installed_inode=$(stat -f %i "$installed")
   pids=$(pgrep -x OSWidgetWidget || true)
   if [[ -z "$pids" ]]; then
@@ -78,14 +90,14 @@ preflight_widget_extension() {
 # Center's renderer can lay the large view out with NaN geometry; the widget then shows only the system
 # background while its timeline is fine. That shows in the accessibility tree of the widget's 360x360
 # window as elements with NaN or zero width, and in Notification Center's log or crash reports. SINCE
-# defaults to the time /Applications/OSWidget.app was installed.
+# defaults to the time "/Applications/What's up.app" was installed.
 check_large_draw() {
   local since="${1:-}" work out summary windows text wide nan ips nc_log reasons=()
   echo
   echo "== large-draw. The large What's up widget draws on the desktop"
   if [[ -z "$since" ]]; then
-    since=$(stat -f %SB -t '%Y-%m-%d %H:%M:%S' /Applications/OSWidget.app 2>/dev/null) ||
-      { echo "FAIL large-draw: /Applications/OSWidget.app is not installed"; return 1; }
+    since=$(stat -f %SB -t '%Y-%m-%d %H:%M:%S' "$app_path" 2>/dev/null) ||
+      { echo "FAIL large-draw: $app_path is not installed"; return 1; }
   fi
   date -j -f '%Y-%m-%d %H:%M:%S' "$since" >/dev/null 2>&1 ||
     { echo "FAIL large-draw: SINCE must look like 'YYYY-MM-DD HH:MM:SS', got '$since'"; return 1; }
@@ -400,7 +412,7 @@ show_on_widget() {
 preflight_widget_extension || exit 1
 echo "building the CLI once so publishing does not wait for the compiler"
 (cd "$repo_root" && cargo build -q -p cli)
-pgrep -x OSWidget >/dev/null || echo "warning: OSWidget is not running; start /Applications/OSWidget.app first"
+pgrep -x OSWidget >/dev/null || echo "warning: OSWidget is not running; start $app_path first"
 echo "widget families checked: $families"
 
 check_2() {
@@ -643,7 +655,7 @@ check_checklist() {
       echo "log: ${tap#* } (app running: $(pgrep -x OSWidget >/dev/null && echo yes || echo no))"
       [[ -z "$(item_field "$generic" read_at)" ]] && echo "server: no read_at yet (app closed), as expected"
       if ask "4a. Did the widget show 'generic $run_id' as read right away, with the app quit?"; then
-        echo "STEP: open OS Widget again (/Applications/OSWidget.app)."
+        echo "STEP: open What's up again ($app_path)."
         deadline=$((SECONDS + 600))
         until pgrep -x OSWidget >/dev/null || ((SECONDS >= deadline)); do sleep 1; done
         deadline=$((SECONDS + 60))

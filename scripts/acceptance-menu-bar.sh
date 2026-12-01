@@ -178,7 +178,7 @@ server_reachable() { curl -s -m 5 -o /dev/null "$url/" 2>/dev/null; }
 
 echo "building the CLI once so publishing does not wait for the compiler"
 (cd "$repo_root" && cargo build -q -p cli)
-pgrep -x OSWidget >/dev/null || echo "warning: OSWidget is not running; start /Applications/OSWidget.app first"
+pgrep -x OSWidget >/dev/null || echo "warning: OSWidget is not running; start \"/Applications/What's up.app\" first"
 echo "before starting: close the item list, turn quiet mode off and leave popups on for every kind."
 
 check_1() {
