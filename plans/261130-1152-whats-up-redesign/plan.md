@@ -1,7 +1,7 @@
 ---
 title: "What's up redesign"
 description: "Rebrand the macOS app to What's up with the Peek menu bar icon, five soft gradient palettes that change by time slot, Aurora widgets, an expanded item list and a detail window."
-status: pending
+status: done
 priority: P1
 effort: 34h
 branch: main
@@ -46,18 +46,18 @@ Design sources (open in a browser):
 | 6 | [Detail window](./phase-06-detail-window.md) | Done |
 | 7 | [Aurora widgets](./phase-07-aurora-widgets.md) | Done |
 | 8 | [Widget deep links](./phase-08-widget-deep-links.md) | Done |
-| 9 | [Verification and docs](./phase-09-verification-and-docs.md) | Pending |
+| 9 | [Verification and docs](./phase-09-verification-and-docs.md) | Done |
 
 Dependencies: 1 before 3, 4, 5, 6, 7. 5 before 6. 5 and 7 before 8. 9 last. Phase 2 is independent.
 
 ## Success Criteria
 
-- [ ] Every user-visible "OS Widget" reads "What's up"; the saved token and widget data survive the update.
-- [ ] The menu bar icon is Peek and plays its state's animation once per change (plus an idle blink every 2 to 3 minutes), none under Reduce Motion.
-- [ ] Widget, popup, list and window use the same palette at any moment; it changes at slot boundaries and follows light or dark mode.
-- [ ] The list shows the newest item fully expanded, capped when long; other items expand in place; ⤢ and double-click open the window.
-- [ ] Tapping a widget item opens the list with that item expanded.
-- [ ] `swift test` passes and the app and widget build with `xcodebuild`.
+- [x] Every user-visible "OS Widget" reads "What's up"; the saved token and widget data survive the update. (Login Items still shows the `.app` file name `OSWidget`; the product rename is a non-goal.)
+- [ ] The menu bar icon is Peek and plays its state's animation once per change (plus an idle blink every 2 to 3 minutes), none under Reduce Motion. (Left open: the idle, offline and attention states were only rendered, not seen on the menu bar; see the self-check report.)
+- [x] Widget, popup, list and window use the same palette at any moment; it changes at slot boundaries and follows light or dark mode.
+- [x] The list shows the newest item fully expanded, capped when long; other items expand in place; ⤢ and double-click open the window.
+- [x] Tapping a widget item opens the list with that item expanded.
+- [x] `swift test` passes and the app and widget build with `xcodebuild`.
 
 ## Validation Log
 
