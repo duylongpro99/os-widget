@@ -4,7 +4,7 @@
 # desktop, and reads the app and widget log here.
 #
 # Usage: PUBLISH_TOKEN=... CLIENT_TOKEN=... OS_WIDGET_SERVER=<worker-url> \
-#          scripts/acceptance-widget.sh <preflight|2|read|delete|offline|reload|checklist|day|all> [day options]
+#          scripts/acceptance-widget.sh <preflight|large-draw|2|read|delete|offline|reload|checklist|day|all> [day options]
 #
 # Criteria:
 #   2          A published notification reaches the top of both widgets in under 5 s, measured
@@ -21,11 +21,16 @@
 #   checklist  Publishes one notification, generic and vocab item and walks the operator checklist
 #              (layout per size, compact layouts, read items, a tap with the app quit, a tap
 #              on the row body, light and dark mode).
+#   large-draw Fails when the large What's up widget on the desktop does not draw: its Notification Center
+#              window has no "What's up" text or no button wider than 0 in the accessibility tree, or since
+#              the install (or the time given as the second argument) Notification Center logged
+#              "x is NaN" or wrote a new NotificationCenter-*.ips crash report. Needs no token, no server
+#              and no answer; needs Xcode's swiftc and Accessibility access for the terminal.
 #   preflight  Fails when the running OSWidgetWidget process executes an older binary than the installed
 #              one (also runs first before 2, read, delete, offline, reload, checklist and all).
 #   day        Runs scripts/widget-reload-count.sh over the given window (pass --input <file> for a
 #              saved `log stream`, or --start/--end) and also requires at least one request.
-#   all        2, read, delete, reload. offline, checklist and day run on their own.
+#   all        large-draw, 2, read, delete, reload. offline, checklist and day run on their own.
 #
 # Test items use source "acceptance-m3", ttl 3600 and a dedupe_key from this run, and are deleted
 # at the end, also when the script stops early. Prints PASS or FAIL per criterion and exits 1 if
@@ -34,7 +39,7 @@
 # second session can relay the operator's answers).
 set -euo pipefail
 
-which_check="${1:?usage: PUBLISH_TOKEN=... CLIENT_TOKEN=... OS_WIDGET_SERVER=... $0 <preflight|2|read|delete|offline|reload|checklist|day|all>}"
+which_check="${1:?usage: PUBLISH_TOKEN=... CLIENT_TOKEN=... OS_WIDGET_SERVER=... $0 <preflight|large-draw|2|read|delete|offline|reload|checklist|day|all>}"
 shift
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 subsystem="local.oswidget.app"
@@ -69,8 +74,93 @@ preflight_widget_extension() {
   echo "preflight: running OSWidgetWidget matches the installed file (inode $installed_inode)"
 }
 
+# check_large_draw [SINCE]: fails when the large What's up widget does not draw on the desktop. Notification
+# Center's renderer can lay the large view out with NaN geometry; the widget then shows only the system
+# background while its timeline is fine. That shows in the accessibility tree of the widget's 360x360
+# window as elements with NaN or zero width, and in Notification Center's log or crash reports. SINCE
+# defaults to the time /Applications/OSWidget.app was installed.
+check_large_draw() {
+  local since="${1:-}" work out summary windows text wide nan ips reasons=()
+  echo
+  echo "== large-draw. The large What's up widget draws on the desktop"
+  if [[ -z "$since" ]]; then
+    since=$(stat -f %SB -t '%Y-%m-%d %H:%M:%S' /Applications/OSWidget.app 2>/dev/null) ||
+      { echo "FAIL large-draw: /Applications/OSWidget.app is not installed"; return 1; }
+  fi
+  command -v swiftc >/dev/null || { echo "FAIL large-draw: swiftc is required (Xcode command line tools)"; return 1; }
+  work="$(mktemp -d)"
+  cat >"$work/ax.swift" <<'SWIFT'
+import AppKit
+import ApplicationServices
+// Prints the accessibility tree of each 360x360 What's up window of Notification Center, then
+// "summary windows=W text=T wide_buttons=B": drawn "What's up" texts and buttons with a finite width > 0.
+func attr(_ e: AXUIElement, _ k: String) -> AnyObject? { var v: AnyObject?; AXUIElementCopyAttributeValue(e, k as CFString, &v); return v }
+func frame(_ e: AXUIElement) -> CGRect {
+  var p = CGPoint.zero, s = CGSize.zero
+  if let v = attr(e, kAXPositionAttribute), CFGetTypeID(v) == AXValueGetTypeID() { AXValueGetValue(v as! AXValue, .cgPoint, &p) }
+  if let v = attr(e, kAXSizeAttribute), CFGetTypeID(v) == AXValueGetTypeID() { AXValueGetValue(v as! AXValue, .cgSize, &s) }
+  return CGRect(origin: p, size: s)
+}
+func num(_ x: CGFloat) -> String { x.isFinite ? String(Int(x)) : "\(x)" }
+func str(_ e: AXUIElement, _ k: String) -> String { (attr(e, k) as? String) ?? "" }
+var windows = 0, text = 0, wide = 0
+if let nc = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == "com.apple.notificationcenterui" }) {
+  let app = AXUIElementCreateApplication(nc.processIdentifier)
+  func walk(_ e: AXUIElement, _ depth: Int, _ lines: inout [String], _ labels: inout String, _ t: inout Int, _ b: inout Int) {
+    let role = str(e, kAXRoleAttribute), f = frame(e)
+    let label = [str(e, kAXTitleAttribute), str(e, kAXDescriptionAttribute), str(e, kAXValueAttribute)].filter { !$0.isEmpty }.joined(separator: " | ")
+    labels += " " + label
+    lines.append(String(repeating: "  ", count: depth) + "\(role) [\(label)] (\(num(f.minX)),\(num(f.minY)) \(num(f.width))x\(num(f.height)))")
+    let drawn = f.width.isFinite && f.width > 0
+    if role == "AXStaticText", label.contains("What's up"), drawn { t += 1 }
+    if role == "AXButton", drawn { b += 1 }
+    if depth < 14 { for c in (attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? [] { walk(c, depth + 1, &lines, &labels, &t, &b) } }
+  }
+  for w in (attr(app, kAXWindowsAttribute) as? [AXUIElement]) ?? [] {
+    let f = frame(w)
+    guard f.width.rounded() == 360, f.height.rounded() == 360 else { continue }
+    var lines: [String] = [], labels = str(w, kAXTitleAttribute), t = 0, b = 0
+    walk(w, 0, &lines, &labels, &t, &b)
+    guard labels.contains("What's up") || labels.contains("OSWidget") else { continue }
+    windows += 1; text += t; wide += b
+    lines.forEach { print($0) }
+  }
+}
+print("summary windows=\(windows) text=\(text) wide_buttons=\(wide)")
+SWIFT
+  if ! swiftc -O -o "$work/ax" "$work/ax.swift" 2>"$work/err"; then
+    echo "FAIL large-draw: could not build the accessibility reader: $(tail -n 3 "$work/err")"
+    rm -rf "$work"
+    return 1
+  fi
+  out=$("$work/ax")
+  rm -rf "$work"
+  echo "$out"
+  summary=$(tail -n 1 <<<"$out")
+  windows=$(sed -nE 's/.*windows=([0-9]+).*/\1/p' <<<"$summary")
+  text=$(sed -nE 's/.* text=([0-9]+).*/\1/p' <<<"$summary")
+  wide=$(sed -nE 's/.*wide_buttons=([0-9]+).*/\1/p' <<<"$summary")
+  nan=$(/usr/bin/log show --start "$since" --style compact \
+    --predicate 'process == "NotificationCenter" AND eventMessage CONTAINS "is NaN"' 2>/dev/null | grep -c 'is NaN' || true)
+  ips=$(find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 -name 'NotificationCenter-*.ips' -newermt "$since" 2>/dev/null |
+    xargs -n 1 basename 2>/dev/null | tr "\n" " " || true)
+  echo "since $since: large windows=${windows:-0} drawn \"What's up\" texts=${text:-0} buttons wider than 0=${wide:-0} NaN log lines=$nan new crash reports=${ips:-none}"
+  ((${windows:-0} >= 1)) || reasons+=("no large What's up window on the desktop (or no Accessibility access for this terminal)")
+  ((${text:-0} >= 1)) || reasons+=("no drawn \"What's up\" text")
+  ((${wide:-0} >= 1)) || reasons+=("no button wider than 0")
+  ((nan == 0)) || reasons+=("Notification Center logged \"x is NaN\" $nan times")
+  [[ -z "$ips" ]] || reasons+=("new crash report ${ips% }")
+  if ((${#reasons[@]} == 0)); then
+    echo "PASS large-draw"
+  else
+    echo "FAIL large-draw: $(IFS=';'; echo "${reasons[*]}")"
+    return 1
+  fi
+}
+
 case "$which_check" in
   preflight) preflight_widget_extension; exit $? ;;
+  large-draw) check_large_draw "${1:-}"; exit $? ;;
   2 | read | delete | offline | reload | checklist | all) ;;
   day)
     command -v jq >/dev/null || { echo "jq is required" >&2; exit 2; }
@@ -101,7 +191,7 @@ case "$which_check" in
     exit 0
     ;;
   *)
-    echo "unknown criterion '$which_check' (want preflight, 2, read, delete, offline, reload, checklist, day or all)" >&2
+    echo "unknown criterion '$which_check' (want preflight, large-draw, 2, read, delete, offline, reload, checklist, day or all)" >&2
     exit 2
     ;;
 esac
@@ -579,7 +669,9 @@ case "$which_check" in
   offline) check_offline ;;
   reload) check_reload ;;
   checklist) check_checklist ;;
-  all) check_2; check_tap read read; check_tap delete delete; check_reload ;;
+  all)
+    if check_large_draw; then results+=("PASS large-draw"); else results+=("FAIL large-draw"); failures=$((failures + 1)); fi
+    check_2; check_tap read read; check_tap delete delete; check_reload ;;
 esac
 
 echo
