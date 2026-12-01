@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Widget accented mode"
-status: pending
+status: done
 priority: P2
 effort: "2h"
 dependencies: []

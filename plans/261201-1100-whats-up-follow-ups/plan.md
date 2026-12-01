@@ -58,7 +58,7 @@ path changes, so the Background Task Management record carries the new name and 
 |---|-------|--------|------------|
 | 1 | [App file rename](./phase-01-app-file-rename.md) | Pending | 5 (baseline recorded), 6 |
 | 2 | [Offline Peek arc with badge](./phase-02-offline-peek-arc-badge.md) | Pending | none |
-| 3 | [Widget accented mode](./phase-03-widget-accented-mode.md) | Pending | none |
+| 3 | [Widget accented mode](./phase-03-widget-accented-mode.md) | Done | none |
 | 4 | [Vocab widget Peek pose](./phase-04-vocab-widget-peek-pose.md) | Pending | 3 |
 | 5 | [Popup countdown bar](./phase-05-popup-countdown-bar.md) | Pending | none |
 | 6 | [Acceptance criterion 6 prompt](./phase-06-acceptance-criterion-6-prompt.md) | Done | none |
