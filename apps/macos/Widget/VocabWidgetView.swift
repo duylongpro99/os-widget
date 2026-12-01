@@ -21,7 +21,7 @@ struct VocabWidgetContent: View {
     var body: some View {
         let isSmall = size == .small
         VStack(alignment: .leading, spacing: isSmall ? 4 : 8) {
-            AuroraHeader(title: "Từ của giờ này", pose: PeekMood.pose(for: entry.snapshot)) {
+            AuroraHeader(title: "Từ của giờ này", pose: PeekMood.vocabPose(for: entry.snapshot)) {
                 if !isSmall, let vocab = vocab {
                     CountPill(text: Text(verbatim: vocab.content.pos))
                 }
