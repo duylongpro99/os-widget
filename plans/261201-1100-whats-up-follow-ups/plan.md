@@ -56,7 +56,7 @@ path changes, so the Background Task Management record carries the new name and 
 
 | # | Phase | Status | Depends on |
 |---|-------|--------|------------|
-| 1 | [App file rename](./phase-01-app-file-rename.md) | Pending | 5 (baseline recorded), 6 |
+| 1 | [App file rename](./phase-01-app-file-rename.md) | Done | 5 (baseline recorded), 6 |
 | 2 | [Offline Peek arc with badge](./phase-02-offline-peek-arc-badge.md) | Done | none |
 | 3 | [Widget accented mode](./phase-03-widget-accented-mode.md) | Done | none |
 | 4 | [Vocab widget Peek pose](./phase-04-vocab-widget-peek-pose.md) | Done | 3 |
@@ -117,8 +117,10 @@ Each line is checked by a command or a recorded measurement in the phase reports
 - [ ] On the MacBook: `test -d "/Applications/What's up.app" && test ! -e /Applications/OSWidget.app`.
 - [ ] `pluginkit -m -v -i local.oswidget.app.widget` prints exactly one line, under
       `/Applications/What's up.app/`.
-- [ ] `sfltool dumpbtm` lists exactly one item for `local.oswidget.app`, named "What's up", with the new
-      path; System Settings → Login Items (read through AX) shows "What's up" and no "OSWidget".
+- [ ] `sfltool dumpbtm` lists exactly one item for `local.oswidget.app`, with the new path; System
+      Settings → Login Items (read through AX) shows "What's up" and no "OSWidget". The record's `Name`
+      field may stay "OSWidget": Background Task Management keeps the stored name and only
+      `sfltool resetbtm`, which resets every app's items, would change it.
 - [ ] After the rename install the app syncs without asking for configuration: a `sync.applied` log line
       within 60 s of launch and no `sync.status state=not_configured`.
 - [ ] `scripts/acceptance-widget.sh preflight` and `scripts/acceptance-widget.sh large-draw` exit 0 on the

@@ -1,7 +1,7 @@
 ---
 phase: 1
 title: "App file rename"
-status: pending
+status: done
 priority: P1
 effort: "4h"
 dependencies: [5, 6]
