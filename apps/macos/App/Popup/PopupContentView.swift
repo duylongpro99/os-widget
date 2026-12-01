@@ -1,3 +1,4 @@
+import AppKit
 import Observation
 import OSWidgetKit
 import SwiftUI
@@ -77,21 +78,90 @@ struct PopupContentView<Card: View>: View {
 }
 
 /// A thin bar that empties over the popup's countdown and holds still while the countdown is paused.
+/// The motion is worked out once each time the countdown starts, pauses or resumes. A running bar is
+/// one linear Core Animation on a layer, which the render server plays, so the app does no work per
+/// frame while the bar empties.
 private struct CountdownBar: View {
     let model: PopupCountdownModel
     let tint: Color
 
+    @State private var motion = CountdownBarMotion.hidden
+
     var body: some View {
-        let countdown = model.countdown
-        TimelineView(.animation(paused: countdown?.isPaused ?? true)) { timeline in
-            GeometryReader { proxy in
-                let fraction = countdown.map { $0.remaining(at: timeline.date) / $0.duration } ?? 0
-                tint.opacity(0.55)
-                    .frame(width: proxy.size.width * max(0, min(1, fraction)))
+        CountdownBarLayer(motion: motion, color: NSColor(tint.opacity(0.55)))
+            .frame(height: 3)
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
+            .onAppear { motion = CountdownBarMotion(model.countdown, at: .now) }
+            .onChange(of: model.countdown) { _, countdown in
+                motion = CountdownBarMotion(countdown, at: .now)
+            }
+    }
+}
+
+/// Draws the bar as a layer scaled from its left edge. It starts a new animation only when `motion`
+/// changes, so a redraw of the popup never restarts it.
+private struct CountdownBarLayer: NSViewRepresentable {
+    let motion: CountdownBarMotion
+    let color: NSColor
+
+    func makeNSView(context: Context) -> BarView { BarView() }
+
+    func updateNSView(_ view: BarView, context: Context) {
+        view.bar.backgroundColor = color.cgColor
+        view.apply(motion)
+    }
+
+    final class BarView: NSView {
+        let bar = CALayer()
+        private var applied: CountdownBarMotion?
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            wantsLayer = true
+            bar.anchorPoint = CGPoint(x: 0, y: 0.5)
+            layer?.addSublayer(bar)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+        override func layout() {
+            super.layout()
+            withoutImplicitActions {
+                bar.bounds = CGRect(origin: .zero, size: bounds.size)
+                bar.position = CGPoint(x: 0, y: bounds.midY)
             }
         }
-        .frame(height: 3)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityHidden(true)
+
+        func apply(_ motion: CountdownBarMotion) {
+            guard motion != applied else { return }
+            applied = motion
+            withoutImplicitActions {
+                bar.removeAnimation(forKey: "empty")
+                switch motion {
+                case .hidden:
+                    bar.transform = CATransform3DMakeScale(0, 1, 1)
+                case .held(let fraction):
+                    bar.transform = CATransform3DMakeScale(fraction, 1, 1)
+                case .running(let fraction, let duration):
+                    // The model value is the end state, so the bar stays empty when the animation ends.
+                    bar.transform = CATransform3DMakeScale(0, 1, 1)
+                    let animation = CABasicAnimation(keyPath: "transform.scale.x")
+                    animation.fromValue = fraction
+                    animation.toValue = 0
+                    animation.duration = duration
+                    animation.timingFunction = CAMediaTimingFunction(name: .linear)
+                    bar.add(animation, forKey: "empty")
+                }
+            }
+        }
+
+        private func withoutImplicitActions(_ body: () -> Void) {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            body()
+            CATransaction.commit()
+        }
     }
 }
