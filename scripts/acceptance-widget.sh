@@ -80,13 +80,15 @@ preflight_widget_extension() {
 # window as elements with NaN or zero width, and in Notification Center's log or crash reports. SINCE
 # defaults to the time /Applications/OSWidget.app was installed.
 check_large_draw() {
-  local since="${1:-}" work out summary windows text wide nan ips reasons=()
+  local since="${1:-}" work out summary windows text wide nan ips nc_log reasons=()
   echo
   echo "== large-draw. The large What's up widget draws on the desktop"
   if [[ -z "$since" ]]; then
     since=$(stat -f %SB -t '%Y-%m-%d %H:%M:%S' /Applications/OSWidget.app 2>/dev/null) ||
       { echo "FAIL large-draw: /Applications/OSWidget.app is not installed"; return 1; }
   fi
+  date -j -f '%Y-%m-%d %H:%M:%S' "$since" >/dev/null 2>&1 ||
+    { echo "FAIL large-draw: SINCE must look like 'YYYY-MM-DD HH:MM:SS', got '$since'"; return 1; }
   command -v swiftc >/dev/null || { echo "FAIL large-draw: swiftc is required (Xcode command line tools)"; return 1; }
   work="$(mktemp -d)"
   cat >"$work/ax.swift" <<'SWIFT'
@@ -121,7 +123,7 @@ if let nc = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdent
     guard f.width.rounded() == 360, f.height.rounded() == 360 else { continue }
     var lines: [String] = [], labels = str(w, kAXTitleAttribute), t = 0, b = 0
     walk(w, 0, &lines, &labels, &t, &b)
-    guard labels.contains("What's up") || labels.contains("OSWidget") else { continue }
+    guard labels.contains("What's up") || labels.contains("OSWidget") || labels.contains("OS Widget") else { continue }
     windows += 1; text += t; wide += b
     lines.forEach { print($0) }
   }
@@ -133,15 +135,21 @@ SWIFT
     rm -rf "$work"
     return 1
   fi
-  out=$("$work/ax")
+  if ! out=$("$work/ax" 2>&1); then
+    echo "FAIL large-draw: the accessibility reader stopped: $(tail -n 3 <<<"$out")"
+    rm -rf "$work"
+    return 1
+  fi
   rm -rf "$work"
   echo "$out"
   summary=$(tail -n 1 <<<"$out")
   windows=$(sed -nE 's/.*windows=([0-9]+).*/\1/p' <<<"$summary")
   text=$(sed -nE 's/.* text=([0-9]+).*/\1/p' <<<"$summary")
   wide=$(sed -nE 's/.*wide_buttons=([0-9]+).*/\1/p' <<<"$summary")
-  nan=$(/usr/bin/log show --start "$since" --style compact \
-    --predicate 'process == "NotificationCenter" AND eventMessage CONTAINS "is NaN"' 2>/dev/null | grep -c 'is NaN' || true)
+  nc_log=$(/usr/bin/log show --start "$since" --style compact \
+    --predicate 'process == "NotificationCenter" AND eventMessage CONTAINS "is NaN"' 2>&1) ||
+    { echo "FAIL large-draw: could not read Notification Center's log: $(tail -n 1 <<<"$nc_log")"; return 1; }
+  nan=$(grep -c 'is NaN' <<<"$nc_log" || true)
   ips=$(find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 -name 'NotificationCenter-*.ips' -newermt "$since" 2>/dev/null |
     xargs -n 1 basename 2>/dev/null | tr "\n" " " || true)
   echo "since $since: large windows=${windows:-0} drawn \"What's up\" texts=${text:-0} buttons wider than 0=${wide:-0} NaN log lines=$nan new crash reports=${ips:-none}"
