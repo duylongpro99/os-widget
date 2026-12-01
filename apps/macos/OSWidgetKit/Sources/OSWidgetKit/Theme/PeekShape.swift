@@ -145,11 +145,11 @@ public struct PeekShape: View {
             context.stroke(zed, with: .color(ink), style: Self.stroke)
         case .offline:
             // Arc of radius 8 through (6.5, 4.5) and (17.5, 4.5), bulging upwards.
-            let centre = CGPoint(x: 12, y: 4.5 + (64 - 30.25).squareRoot())
-            let start = Angle(radians: atan2(4.5 - centre.y, 6.5 - centre.x))
-            let end = Angle(radians: atan2(4.5 - centre.y, 17.5 - centre.x))
+            let angles = PeekGeometry.arcAngles
+            let start = Angle(radians: angles.start)
+            let end = Angle(radians: angles.end)
             var arc = Path()
-            arc.addArc(center: centre, radius: 8, startAngle: start, endAngle: end, clockwise: false)
+            arc.addArc(center: PeekGeometry.arcCentre, radius: PeekGeometry.arcRadius, startAngle: start, endAngle: end, clockwise: false)
             var dashed = Self.stroke
             dashed.dash = [3, 2.6]
             context.stroke(arc, with: .color(ink), style: dashed)
