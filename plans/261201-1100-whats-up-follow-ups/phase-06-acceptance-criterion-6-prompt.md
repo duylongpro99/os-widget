@@ -1,7 +1,7 @@
 ---
 phase: 6
 title: "Acceptance criterion 6 prompt"
-status: pending
+status: done
 priority: P3
 effort: "0.5h"
 dependencies: []

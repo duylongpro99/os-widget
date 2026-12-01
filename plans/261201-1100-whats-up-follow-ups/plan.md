@@ -61,7 +61,7 @@ path changes, so the Background Task Management record carries the new name and 
 | 3 | [Widget accented mode](./phase-03-widget-accented-mode.md) | Pending | none |
 | 4 | [Vocab widget Peek pose](./phase-04-vocab-widget-peek-pose.md) | Pending | 3 |
 | 5 | [Popup countdown bar](./phase-05-popup-countdown-bar.md) | Pending | none |
-| 6 | [Acceptance criterion 6 prompt](./phase-06-acceptance-criterion-6-prompt.md) | Pending | none |
+| 6 | [Acceptance criterion 6 prompt](./phase-06-acceptance-criterion-6-prompt.md) | Done | none |
 | 7 | [On-device verification](./phase-07-on-device-verification.md) | Pending | 1, 2, 3, 4, 5, 6 |
 
 ### Waves (at most 3 in parallel)
