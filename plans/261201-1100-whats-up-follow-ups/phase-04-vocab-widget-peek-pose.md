@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Vocab widget Peek pose"
-status: pending
+status: done
 priority: P3
 effort: "1h"
 dependencies: [3]
