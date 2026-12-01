@@ -154,11 +154,15 @@ private struct HeroButtons: View {
         HStack(spacing: 6) {
             if !item.isRead {
                 Button(intent: MarkItemReadIntent(itemID: item.id)) {
-                    Text("Đã đọc").pill(fill: ink.strongFill, text: ink.onStrongFill)
+                    Text("Đã đọc")
+                        .pill(fill: ink.strongFill, text: ink.onStrongFill, cutsOutLabel: ink.strongPillCutsOutLabel)
+                        .widgetAccentable(ink.strongPillAccentable)
                 }
             }
             Link(destination: DeepLink.url(forItem: item.id)) {
-                Text("Xem chi tiết").pill(fill: ink.softFill, text: ink.text)
+                Text("Xem chi tiết")
+                    .pill(fill: ink.softFill, text: ink.text)
+                    .widgetAccentable(ink.softPillAccentable)
             }
             Spacer(minLength: 0)
             Button(intent: DeleteItemIntent(itemID: item.id)) {
@@ -189,34 +193,6 @@ enum PeekMood {
     }
 }
 
-/// The colours text and controls use. On the gradient they follow the palette's ink; in the dimmed and
-/// accented modes the system tints the content, so they fall back to the primary colour, which it
-/// keeps readable on its own background.
-struct AuroraInk {
-    let text: Color
-    let softFill: Color
-    let strongFill: Color
-    let onStrongFill: Color
-    let rowFill: Color
-
-    init(colorScheme: ColorScheme, renderingMode: WidgetRenderingMode) {
-        if renderingMode == .fullColor {
-            let ink = Palette.ink(for: colorScheme).color
-            text = ink
-            softFill = ink.opacity(0.12)
-            strongFill = ink
-            onStrongFill = Palette.base(for: colorScheme).color
-            rowFill = Palette.base(for: colorScheme).color.opacity(0.38)
-        } else {
-            text = .primary
-            softFill = Color.primary.opacity(0.12)
-            strongFill = Color.primary.opacity(0.12)
-            onStrongFill = .primary
-            rowFill = Color.primary.opacity(0.08)
-        }
-    }
-}
-
 extension EnvironmentValues {
     @Entry var auroraInk = AuroraInk(colorScheme: .light, renderingMode: .fullColor)
 }
@@ -243,13 +219,25 @@ extension View {
         modifier(AuroraWidget(palette: palette))
     }
 
-    fileprivate func pill(fill: Color, text: Color) -> some View {
-        font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(text)
-            .lineLimit(1)
-            .padding(.horizontal, 11)
-            .padding(.vertical, 5)
-            .background(fill, in: .capsule)
+    /// A rounded label. With `cutsOutLabel` the label is cut out of the fill instead of drawn on it.
+    @ViewBuilder
+    fileprivate func pill(fill: Color, text: Color, cutsOutLabel: Bool = false) -> some View {
+        if cutsOutLabel {
+            font(.system(size: 12, weight: .semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .blendMode(.destinationOut)
+                .background(fill, in: .capsule)
+                .compositingGroup()
+        } else {
+            font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(text)
+                .lineLimit(1)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .background(fill, in: .capsule)
+        }
     }
 }
 
