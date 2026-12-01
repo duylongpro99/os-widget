@@ -13,7 +13,7 @@
 #          3b  Marking read in the app reaches GET /items (read_at) and GET /events (item.read).
 #   4      With this Mac offline, three items published from another machine running only
 #          the CLI all appear once the network is back, without duplicates.
-#   6      An item whose kind the app has no view for (vocab) still shows title and summary.
+#   6      A vocab item shows its word "serendipity" and its summary line, with no error.
 #   focus  The popup opening while typing in TextEdit does not take focus.
 #
 # Each criterion prints instructions, publishes test items, checks what it can through the
@@ -307,25 +307,25 @@ check_4() {
 
 check_6() {
   echo
-  echo "== 6. Unknown kind shows title and summary"
+  echo "== 6. Vocab card shows the word and the summary"
   local seq start id created_seq file="$tmp/vocab.json"
   jq -n --arg r "$run_id" --arg s "$source_name" '{v:1, kind:"vocab", source:$s,
-    title:("vocab " + $r), summary:"title and summary must show", ttl:3600, dedupe_key:($r + "-c6"),
+    title:("vocab " + $r), summary:"summary line must show", ttl:3600, dedupe_key:($r + "-c6"),
     body:{word:"serendipity", ipa:"/ˌser.ənˈdɪp.ə.ti/", pos:"noun",
       meanings:[{definition:"finding good things by chance", examples:["It was pure serendipity."]}]}}' >"$file"
   seq=$(latest_seq)
   start=$(now_stamp)
-  id=$(cli publish --file "$file" 2>"$tmp/cli-err") || { fail "6 unknown kind" "publish failed: $(cat "$tmp/cli-err")"; return; }
+  id=$(cli publish --file "$file" 2>"$tmp/cli-err") || { fail "6 vocab card" "publish failed: $(cat "$tmp/cli-err")"; return; }
   remember "$id"
   created_seq=$(event_seq "$seq" item.created "$id")
   if ! wait_applied "$start" "${created_seq:-0}" 30 >/dev/null; then
-    fail "6 unknown kind" "the app did not apply item.created seq $created_seq within 30 s"
+    fail "6 vocab card" "the app did not apply item.created seq $created_seq within 30 s"
     return
   fi
-  if ask "Does the card 'vocab $run_id' show its title and the summary 'title and summary must show', with no error?"; then
-    pass "6 vocab item $id shown with title and summary by the fallback view"
+  if ask "Does the vocab card for 'serendipity' show the word 'serendipity' and the summary 'summary line must show' (the summary appears in the expanded card or the detail window), with no error?"; then
+    pass "6 vocab item $id shows the word 'serendipity' and its summary, no error"
   else
-    fail "6 unknown kind" "operator did not see title and summary for $id"
+    fail "6 vocab card" "operator did not see the word and summary for $id"
   fi
 }
 
