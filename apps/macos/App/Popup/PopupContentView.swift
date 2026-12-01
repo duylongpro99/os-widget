@@ -152,6 +152,10 @@ private struct CountdownBarLayer: NSViewRepresentable {
                     animation.toValue = 0
                     animation.duration = duration
                     animation.timingFunction = CAMediaTimingFunction(name: .linear)
+                    // The bar moves about 11 pt a second, so 30 frames a second are smooth; left
+                    // uncapped, the render server composites the popup at the display's full rate
+                    // (120 Hz on ProMotion) for the whole countdown.
+                    animation.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
                     bar.add(animation, forKey: "empty")
                 }
             }
