@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: "Offline Peek arc with badge"
-status: pending
+status: done
 priority: P3
 effort: "1.5h"
 dependencies: []
