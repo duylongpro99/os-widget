@@ -13,6 +13,7 @@ struct AuroraInkTests {
             let ink = AuroraInk(colorScheme: .dark, renderingMode: mode)
             #expect(ink.strongFill != ink.softFill)
             #expect(ink.strongPillAccentable)
+            #expect(ink.strongPillCutsOutLabel)
             #expect(!ink.softPillAccentable)
         }
     }
@@ -36,6 +37,7 @@ struct AuroraInkTests {
             #expect(ink.onStrongFill == base)
             #expect(ink.rowFill == base.opacity(0.38))
             #expect(!ink.strongPillAccentable)
+            #expect(!ink.strongPillCutsOutLabel)
             #expect(ink.checkEmphasis == .secondary)
             #expect(ink.checkSymbol == "checkmark.circle")
         }

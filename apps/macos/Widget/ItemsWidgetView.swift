@@ -155,7 +155,7 @@ private struct HeroButtons: View {
             if !item.isRead {
                 Button(intent: MarkItemReadIntent(itemID: item.id)) {
                     Text("Đã đọc")
-                        .pill(fill: ink.strongFill, text: ink.onStrongFill)
+                        .pill(fill: ink.strongFill, text: ink.onStrongFill, cutsOutLabel: ink.strongPillCutsOutLabel)
                         .widgetAccentable(ink.strongPillAccentable)
                 }
             }
@@ -219,13 +219,25 @@ extension View {
         modifier(AuroraWidget(palette: palette))
     }
 
-    fileprivate func pill(fill: Color, text: Color) -> some View {
-        font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(text)
-            .lineLimit(1)
-            .padding(.horizontal, 11)
-            .padding(.vertical, 5)
-            .background(fill, in: .capsule)
+    /// A rounded label. With `cutsOutLabel` the label is cut out of the fill instead of drawn on it.
+    @ViewBuilder
+    fileprivate func pill(fill: Color, text: Color, cutsOutLabel: Bool = false) -> some View {
+        if cutsOutLabel {
+            font(.system(size: 12, weight: .semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .blendMode(.destinationOut)
+                .background(fill, in: .capsule)
+                .compositingGroup()
+        } else {
+            font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(text)
+                .lineLimit(1)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .background(fill, in: .capsule)
+        }
     }
 }
 
