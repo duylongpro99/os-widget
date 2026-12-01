@@ -24,6 +24,11 @@ xcodebuild -project OSWidget.xcodeproj -scheme OSWidget -configuration Release \
 
 pgrep -x OSWidget >/dev/null && osascript -e 'tell application id "local.oswidget.app" to quit'
 sleep 2
+backup_dir="$(mktemp -d)"   # sao lưu bản đang cài để quay lại nếu cần
+for app in /Applications/OSWidget.app "/Applications/What's up.app"; do
+  if [ -e "$app" ]; then ditto "$app" "$backup_dir/$(basename "$app")"; fi
+done
+echo "bản cũ (nếu có) sao lưu ở $backup_dir"
 lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 if [ -e /Applications/OSWidget.app ]; then   # bản cài trước khi đổi tên file app
   "$lsregister" -u /Applications/OSWidget.app
@@ -65,7 +70,7 @@ Bấm "Lưu". Cửa sổ ở lại với dòng "Đã lưu."; đóng bằng tay. 
 
 ### Thêm widget
 
-Chạy app đã ký ít nhất một lần, bấm chuột phải lên desktop, chọn "Edit Widgets…", tìm "What's up" (các mục mới nhất, cỡ nhỏ, vừa hoặc lớn) hoặc "Từ của giờ này" (từ vựng, cỡ nhỏ hoặc vừa) và kéo ra desktop. File app (`What's up.app`) và mục trong Login Items đọc là "What's up", nhưng tiến trình vẫn là `OSWidget` (`pgrep -x OSWidget`, log lọc `process BEGINSWITH "OSWidget"`). Bundle id, Keychain và App Group giữ nguyên, nên cài bản mới, kể cả lần đầu đổi tên file app cũ, không mất token hay danh sách mục. Ở lần chạy đầu sau khi file app đổi chỗ hay đổi tên, app đăng ký lại mục Login Items (log `login.migrate`) để mục đó mang tên và đường dẫn mới, trừ khi người dùng đã tắt "Mở khi đăng nhập".
+Chạy app đã ký ít nhất một lần, bấm chuột phải lên desktop, chọn "Edit Widgets…", tìm "What's up" (các mục mới nhất, cỡ nhỏ, vừa hoặc lớn) hoặc "Từ của giờ này" (từ vựng, cỡ nhỏ hoặc vừa) và kéo ra desktop. File app (`What's up.app`) và mục trong Login Items đọc là "What's up", nhưng tiến trình vẫn là `OSWidget` (`pgrep -x OSWidget`, log lọc `process BEGINSWITH "OSWidget"`). Bundle id, Keychain và App Group giữ nguyên, nên cài bản mới, kể cả lần đầu đổi tên file app cũ, không mất token hay danh sách mục. Ở lần chạy đầu sau khi file app đổi chỗ hay đổi tên, app đăng ký lại mục Login Items (log `login.migrate`) để mục đó mang tên và đường dẫn mới, trừ khi người dùng đã tắt "Mở khi đăng nhập" bằng menu của bản này trở về sau. Bản cài trước khi đổi tên không ghi lại lựa chọn đó, nên nếu máy đó đã tắt "Mở khi đăng nhập", lần chạy đầu sau khi đổi tên sẽ bật lại một lần; tắt lại trong menu thì lựa chọn được ghi nhớ từ đó.
 
 ### Gỡ widget trùng
 
