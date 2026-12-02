@@ -84,7 +84,9 @@ final class ReminderRunner {
             log.info("reminder.tick_late gap_s=\(Int(uptime.timeIntervalSince(last)), privacy: .public)")
         }
         lastTickUptime = uptime
-        pausedSinceLastTick = false
+        // A tick that runs while paused, such as one between willSleep and the sleep itself, must not
+        // clear the flag: the first tick after the wake would then report the sleep as a late tick.
+        pausedSinceLastTick = scheduler.isPaused
         fire(scheduler.tick(now: Date(), uptime: uptime, idleSeconds: ActiveUseClock.systemIdleSeconds()))
     }
 

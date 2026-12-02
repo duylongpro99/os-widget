@@ -44,6 +44,9 @@ public struct ReminderScheduler: Sendable {
     private let calendar: Calendar
     private var pauseReasons: Set<PauseReason> = []
 
+    /// Whether any reason is still pausing the active-use count.
+    public var isPaused: Bool { !pauseReasons.isEmpty }
+
     /// Starts with no use counted and no time-of-day fire before `now`: the app does not catch up times
     /// that passed while it was not running.
     public init(reminders: [Reminder], settings: ReminderSettings, now: Date, calendar: Calendar = .autoupdatingCurrent) {

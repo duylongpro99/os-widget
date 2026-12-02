@@ -74,6 +74,20 @@ struct ReminderSchedulerTests {
         #expect(scheduler.activeUse.elapsed(for: reminder.id) == 0)
     }
 
+    @Test func pauseStateStaysUntilEveryReasonEnds() {
+        let start = Date(timeIntervalSinceReferenceDate: 1_000)
+        var scheduler = Self.scheduler([Self.interval(20)], at: Self.date(9))
+        #expect(!scheduler.isPaused)
+        _ = scheduler.pause(.screenLocked, now: Self.date(9), uptime: start, idleSeconds: 0)
+        _ = scheduler.pause(.systemAsleep, now: Self.date(9), uptime: start, idleSeconds: 0)
+        _ = scheduler.tick(now: Self.date(9), uptime: start.addingTimeInterval(15), idleSeconds: 0)
+        #expect(scheduler.isPaused)
+        _ = scheduler.resume(.systemAsleep, now: Self.date(9, 5), uptime: start.addingTimeInterval(300))
+        #expect(scheduler.isPaused)
+        _ = scheduler.resume(.screenLocked, now: Self.date(9, 5), uptime: start.addingTimeInterval(300))
+        #expect(!scheduler.isPaused)
+    }
+
     @Test func displayWakingWhileLockedKeepsTheCountPausedUntilUnlock() {
         let reminder = Self.interval(20)
         let start = Date(timeIntervalSinceReferenceDate: 1_000)
