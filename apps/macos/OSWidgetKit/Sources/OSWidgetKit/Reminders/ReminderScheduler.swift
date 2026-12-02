@@ -8,8 +8,8 @@ import Foundation
 ///
 /// Time-of-day reminders fire for every scheduled time in `(lastDailyCheck, now]` that is at most the
 /// catch-up window old, once each. A time found later than that, such as one passed while the Mac slept,
-/// is skipped. A time found within `onTimeSeconds` always fires, so a timer that ran a little late still
-/// fires with catch-up off.
+/// is skipped. While awake, a time found within `onTimeSeconds` always fires, so a timer that ran a little
+/// late still fires with catch-up off; a time passed while asleep fires only within the catch-up window.
 public struct ReminderScheduler: Sendable {
     public enum Kind: String, Sendable {
         case interval
@@ -80,19 +80,26 @@ public struct ReminderScheduler: Sendable {
     /// The screen locked or slept, or the Mac is going to sleep. `idleSeconds` is the input idle time now.
     /// The count stays paused until every reason has ended, so a display that wakes while the screen is
     /// still locked does not count the lock screen as use.
+    ///
+    /// Going to sleep first returns the time-of-day fires due up to `now`; until the wake, a time found
+    /// late is treated as missed while asleep and fires only within the catch-up window.
     public mutating func pause(_ reason: PauseReason, now: Date, uptime: Date, idleSeconds: TimeInterval) -> [Fire] {
+        let due = reason == .systemAsleep && !pauseReasons.contains(.systemAsleep) ? dailyDue(now: now) : []
         pauseReasons.insert(reason)
         activeUse.pause(at: uptime, idleSeconds: idleSeconds)
-        return []
+        return due
     }
 
     /// The screen unlocked or woke, or the Mac woke. Waking from sleep also ends a display sleep, so a
     /// missed display-wake notice cannot leave the count paused.
+    ///
+    /// Waking returns the time-of-day fires missed while asleep that are within the catch-up window.
     public mutating func resume(_ reason: PauseReason, now: Date, uptime: Date) -> [Fire] {
+        let due = reason == .systemAsleep && pauseReasons.contains(.systemAsleep) ? dailyDue(now: now) : []
         pauseReasons.remove(reason)
         if reason == .systemAsleep { pauseReasons.remove(.displayAsleep) }
         if pauseReasons.isEmpty { activeUse.resume(at: uptime) }
-        return []
+        return due
     }
 
     /// The time-of-day reminders due at `now`: for the daily timer, on wake and when the clock changes.
@@ -113,7 +120,9 @@ public struct ReminderScheduler: Sendable {
     }
 
     private mutating func dailyDue(now: Date) -> [Fire] {
-        let grace = max(settings.catchUpSeconds, Self.onTimeSeconds)
+        // A late timer is not a missed fire, but a time passed while asleep is, however recent.
+        let asleep = pauseReasons.contains(.systemAsleep)
+        let grace = asleep ? settings.catchUpSeconds : max(settings.catchUpSeconds, Self.onTimeSeconds)
         let due = dailyReminders.filter { reminder in
             DailySchedule.missedFire(
                 lastCheck: lastDailyCheck,

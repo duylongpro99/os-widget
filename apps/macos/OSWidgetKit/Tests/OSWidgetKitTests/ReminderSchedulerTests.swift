@@ -151,6 +151,37 @@ struct ReminderSchedulerTests {
         #expect(late.checkDaily(now: Self.date(14, second: 10)) == [.init(id: reminder.id, kind: .daily)])
     }
 
+    @Test func catchUpOffSkipsATimeMissedWhileAsleepEvenByAFewSeconds() {
+        let reminder = Self.daily(14)
+        var scheduler = Self.scheduler([reminder], at: Self.date(13, 50), catchUp: 0)
+        #expect(scheduler.pause(.systemAsleep, now: Self.date(13, 55), uptime: .distantPast, idleSeconds: 0).isEmpty)
+        #expect(scheduler.resume(.systemAsleep, now: Self.date(14, second: 30), uptime: .distantPast).isEmpty)
+        #expect(scheduler.checkDaily(now: Self.date(14, second: 31)).isEmpty)
+    }
+
+    @Test func checkBeforeTheWakeNoticeArrivesIsStillAWake() {
+        let reminder = Self.daily(14)
+        var scheduler = Self.scheduler([reminder], at: Self.date(13, 50), catchUp: 0)
+        _ = scheduler.pause(.systemAsleep, now: Self.date(13, 55), uptime: .distantPast, idleSeconds: 0)
+        // The daily timer runs right after the Mac wakes, before the wake notification.
+        #expect(scheduler.checkDaily(now: Self.date(14, second: 20)).isEmpty)
+        #expect(scheduler.resume(.systemAsleep, now: Self.date(14, second: 21), uptime: .distantPast).isEmpty)
+    }
+
+    @Test func wakeCatchesUpATimeMissedWhileAsleepWithinTheWindowOnce() {
+        let reminder = Self.daily(14)
+        var scheduler = Self.scheduler([reminder], at: Self.date(13, 50))
+        _ = scheduler.pause(.systemAsleep, now: Self.date(13, 55), uptime: .distantPast, idleSeconds: 0)
+        #expect(scheduler.resume(.systemAsleep, now: Self.date(14, 40), uptime: .distantPast) == [.init(id: reminder.id, kind: .daily)])
+        #expect(scheduler.checkDaily(now: Self.date(14, 41)).isEmpty)
+    }
+
+    @Test func goingToSleepFiresATimeJustReached() {
+        let reminder = Self.daily(14)
+        var scheduler = Self.scheduler([reminder], at: Self.date(13, 59, second: 50), catchUp: 0)
+        #expect(scheduler.pause(.systemAsleep, now: Self.date(14, second: 2), uptime: .distantPast, idleSeconds: 0) == [.init(id: reminder.id, kind: .daily)])
+    }
+
     @Test func noCatchUpForTimesBeforeTheAppStarted() {
         var scheduler = Self.scheduler([Self.daily(14)], at: Self.date(14, 10))
         #expect(scheduler.checkDaily(now: Self.date(14, 11)).isEmpty)
