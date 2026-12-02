@@ -62,6 +62,12 @@ public struct ActiveUseClock: Sendable, Equatable {
         order = nextOrder
     }
 
+    /// How many interval reminders are being counted.
+    public var trackedCount: Int { tracked.count }
+
+    /// The largest count among the tracked reminders, 0 when there are none.
+    public var maxElapsed: TimeInterval { tracked.values.map(\.elapsed).max() ?? 0 }
+
     /// Seconds of use counted for a tracked reminder, or `nil` when it is not tracked.
     public func elapsed(for id: Reminder.ID) -> TimeInterval? {
         tracked[id]?.elapsed
