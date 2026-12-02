@@ -160,24 +160,44 @@ public final class ItemStore {
 
     /// Fires a reminder: upserts its one row `local-reminder-<id>` as an unread notification created now,
     /// saves, and announces it to the popup. A row the user deleted comes back unread.
+    ///
+    /// The row keeps the reminder's markdown text in its body only, with an empty summary: every surface
+    /// draws the summary and then the body's text, so storing it in both showed it twice. Empty text
+    /// leaves no body, so the row shows its title alone.
     public func fireReminder(id: UUID, title: String, text: String) {
-        let row = Item(
-            id: Item.localReminderPrefix + id.uuidString.lowercased(),
-            kind: "notification",
-            source: "Nhắc nhở",
-            priority: "normal",
-            title: title,
-            summary: text,
-            body: text.isEmpty ? nil : .object(["text": .string(text)]),
-            createdAt: now()
-        )
-        if let position = items.firstIndex(where: { $0.id == row.id }) {
-            items[position] = row
-        } else {
-            items.append(row)
+        fire([(id, title, text)])
+    }
+
+    /// Fires every reminder due at one moment the way `fireReminder` fires one, with one save and one
+    /// announcement for all of them, as a sync round announces all its new items at once: the popup
+    /// shows one and counts the rest. Nothing happens for an empty list.
+    public func fireReminders(_ reminders: [Reminder]) {
+        fire(reminders.map { ($0.id, $0.title, $0.text) })
+    }
+
+    private func fire(_ reminders: [(id: UUID, title: String, text: String)]) {
+        guard !reminders.isEmpty else { return }
+        let rows = reminders.map { reminder in
+            Item(
+                id: Item.localReminderPrefix + reminder.id.uuidString.lowercased(),
+                kind: "notification",
+                source: "Nhắc nhở",
+                priority: "normal",
+                title: reminder.title,
+                summary: "",
+                body: reminder.text.isEmpty ? nil : .object(["text": .string(reminder.text)]),
+                createdAt: now()
+            )
+        }
+        for row in rows {
+            if let position = items.firstIndex(where: { $0.id == row.id }) {
+                items[position] = row
+            } else {
+                items.append(row)
+            }
         }
         save()
-        announce([row])
+        announce(rows)
     }
 
     /// Changes the title and text of a reminder's existing row in place, keeping its read state and
@@ -186,7 +206,7 @@ public final class ItemStore {
         let rowId = Item.localReminderPrefix + id.uuidString.lowercased()
         guard let position = items.firstIndex(where: { $0.id == rowId }) else { return }
         items[position].title = title
-        items[position].summary = text
+        items[position].summary = ""
         items[position].body = text.isEmpty ? nil : .object(["text": .string(text)])
         save()
     }

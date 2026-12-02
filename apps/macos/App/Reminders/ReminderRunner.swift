@@ -176,13 +176,16 @@ final class ReminderRunner {
 
     // MARK: - Firing
 
-    /// Upserts each reminder's row; the store announces it to the popup. The log carries no title or text.
+    /// Upserts the row of each reminder that fired, all in one store change, so reminders due on the same
+    /// tick reach the popup as one announcement. The log carries no title or text.
     private func fire(_ fires: [ReminderScheduler.Fire]) {
+        var due: [Reminder] = []
         for fire in fires {
             guard let reminder = reminders.reminder(id: fire.id), reminder.enabled else { continue }
-            store.fireReminder(id: reminder.id, title: reminder.title, text: reminder.text)
+            due.append(reminder)
             log.info("reminder.fired kind=\(fire.kind.rawValue, privacy: .public) id=\(reminder.id.uuidString.lowercased(), privacy: .public)")
         }
+        store.fireReminders(due)
     }
 
     private func observe(_ center: NotificationCenter, _ name: Notification.Name, _ action: @escaping @MainActor (ReminderRunner) -> Void) {
