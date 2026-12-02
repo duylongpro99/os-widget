@@ -29,6 +29,9 @@ final class ReminderRunner {
     private let uptimeOrigin = ContinuousClock.now
     private var lastTickUptime: Date?
     private var pausedSinceLastTick = false
+    private var tickCount = 0
+    /// A heartbeat line is kept in the log on every this-many-th tick; the others are debug only.
+    private static let heartbeatEvery = 10
     private let log = Logger(subsystem: "local.oswidget.app", category: "reminder")
 
     init(env: AppEnvironment) {
@@ -88,16 +91,32 @@ final class ReminderRunner {
         // clear the flag: the first tick after the wake would then report the sleep as a late tick.
         pausedSinceLastTick = scheduler.isPaused
         fire(scheduler.tick(now: Date(), uptime: uptime, idleSeconds: ActiveUseClock.systemIdleSeconds()))
+        tickCount += 1
+        let heartbeat = ReminderDiagnostics.heartbeatLine(scheduler: scheduler)
+        if tickCount % Self.heartbeatEvery == 0 {
+            log.info("\(heartbeat, privacy: .public)")
+        } else {
+            log.debug("\(heartbeat, privacy: .public)")
+        }
     }
 
     private func pause(_ reason: ReminderScheduler.PauseReason) {
         pausedSinceLastTick = true
-        fire(scheduler.pause(reason, now: Date(), uptime: uptime(), idleSeconds: ActiveUseClock.systemIdleSeconds()))
+        let idle = ActiveUseClock.systemIdleSeconds()
+        fire(scheduler.pause(reason, now: Date(), uptime: uptime(), idleSeconds: idle))
+        let line = ReminderDiagnostics.pauseLine(reason: reason.name, reasons: scheduler.pauseReasonNames, idleSeconds: idle)
+        log.info("\(line, privacy: .public)")
     }
 
     /// Also checks time-of-day reminders, since a wake is when a fire missed while asleep is caught up.
     private func resume(_ reason: ReminderScheduler.PauseReason) {
         fire(scheduler.resume(reason, now: Date(), uptime: uptime()))
+        let line = ReminderDiagnostics.resumeLine(
+            reason: reason.name,
+            reasons: scheduler.pauseReasonNames,
+            counting: ReminderDiagnostics.isCounting(scheduler)
+        )
+        log.info("\(line, privacy: .public)")
         checkDaily()
     }
 
@@ -143,6 +162,10 @@ final class ReminderRunner {
     /// its new title and text; a deleted reminder's row goes away.
     private func remindersChanged() {
         let current = reminders.reminders
+        for change in ReminderDiagnostics.changes(from: known, settings: scheduler.settings, to: current, settings: reminders.settings) {
+            let line = ReminderDiagnostics.line(for: change)
+            log.info("\(line, privacy: .public)")
+        }
         let due = scheduler.update(reminders: current, settings: reminders.settings, now: Date())
         let byID = Dictionary(uniqueKeysWithValues: current.map { ($0.id, $0) })
         for old in known {
