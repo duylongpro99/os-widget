@@ -56,7 +56,7 @@ marked unread on each fire.
 
 | # | Phase | Status | Depends on |
 |---|-------|--------|------------|
-| 1 | [Reminder model and schedule core](./phase-01-reminder-core.md) | Pending | none |
+| 1 | [Reminder model and schedule core](./phase-01-reminder-core.md) | Done | none |
 | 2 | [Local reminder items in the store](./phase-02-local-reminder-items.md) | Done | none |
 | 3 | [App wiring and Settings UI](./phase-03-app-wiring-and-settings.md) | Pending | 1, 2 |
 | 4 | [On-device verification and docs](./phase-04-on-device-verification-and-docs.md) | Pending | 3 |
@@ -83,8 +83,10 @@ verification is its own phase in this repo's plans (see the previous plan's phas
 
 ## Risks
 
-- Idle detection in App Sandbox (`CGEventSource.secondsSinceLastEventType`) is `[UNVERIFIED]`; phase 1
-  checks it first and names the fallback.
+- Idle detection in App Sandbox (`CGEventSource.secondsSinceLastEventType`): verified on 2026-12-02. It works
+  inside App Sandbox with no prompt when called with the any-input event type `CGEventType(rawValue: ~0)`
+  (wrapped as `ActiveUseClock.systemIdleSeconds()`); `.null` is 0, not the any-input type, and does not track
+  input.
 - A 20-minute reminder adds about 30–40 widget reloads a day on top of today's budget.
 
 
