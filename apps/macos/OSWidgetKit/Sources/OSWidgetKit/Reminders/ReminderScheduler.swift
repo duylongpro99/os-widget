@@ -55,6 +55,9 @@ public struct ReminderScheduler: Sendable {
     /// Whether any reason is still pausing the active-use count.
     public var isPaused: Bool { !pauseReasons.isEmpty }
 
+    /// Whether the screen lock is the only reason the active-use count is paused.
+    public var isPausedOnlyByLock: Bool { pauseReasons == [.screenLocked] }
+
     /// The names of the reasons pausing the count, sorted, for the log.
     public var pauseReasonNames: [String] { pauseReasons.map(\.name).sorted() }
 
