@@ -237,7 +237,7 @@ struct ReminderEditorView: View {
                     HStack(spacing: 4) {
                         ForEach(Schedule.displayWeekdays, id: \.self) { weekday in
                             Toggle(Schedule.weekdayLabel(weekday), isOn: weekdayBinding(weekday))
-                                .toggleStyle(.button)
+                                .toggleStyle(WeekdayToggleStyle())
                         }
                     }
                 }
@@ -295,5 +295,27 @@ struct ReminderEditorView: View {
         } catch {
             message = error.message
         }
+    }
+}
+
+/// A weekday chip of the reminder sheet. A chosen day is filled with the accent colour and its label is
+/// white and semibold; the others are a light grey chip. The system button style draws a chosen day in
+/// grey when the window is not key, almost like the others, so this style does not follow the key state.
+struct WeekdayToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            configuration.label
+                .font(.system(size: 13, weight: configuration.isOn ? .semibold : .regular))
+                .foregroundStyle(configuration.isOn ? AnyShapeStyle(Color.white) : AnyShapeStyle(.primary))
+                .frame(minWidth: 36, minHeight: 22)
+                .background(configuration.isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary), in: shape)
+                .overlay(shape.strokeBorder(configuration.isOn ? Color.clear : Color.secondary.opacity(0.4)))
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
     }
 }
