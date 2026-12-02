@@ -35,6 +35,35 @@ struct LocalReminderItemTests {
         #expect(try #require(store.item(id: rowId)).body == nil)
     }
 
+    /// Every card draws `summary` and then the notification text, so the reminder's text lives in one of
+    /// them only: the body, which is markdown like the reminder's text.
+    @Test func firedTextIsStoredOnceInTheBody() throws {
+        let store = ItemStore(location: nil, now: TestClock().function)
+        store.fireReminder(id: reminder, title: "Nhìn xa 6 m", text: "Nhìn ra xa 20 giây")
+        let row = try #require(store.item(id: rowId))
+        #expect(row.summary.isEmpty)
+        #expect(row.content == .notification(text: "Nhìn ra xa 20 giây"))
+        #expect(CompactCardView.detail(for: row) == "Nhìn ra xa 20 giây")
+    }
+
+    @Test func emptyTextLeavesOnlyTheTitle() throws {
+        let store = ItemStore(location: nil, now: TestClock().function)
+        store.fireReminder(id: reminder, title: "Uống nước", text: "")
+        let row = try #require(store.item(id: rowId))
+        #expect(row.summary.isEmpty)
+        #expect(row.content == .notification(text: nil))
+        #expect(CompactCardView.detail(for: row) == nil)
+    }
+
+    @Test func editedTextIsStoredOnceInTheBody() throws {
+        let store = ItemStore(location: nil, now: TestClock().function)
+        store.fireReminder(id: reminder, title: "t", text: "cũ")
+        store.updateReminderItem(id: reminder, title: "t", text: "mới")
+        let row = try #require(store.item(id: rowId))
+        #expect(row.summary.isEmpty)
+        #expect(row.content == .notification(text: "mới"))
+    }
+
     @Test func secondFireReplacesTheRowAsNewestUnreadWithANewSerial() throws {
         let clock = TestClock()
         let store = ItemStore(location: nil, now: clock.function)

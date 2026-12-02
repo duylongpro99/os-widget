@@ -160,6 +160,10 @@ public final class ItemStore {
 
     /// Fires a reminder: upserts its one row `local-reminder-<id>` as an unread notification created now,
     /// saves, and announces it to the popup. A row the user deleted comes back unread.
+    ///
+    /// The row keeps the reminder's markdown text in its body only, with an empty summary: every surface
+    /// draws the summary and then the body's text, so storing it in both showed it twice. Empty text
+    /// leaves no body, so the row shows its title alone.
     public func fireReminder(id: UUID, title: String, text: String) {
         fire([(id, title, text)])
     }
@@ -180,7 +184,7 @@ public final class ItemStore {
                 source: "Nhắc nhở",
                 priority: "normal",
                 title: reminder.title,
-                summary: reminder.text,
+                summary: "",
                 body: reminder.text.isEmpty ? nil : .object(["text": .string(reminder.text)]),
                 createdAt: now()
             )
@@ -202,7 +206,7 @@ public final class ItemStore {
         let rowId = Item.localReminderPrefix + id.uuidString.lowercased()
         guard let position = items.firstIndex(where: { $0.id == rowId }) else { return }
         items[position].title = title
-        items[position].summary = text
+        items[position].summary = ""
         items[position].body = text.isEmpty ? nil : .object(["text": .string(text)])
         save()
     }
