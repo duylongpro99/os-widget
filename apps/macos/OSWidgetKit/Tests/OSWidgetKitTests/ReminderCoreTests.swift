@@ -148,6 +148,25 @@ struct ReminderCoreTests {
             #expect(clock.elapsed(for: reminder.id) == 640)
         }
 
+        @Test func idleBeforeALockCountsTowardTheBreak() {
+            let reminder = ReminderCoreTests.interval(20)
+            var clock = started([reminder])
+            // Active for 10 minutes, no input for 2 minutes, then the display sleeps for 3 minutes.
+            run(&clock, from: 0, to: 720) { t in t > 600 ? TimeInterval(t - 600) : 0 }
+            clock.pause(at: at(720), idleSeconds: 120)
+            clock.resume(at: at(900))
+            #expect(clock.elapsed(for: reminder.id) == 0)
+        }
+
+        @Test func idleBeforeAShortLockStillCountsAsUse() {
+            let reminder = ReminderCoreTests.interval(20)
+            var clock = started([reminder])
+            run(&clock, from: 0, to: 720) { t in t > 600 ? TimeInterval(t - 600) : 0 }
+            clock.pause(at: at(720), idleSeconds: 120)
+            clock.resume(at: at(899))
+            #expect(clock.elapsed(for: reminder.id) == 720)
+        }
+
         @Test func remindersWithDifferentIntervalsKeepSeparateCounts() {
             let short = ReminderCoreTests.interval(1, title: "short")
             let long = ReminderCoreTests.interval(3, title: "long")

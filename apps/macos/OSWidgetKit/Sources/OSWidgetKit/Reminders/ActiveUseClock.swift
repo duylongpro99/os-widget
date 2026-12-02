@@ -87,16 +87,19 @@ public struct ActiveUseClock: Sendable, Equatable {
     }
 
     /// The screen locked or the Mac went to sleep. Time up to `now` counts as use when the last tick did.
-    public mutating func pause(at now: Date) {
+    /// `idleSeconds` is the input idle time at `now`: the break runs from the last input, so idle before a
+    /// display sleep or lock adds to the paused time when `resume` measures it against `breakThreshold`.
+    public mutating func pause(at now: Date, idleSeconds: TimeInterval = 0) {
         guard !isPaused else { return }
         if lastTickWasActive { count(until: now) }
         isPaused = true
-        pausedAt = now
+        pausedAt = now.addingTimeInterval(-max(0, idleSeconds))
         countedUntil = nil
         lastTickWasActive = false
     }
 
-    /// The screen unlocked or the Mac woke. A pause of at least `breakThreshold` resets every count.
+    /// The screen unlocked or the Mac woke. A break of at least `breakThreshold`, from the last input before
+    /// the pause, resets every count.
     public mutating func resume(at now: Date) {
         guard isPaused else { return }
         if let pausedAt, now.timeIntervalSince(pausedAt) >= breakThreshold { resetAll() }
