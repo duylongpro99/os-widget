@@ -67,6 +67,16 @@ struct ReminderDiagnosticsTests {
         #expect(!ReminderDiagnostics.isCounting(scheduler))
     }
 
+    @Test func heartbeatReportsTheLargestCountAmongSeveralReminders() {
+        let counting = ReminderSchedulerTests.interval(20)
+        var scheduler = ReminderSchedulerTests.scheduler([counting], at: ReminderSchedulerTests.date(9))
+        _ = scheduler.tick(now: ReminderSchedulerTests.date(9), uptime: Self.start, idleSeconds: 0)
+        _ = scheduler.tick(now: ReminderSchedulerTests.date(9), uptime: Self.start.addingTimeInterval(30), idleSeconds: 0)
+        // A reminder added now starts at zero, below the one already counting.
+        _ = scheduler.update(reminders: [counting, ReminderSchedulerTests.interval(5)], settings: Self.settings, now: ReminderSchedulerTests.date(9))
+        #expect(ReminderDiagnostics.heartbeatLine(scheduler: scheduler) == "reminder.heartbeat paused=false reasons=none tracked=2 max_elapsed_s=30")
+    }
+
     @Test func nothingIsCountedWithoutAnIntervalReminder() {
         let scheduler = ReminderSchedulerTests.scheduler([ReminderSchedulerTests.daily(9)], at: ReminderSchedulerTests.date(9))
         #expect(!ReminderDiagnostics.isCounting(scheduler))
