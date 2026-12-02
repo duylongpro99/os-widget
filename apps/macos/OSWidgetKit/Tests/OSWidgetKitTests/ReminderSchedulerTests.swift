@@ -88,6 +88,45 @@ struct ReminderSchedulerTests {
         #expect(!scheduler.isPaused)
     }
 
+    /// The order seen on a real Mac: lock, display sleep, willSleep, a tick before the sleep, a tick
+    /// during DarkWake before the wake notice, then wake, display wake, unlock and use.
+    @Test func lockSleepDarkWakeUnlockSequenceResumesCounting() {
+        let reminder = Self.interval(2)
+        let start = Date(timeIntervalSinceReferenceDate: 1_000)
+        func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) }
+        func wall(_ seconds: TimeInterval) -> Date { Self.date(12).addingTimeInterval(seconds) }
+        var scheduler = Self.scheduler([reminder], at: wall(0))
+        _ = scheduler.tick(now: wall(0), uptime: at(0), idleSeconds: 0)
+        _ = scheduler.tick(now: wall(30), uptime: at(30), idleSeconds: 0)
+
+        _ = scheduler.pause(.screenLocked, now: wall(40), uptime: at(40), idleSeconds: 1)
+        _ = scheduler.pause(.displayAsleep, now: wall(70), uptime: at(70), idleSeconds: 30)
+        _ = scheduler.pause(.systemAsleep, now: wall(300), uptime: at(300), idleSeconds: 260)
+        _ = scheduler.tick(now: wall(315), uptime: at(315), idleSeconds: 275)
+        #expect(scheduler.isPaused)
+        // The Mac sleeps from 330 s to 700 s; a tick runs in DarkWake before the wake notice.
+        _ = scheduler.tick(now: wall(700), uptime: at(700), idleSeconds: 660)
+        #expect(scheduler.isPaused)
+        _ = scheduler.resume(.systemAsleep, now: wall(701), uptime: at(701))
+        _ = scheduler.resume(.displayAsleep, now: wall(702), uptime: at(702))
+        #expect(scheduler.isPaused)
+        _ = scheduler.resume(.screenLocked, now: wall(706), uptime: at(706))
+        #expect(!scheduler.isPaused)
+        // The break was longer than the threshold, so counting starts from zero.
+        #expect(scheduler.activeUse.elapsed(for: reminder.id) == 0)
+
+        var fires: [ReminderScheduler.Fire] = []
+        var firedAfterTicks = 0
+        for step in 1...6 {
+            let seconds = 706 + TimeInterval(step * 30)
+            let due = scheduler.tick(now: wall(seconds), uptime: at(seconds), idleSeconds: 1)
+            if !due.isEmpty, fires.isEmpty { firedAfterTicks = step }
+            fires += due
+        }
+        #expect(fires == [.init(id: reminder.id, kind: .interval)])
+        #expect(firedAfterTicks == 4)
+    }
+
     @Test func displayWakingWhileLockedKeepsTheCountPausedUntilUnlock() {
         let reminder = Self.interval(20)
         let start = Date(timeIntervalSinceReferenceDate: 1_000)
