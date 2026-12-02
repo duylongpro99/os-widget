@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Testing
 @testable import OSWidgetKit
 
@@ -217,6 +218,69 @@ struct StoreApplyTests {
         #expect(store.announcement?.serial == 2)
         store.announce([])
         #expect(store.announcement?.serial == 2)
+    }
+
+    /// A sync round and a reminder fire in the same turn: observation reports one change, and the reader
+    /// still hands over both, combined the way one round with two items is.
+    @Test func twoAnnouncementsInOneTurnReachTheReaderTogether() throws {
+        let store = ItemStore(location: nil, now: TestClock().function)
+        var reader = AnnouncementReader()
+        let changes = Counter()
+        withObservationTracking { _ = store.announcement } onChange: { changes.increment() }
+
+        store.announce([TestData.item("server", createdSecondsAgo: 30)])
+        store.fireReminder(id: UUID(), title: "Nhìn xa 6 m", text: "")
+        #expect(changes.count == 1)
+
+        let next = reader.next(from: store)
+        let batch = try #require(next)
+        #expect(batch.serial == 2)
+        #expect(batch.items.count == 2)
+        #expect(batch.items.last?.id == "server")
+        #expect(batch.items.first?.isLocal == true)
+        let again = reader.next(from: store)
+        #expect(again == nil)
+
+        let decision = PopupPolicy.decide(items: batch.items, settings: .default, isListOpen: false, now: TestData.now)
+        #expect(decision.othersCount == 1)
+    }
+
+    @Test func readerStartsAfterTheGivenSerialAndReadsEachAnnouncementOnce() throws {
+        let store = ItemStore(location: nil, now: TestClock().function)
+        store.announce([TestData.item("seen")])
+        var reader = AnnouncementReader(after: store.announcement?.serial)
+        let none = reader.next(from: store)
+        #expect(none == nil)
+        store.announce([TestData.item("next")])
+        let next = reader.next(from: store)
+        #expect(try #require(next).items.map(\.id) == ["next"])
+        #expect(reader.lastSerial == 2)
+        let again = reader.next(from: store)
+        #expect(again == nil)
+    }
+
+    @Test func combinedAnnouncementKeepsEachItemOnceInItsLatestVersion() throws {
+        var updated = TestData.item("a", createdSecondsAgo: 5)
+        updated.title = "mới"
+        let combined = try #require(Announcement.combined([
+            Announcement(serial: 3, items: [TestData.item("a", createdSecondsAgo: 50), TestData.item("b", createdSecondsAgo: 20)]),
+            Announcement(serial: 4, items: [updated]),
+        ]))
+        #expect(combined.serial == 4)
+        #expect(combined.items.map(\.id) == ["a", "b"])
+        #expect(combined.items.first?.title == "mới")
+        #expect(Announcement.combined([]) == nil)
+    }
+
+    @Test func storeKeepsOnlyTheLastFewAnnouncements() {
+        let store = ItemStore(location: nil, now: TestClock().function)
+        for index in 0..<(ItemStore.keptAnnouncements + 5) { store.announce([TestData.item("i\(index)")]) }
+        let kept = store.announcements(after: nil)
+        #expect(kept.count == ItemStore.keptAnnouncements)
+        let lastSerial = kept.last?.serial
+        #expect(lastSerial == ItemStore.keptAnnouncements + 5)
+        let after = store.announcements(after: lastSerial)
+        #expect(after.isEmpty)
     }
 
     @Test func idsAreKeptExactlyAsTheServerSentThem() {

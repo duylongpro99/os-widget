@@ -25,6 +25,11 @@ public final class ItemStore {
     public private(set) var lastFullSyncAt: Date?
     /// The latest batch of new items for the popup. Not persisted.
     public private(set) var announcement: Announcement?
+    /// The last few announcements, oldest first, so an observer that runs once after several announcements
+    /// in one turn still sees each of them (`announcements(after:)`). Not persisted.
+    @ObservationIgnored private var recentAnnouncements: [Announcement] = []
+    /// How many announcements `recentAnnouncements` keeps; far more than can land in one turn.
+    static let keptAnnouncements = 32
 
     @ObservationIgnored private let fileURL: URL?
     @ObservationIgnored private let now: @Sendable () -> Date
@@ -150,10 +155,23 @@ public final class ItemStore {
     /// Publishes new items for the popup. Called once per sync round; an empty list is ignored.
     public func announce(_ newItems: [Item]) {
         guard !newItems.isEmpty else { return }
-        announcement = Announcement(
+        let next = Announcement(
             serial: (announcement?.serial ?? 0) + 1,
             items: newItems.sorted(by: Self.newestFirst)
         )
+        recentAnnouncements.append(next)
+        if recentAnnouncements.count > Self.keptAnnouncements {
+            recentAnnouncements.removeFirst(recentAnnouncements.count - Self.keptAnnouncements)
+        }
+        announcement = next
+    }
+
+    /// The kept announcements with a serial above `serial`, oldest first; all kept ones for `nil`.
+    /// Observation reports a change once per registration, so two announcements in one turn, such as a
+    /// sync round and a reminder fire, reach an observer as one change: it reads them all here.
+    public func announcements(after serial: Int?) -> [Announcement] {
+        guard let serial else { return recentAnnouncements }
+        return recentAnnouncements.filter { $0.serial > serial }
     }
 
     // MARK: - Local reminders
@@ -376,7 +394,7 @@ public final class ItemStore {
         }
     }
 
-    private static func newestFirst(_ a: Item, _ b: Item) -> Bool {
+    fileprivate nonisolated static func newestFirst(_ a: Item, _ b: Item) -> Bool {
         a.createdAt != b.createdAt ? a.createdAt > b.createdAt : a.id > b.id
     }
 }
@@ -391,5 +409,38 @@ public struct Announcement: Sendable, Hashable {
     public init(serial: Int, items: [Item]) {
         self.serial = serial
         self.items = items
+    }
+
+    /// Several announcements as one, the way one sync round with several new items is announced: the
+    /// last serial and every item once, newest first. An item in more than one keeps its latest version.
+    /// `nil` for an empty list.
+    public static func combined(_ announcements: [Announcement]) -> Announcement? {
+        guard let last = announcements.last else { return nil }
+        guard announcements.count > 1 else { return last }
+        var byID: [Item.ID: Item] = [:]
+        for announcement in announcements {
+            for item in announcement.items { byID[item.id] = item }
+        }
+        return Announcement(serial: last.serial, items: byID.values.sorted(by: ItemStore.newestFirst))
+    }
+}
+
+/// Reads every announcement an observer has not seen yet, for the popup and the item list. Reading
+/// only `ItemStore.announcement` would lose all but the last of several announcements made in one turn.
+@MainActor
+public struct AnnouncementReader {
+    /// The serial of the last announcement read.
+    public private(set) var lastSerial: Int?
+
+    /// Starts after `serial`; `nil` reads every announcement the store still keeps.
+    public init(after serial: Int? = nil) {
+        lastSerial = serial
+    }
+
+    /// Every announcement after the last one read, combined into one, or `nil` when there is none.
+    public mutating func next(from store: ItemStore) -> Announcement? {
+        guard let combined = Announcement.combined(store.announcements(after: lastSerial)) else { return nil }
+        lastSerial = combined.serial
+        return combined
     }
 }
