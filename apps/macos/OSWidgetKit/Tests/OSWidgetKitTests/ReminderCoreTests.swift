@@ -201,6 +201,27 @@ struct ReminderCoreTests {
             #expect(clock.elapsed(for: edited.id) == 60)
         }
 
+        @Test func removedReminderIsNeverDue() {
+            let removed = ReminderCoreTests.interval(1, title: "removed")
+            let kept = ReminderCoreTests.interval(1, title: "kept")
+            var clock = started([removed, kept])
+            run(&clock, from: 0, to: 90)
+            clock.setReminders([kept])
+            #expect(clock.due(at: at(90)) == [kept.id])
+            #expect(clock.elapsed(for: removed.id) == nil)
+        }
+
+        @Test func clockSetBackwardsCountsNoNegativeTime() {
+            let reminder = ReminderCoreTests.interval(20)
+            var clock = started([reminder])
+            run(&clock, from: 0, to: 600)
+            // The system clock goes back one hour; counting resumes from the new time.
+            clock.tick(at: at(-3000), idleSeconds: 0)
+            #expect(clock.elapsed(for: reminder.id) == 600)
+            clock.tick(at: at(-2970), idleSeconds: 0)
+            #expect(clock.elapsed(for: reminder.id) == 630)
+        }
+
         @Test func dailyRemindersAreNotTracked() {
             let daily = Reminder(title: "d", schedule: .daily(hour: 9, minute: 0, weekdays: [2]))
             var clock = started([daily])
