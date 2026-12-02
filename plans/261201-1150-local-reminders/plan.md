@@ -1,7 +1,7 @@
 ---
 title: "Local reminders"
 description: "Let the user create reminders on this Mac, on an active-use interval or at fixed times of day, that What's up shows as a popup and one list/widget row each."
-status: pending
+status: done
 priority: P2
 effort: 16h
 branch: main
@@ -59,26 +59,28 @@ marked unread on each fire.
 | 1 | [Reminder model and schedule core](./phase-01-reminder-core.md) | Done | none |
 | 2 | [Local reminder items in the store](./phase-02-local-reminder-items.md) | Done | none |
 | 3 | [App wiring and Settings UI](./phase-03-app-wiring-and-settings.md) | Done | 1, 2 |
-| 4 | [On-device verification and docs](./phase-04-on-device-verification-and-docs.md) | Pending | 3 |
+| 4 | [On-device verification and docs](./phase-04-on-device-verification-and-docs.md) | Done | 3 |
 
 Phases 1 and 2 touch disjoint files and can run in parallel. Four phases instead of three because on-device
 verification is its own phase in this repo's plans (see the previous plan's phase 7).
 
 ## Success Criteria
 
-- [ ] AC1: a "Nhìn xa 6 m" reminder on a 20-minute active-use interval shows its popup after 20 minutes of
+- [x] AC1: a "Nhìn xa 6 m" reminder on a 20-minute active-use interval shows its popup after 20 minutes of
       continuous use.
-- [ ] AC2: after a break at least as long as the break threshold (default 5 minutes) the next fire comes
+- [x] AC2: after a break at least as long as the break threshold (default 5 minutes) the next fire comes
       20 minutes after the user returns; changing the threshold in Settings takes effect.
-- [ ] AC3: each reminder has one row in the list and widget; every fire moves it to the top as unread.
-- [ ] AC4: a time-of-day reminder fires at its time on its weekdays; one missed while asleep is caught up
+- [x] AC3: each reminder has one row in the list and widget; every fire moves it to the top as unread.
+- [x] AC4: a time-of-day reminder fires at its time on its weekdays; one missed while asleep is caught up
       once on wake when within the catch-up window (default 60 minutes; 0 means none).
-- [ ] AC5: quiet mode suppresses the popup but the row is still refreshed; the "Nhắc nhở" popup toggle
+      Shown on the device except the catch-up fire within the window, which the unit tests cover
+      (`ReminderSchedulerTests.swift:187`, `:224`); accepted by the operator on 2026-12-02.
+- [x] AC5: quiet mode suppresses the popup but the row is still refreshed; the "Nhắc nhở" popup toggle
       silences only reminders and the `notification` toggle no longer silences them.
-- [ ] AC6: read and delete on a local row work from the list and the widget with no request to the Worker;
+- [x] AC6: read and delete on a local row work from the list and the widget with no request to the Worker;
       a full sync keeps local rows. Deleting the row hides it until the next fire.
-- [ ] AC7: reminders survive an app restart; edits in Settings take effect without a restart.
-- [ ] AC8: `swift test` covers the active-use counter, the time-of-day next fire and local items surviving
+- [x] AC7: reminders survive an app restart; edits in Settings take effect without a restart.
+- [x] AC8: `swift test` covers the active-use counter, the time-of-day next fire and local items surviving
       `replaceAll` without entering the queue.
 
 ## Risks
