@@ -31,6 +31,14 @@ public struct ReminderScheduler: Sendable {
         case screenLocked
         case displayAsleep
         case systemAsleep
+
+        public var name: String {
+            switch self {
+            case .screenLocked: "screenLocked"
+            case .displayAsleep: "displayAsleep"
+            case .systemAsleep: "systemAsleep"
+            }
+        }
     }
 
     /// A time-of-day fire this late at the check is still on time, whatever the catch-up window.
@@ -46,6 +54,9 @@ public struct ReminderScheduler: Sendable {
 
     /// Whether any reason is still pausing the active-use count.
     public var isPaused: Bool { !pauseReasons.isEmpty }
+
+    /// The names of the reasons pausing the count, sorted, for the log.
+    public var pauseReasonNames: [String] { pauseReasons.map(\.name).sorted() }
 
     /// Starts with no use counted and no time-of-day fire before `now`: the app does not catch up times
     /// that passed while it was not running.
