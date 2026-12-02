@@ -66,12 +66,40 @@ struct ReminderSchedulerTests {
         var scheduler = Self.scheduler([reminder], at: Self.date(9))
         _ = scheduler.tick(now: Self.date(9), uptime: start, idleSeconds: 0)
         _ = scheduler.tick(now: Self.date(9, 10), uptime: start.addingTimeInterval(600), idleSeconds: 0)
-        scheduler.pause(uptime: start.addingTimeInterval(600), idleSeconds: 120)
+        _ = scheduler.pause(.screenLocked, now: Self.date(9, 10), uptime: start.addingTimeInterval(600), idleSeconds: 120)
         #expect(scheduler.activeUse.isPaused)
         // 120 s idle before the lock plus 4 min locked is a 6 min break: the count resets.
-        scheduler.resume(uptime: start.addingTimeInterval(840))
+        _ = scheduler.resume(.screenLocked, now: Self.date(9, 14), uptime: start.addingTimeInterval(840))
         #expect(!scheduler.activeUse.isPaused)
         #expect(scheduler.activeUse.elapsed(for: reminder.id) == 0)
+    }
+
+    @Test func displayWakingWhileLockedKeepsTheCountPausedUntilUnlock() {
+        let reminder = Self.interval(20)
+        let start = Date(timeIntervalSinceReferenceDate: 1_000)
+        var scheduler = Self.scheduler([reminder], at: Self.date(9))
+        _ = scheduler.tick(now: Self.date(9), uptime: start, idleSeconds: 0)
+        _ = scheduler.tick(now: Self.date(9, 10), uptime: start.addingTimeInterval(600), idleSeconds: 0)
+        _ = scheduler.pause(.screenLocked, now: Self.date(9, 10), uptime: start.addingTimeInterval(600), idleSeconds: 0)
+        _ = scheduler.pause(.displayAsleep, now: Self.date(9, 11), uptime: start.addingTimeInterval(660), idleSeconds: 60)
+        // A bump of the mouse wakes the display at 3 min; the lock screen stays up for 4 more minutes.
+        _ = scheduler.resume(.displayAsleep, now: Self.date(9, 13), uptime: start.addingTimeInterval(780))
+        #expect(scheduler.activeUse.isPaused)
+        _ = scheduler.tick(now: Self.date(9, 15), uptime: start.addingTimeInterval(900), idleSeconds: 120)
+        #expect(scheduler.activeUse.elapsed(for: reminder.id) == 600)
+        // Unlocked 7 min after the lock: that is a break, so the count starts again.
+        _ = scheduler.resume(.screenLocked, now: Self.date(9, 17), uptime: start.addingTimeInterval(1_020))
+        #expect(!scheduler.activeUse.isPaused)
+        #expect(scheduler.activeUse.elapsed(for: reminder.id) == 0)
+    }
+
+    @Test func wakingFromSleepAlsoEndsADisplaySleep() {
+        let start = Date(timeIntervalSinceReferenceDate: 1_000)
+        var scheduler = Self.scheduler([Self.interval(20)], at: Self.date(9))
+        _ = scheduler.pause(.displayAsleep, now: Self.date(9), uptime: start, idleSeconds: 0)
+        _ = scheduler.pause(.systemAsleep, now: Self.date(9, 1), uptime: start.addingTimeInterval(60), idleSeconds: 60)
+        _ = scheduler.resume(.systemAsleep, now: Self.date(10), uptime: start.addingTimeInterval(3_600))
+        #expect(!scheduler.activeUse.isPaused)
     }
 
     @Test func changedBreakThresholdTakesEffect() {

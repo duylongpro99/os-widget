@@ -10,7 +10,7 @@ import os
 /// A 30-second timer counts active use and also checks time-of-day reminders. A second timer is set for
 /// the next time-of-day fire so it lands on time, and is set again after every fire, on wake, and when
 /// the clock or the time zone changes. Locking, display sleep and system sleep pause the active-use
-/// count; unlocking and waking resume it. Changes made in Settings apply at once.
+/// count; it runs again once each of them has ended. Changes made in Settings apply at once.
 @MainActor
 final class ReminderRunner {
     static let tickInterval: TimeInterval = 30
@@ -52,12 +52,12 @@ final class ReminderRunner {
     func start() {
         guard tickTimer == nil else { return }
         let workspace = NSWorkspace.shared.notificationCenter
-        observe(workspace, NSWorkspace.willSleepNotification) { $0.pause() }
-        observe(workspace, NSWorkspace.screensDidSleepNotification) { $0.pause() }
-        observe(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsLocked")) { $0.pause() }
-        observe(workspace, NSWorkspace.didWakeNotification) { $0.resume() }
-        observe(workspace, NSWorkspace.screensDidWakeNotification) { $0.resume() }
-        observe(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsUnlocked")) { $0.resume() }
+        observe(workspace, NSWorkspace.willSleepNotification) { $0.pause(.systemAsleep) }
+        observe(workspace, NSWorkspace.screensDidSleepNotification) { $0.pause(.displayAsleep) }
+        observe(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsLocked")) { $0.pause(.screenLocked) }
+        observe(workspace, NSWorkspace.didWakeNotification) { $0.resume(.systemAsleep) }
+        observe(workspace, NSWorkspace.screensDidWakeNotification) { $0.resume(.displayAsleep) }
+        observe(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsUnlocked")) { $0.resume(.screenLocked) }
         // The active-use count runs on uptime, which a clock change does not move; time-of-day fires
         // follow the wall clock and are checked and set again.
         observe(.default, .NSSystemClockDidChange) { $0.checkDaily() }
@@ -88,14 +88,14 @@ final class ReminderRunner {
         fire(scheduler.tick(now: Date(), uptime: uptime, idleSeconds: ActiveUseClock.systemIdleSeconds()))
     }
 
-    private func pause() {
+    private func pause(_ reason: ReminderScheduler.PauseReason) {
         pausedSinceLastTick = true
-        scheduler.pause(uptime: uptime(), idleSeconds: ActiveUseClock.systemIdleSeconds())
+        fire(scheduler.pause(reason, now: Date(), uptime: uptime(), idleSeconds: ActiveUseClock.systemIdleSeconds()))
     }
 
     /// Also checks time-of-day reminders, since a wake is when a fire missed while asleep is caught up.
-    private func resume() {
-        scheduler.resume(uptime: uptime())
+    private func resume(_ reason: ReminderScheduler.PauseReason) {
+        fire(scheduler.resume(reason, now: Date(), uptime: uptime()))
         checkDaily()
     }
 

@@ -26,6 +26,13 @@ public struct ReminderScheduler: Sendable {
         }
     }
 
+    /// Why the active-use count is paused.
+    public enum PauseReason: Hashable, Sendable {
+        case screenLocked
+        case displayAsleep
+        case systemAsleep
+    }
+
     /// A time-of-day fire this late at the check is still on time, whatever the catch-up window.
     public static let onTimeSeconds: TimeInterval = 60
 
@@ -35,6 +42,7 @@ public struct ReminderScheduler: Sendable {
     /// The last wall-clock moment checked for time-of-day fires. Times at or before it never fire again.
     public private(set) var lastDailyCheck: Date
     private let calendar: Calendar
+    private var pauseReasons: Set<PauseReason> = []
 
     /// Starts with no use counted and no time-of-day fire before `now`: the app does not catch up times
     /// that passed while it was not running.
@@ -70,13 +78,21 @@ public struct ReminderScheduler: Sendable {
     }
 
     /// The screen locked or slept, or the Mac is going to sleep. `idleSeconds` is the input idle time now.
-    public mutating func pause(uptime: Date, idleSeconds: TimeInterval) {
+    /// The count stays paused until every reason has ended, so a display that wakes while the screen is
+    /// still locked does not count the lock screen as use.
+    public mutating func pause(_ reason: PauseReason, now: Date, uptime: Date, idleSeconds: TimeInterval) -> [Fire] {
+        pauseReasons.insert(reason)
         activeUse.pause(at: uptime, idleSeconds: idleSeconds)
+        return []
     }
 
-    /// The screen unlocked or woke, or the Mac woke.
-    public mutating func resume(uptime: Date) {
-        activeUse.resume(at: uptime)
+    /// The screen unlocked or woke, or the Mac woke. Waking from sleep also ends a display sleep, so a
+    /// missed display-wake notice cannot leave the count paused.
+    public mutating func resume(_ reason: PauseReason, now: Date, uptime: Date) -> [Fire] {
+        pauseReasons.remove(reason)
+        if reason == .systemAsleep { pauseReasons.remove(.displayAsleep) }
+        if pauseReasons.isEmpty { activeUse.resume(at: uptime) }
+        return []
     }
 
     /// The time-of-day reminders due at `now`: for the daily timer, on wake and when the clock changes.
