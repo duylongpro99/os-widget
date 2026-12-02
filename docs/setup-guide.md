@@ -57,7 +57,7 @@ Nếu `xcodebuild` báo không có chứng chỉ ký, mở Xcode một lần, đ
 
 ### Cấu hình app
 
-Bấm icon trên thanh menu, chọn "Cài đặt…" và nhập bốn ô:
+Bấm chuột phải (hoặc Control-bấm) lên icon trên thanh menu, chọn "Cài đặt…"; cửa sổ có hai tab, "Kết nối" và "Nhắc nhở". Ở tab "Kết nối", nhập bốn ô:
 
 | Ô | Giá trị | Nơi lưu |
 |---|---|---|
@@ -67,6 +67,8 @@ Bấm icon trên thanh menu, chọn "Cài đặt…" và nhập bốn ô:
 | Khoá publishable | khoá publishable `sb_publishable_…` của project Supabase | `UserDefaults` của app |
 
 Bấm "Lưu". Cửa sổ ở lại với dòng "Đã lưu."; đóng bằng tay. Vòng sync đầu chạy ngay sau khi lưu; log có `sync.start`, `realtime.state joined` và `sync.applied`. Chưa nhập đủ thì app chỉ báo "Chưa cấu hình máy chủ".
+
+Tab "Nhắc nhở" quản lý nhắc nhở chỉ chạy trên Mac này, không cần server: "Thêm nhắc nhở…" mở sheet nhập tiêu đề, nội dung và lịch, mỗi N phút dùng máy hoặc một giờ trong ngày với các thứ chọn sẵn; mỗi dòng có công tắc bật/tắt, nút sửa và nút xoá. Dưới danh sách là hai ngưỡng dùng chung: "Nghỉ bao lâu thì tính lại từ đầu" (mặc định 5 phút) và "Nhắc bù khi máy thức nếu trễ không quá" (mặc định 60 phút, 0 là không nhắc bù). Mọi thay đổi có hiệu lực ngay. Nhắc nhở hiện như popup và một dòng trong danh sách và widget; tắt popup của chúng ở mục "Nhắc nhở" trong "Popup tự mở". Chi tiết ở [architecture §6](architecture.md#nhắc-nhở-cục-bộ).
 
 ### Thêm widget
 

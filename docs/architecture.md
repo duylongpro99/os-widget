@@ -33,6 +33,8 @@ flowchart LR
   APP --> SH --> WID
 ```
 
+Ngoại lệ với việc server là nơi duy nhất giữ dữ liệu là nhắc nhở cục bộ: người dùng tạo chúng trên một Mac, chúng chỉ bắn và chỉ có dòng trên máy đó, không bao giờ lên server (mục 6, "Nhắc nhở cục bộ").
+
 Hai nguyên tắc xuyên suốt:
 
 - **Nội dung chỉ đi qua Worker.** Supabase Realtime chỉ báo "có gì mới", không mang nội dung.
@@ -313,7 +315,7 @@ Chi tiết đáng lưu ý:
 - **Vòng sync.** Gửi hàng đợi trước, rồi `GET /events` từ `cursor - 20` theo trang 100 (lùi 20 để bắt sự kiện commit muộn; áp dụng lại là idempotent), rồi đối chiếu đầy đủ bằng `GET /items` khi lần trước đã quá 6 giờ hoặc cursor không hợp lệ. Kích hoạt bởi tín hiệu Realtime, poll mỗi 5 phút, mạng có lại (`NWPathMonitor`), máy thức dậy, thao tác mới trong hàng đợi và đổi cấu hình.
 - **Hàng đợi thao tác.** Đã đọc và xoá áp dụng ngay vào kho rồi xếp hàng. 2xx và 404 là xong (404: mục đã bị xoá ở nơi khác hoặc đã dọn); 408, 429, 5xx và lỗi mạng thử lại sau; 401 và 403 dừng gửi, giữ hàng đợi tới khi đổi token; mã 4xx khác bỏ thao tác. Mục đã xoá không nhận thao tác nào nữa.
 - **Popup.** `NSPanel` `.nonactivatingPanel` mở bằng `orderFrontRegardless()`, không thành key window (cấu hình của thử nghiệm C). Log `popup.shown id=… others=… latency_ms=…` tính từ `created_at` của mục; lý do không hiện ghi `popup.suppressed reason=…`.
-- **Log.** `os.Logger` subsystem `local.oswidget.app` (category `sync`, `store`, `popup`, `login`, `model`, và `audio` từ Giai đoạn 4), chỉ ghi id, `seq`, mã trạng thái và trạng thái, không ghi token hay nội dung mục.
+- **Log.** `os.Logger` subsystem `local.oswidget.app` (category `sync`, `store`, `popup`, `login`, `model`, `audio` từ Giai đoạn 4 và `reminder` từ nhắc nhở cục bộ), chỉ ghi id, `seq`, mã trạng thái và trạng thái, không ghi token hay nội dung mục.
 
 ### Widget đã làm (Giai đoạn 3)
 
@@ -342,6 +344,19 @@ Làm lại ngày 2026-11-30. Chỉ đổi phía client; server, envelope và đ�
 - **Cửa sổ lớn.** `DetailWindowController` và `DetailSelection` (`App/Detail/`, `Detail/`): mở từ nút ⤢, nhấp đúp mục mở rộng hoặc dòng "Xem tiếp trong cửa sổ lớn"; chuyển mục bằng nút trước/sau và ↑/↓; Esc đóng; khung cửa sổ nhớ qua `setFrameAutosaveName`. Mục đang hiện được đánh dấu đã đọc; khi nó bị xoá thì mục lân cận thay vào.
 - **Widget.** Aurora: nền `AuroraBackground` theo bảng màu của từng entry. `WidgetTimeline` tạo entry ở hiện tại, ở mỗi lần mục hết hạn trước lần đổi bảng màu kế tiếp và ở chính lần đổi đó, nên màu đổi đúng giờ mà không cần app reload (khoảng năm timeline một ngày). Khi hệ thống làm mờ hoặc nhuộm màu widget (`widgetRenderingMode`), chữ và nút dùng màu chính của hệ thống và Peek, số đếm được đánh dấu `widgetAccentable`.
 - **Deep link.** `whatsup://item/<id>` (`DeepLink` trong `OSWidgetKit`; scheme khai báo ở `CFBundleURLTypes` trong `project.yml`). Chỉ nhận đúng dạng scheme, host `item` và một đoạn path là id; mọi URL khác bị bỏ qua. `AppDelegate` mở danh sách và mở rộng mục đó (đánh dấu đã đọc nếu nó đang thu gọn); id không có trong danh sách chỉ mở danh sách. Widget dùng `Link` cho từng hàng và `widgetURL` cho cỡ nhỏ.
+
+### Nhắc nhở cục bộ
+
+Làm ngày 2026-12-02. Người dùng tạo nhắc nhở ngay trên Mac; nhắc nhở chỉ bắn trên máy đó, không đi qua server, envelope hay giao thức đồng bộ. Nghiệm thu ở [báo cáo nghiệm thu](../plans/261201-1150-local-reminders/reports/acceptance.md).
+
+- **Định nghĩa.** `Reminder` và `ReminderSettings` (`OSWidgetKit/Reminders/Reminder.swift`) lưu trong `reminders.json` cạnh `store.json` trong group container (`ReminderStore`); chỉ app ghi file này, ghi lại sau mỗi thay đổi. Mỗi nhắc nhở có tiêu đề một dòng, nội dung markdown (có thể rỗng), bật/tắt và một lịch: mỗi N phút dùng máy (`active_use`, 1 đến 480 phút) hoặc một giờ trong ngày với các thứ trong tuần (`daily`). Đọc file khoan dung: một nhắc nhở hỏng hay loại lịch lạ bị bỏ, thiếu `settings` thì lấy mặc định; file không đọc được thì bắt đầu rỗng (`reminder.file_corrupt`).
+- **Dòng trong danh sách và widget.** Mỗi lần bắn, `ItemStore.fireReminder` thay dòng của nhắc nhở đó bằng một `Item` `kind: notification`, `source` "Nhắc nhở", id `local-reminder-<uuid>` (`Item.localReminderPrefix`), mới nhất và chưa đọc; mỗi nhắc nhở chỉ có một dòng. Id server là UUID nên không bao giờ trùng tiền tố này.
+- **Quy tắc kho.** Đối chiếu đầy đủ (`replaceAll`) giữ nguyên các dòng cục bộ và không để danh sách server thay chúng. Đã đọc và xoá trên dòng cục bộ, từ danh sách hay từ widget qua hộp thư, áp dụng thẳng vào kho và không bao giờ vào hàng đợi, nên không có request nào tới Worker. Dòng đã xoá ẩn tới lần bắn sau. Sửa tiêu đề hay nội dung trong Cài đặt đổi dòng tại chỗ (giữ trạng thái đọc); xoá nhắc nhở thì dòng của nó mất.
+- **Thời gian dùng máy.** `ActiveUseClock` đếm riêng cho từng nhắc nhở theo thời gian dùng máy, trên `ContinuousClock` nên đổi giờ hệ thống không cộng hay trừ thời gian dùng. `ReminderRunner` (`App/Reminders/`) tick mỗi 30 giây và đọc thời gian không có input từ `CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: ~0)` (`ActiveUseClock.systemIdleSeconds()`, chạy được trong App Sandbox, không hỏi quyền). Bộ đếm tạm dừng khi khoá màn hình (`com.apple.screenIsLocked`), tắt màn hình và ngủ máy, và chỉ chạy lại khi mọi lý do đã hết, nên màn hình khoá sáng lên không được tính là dùng máy. Không có input hoặc tạm dừng ít nhất bằng **ngưỡng nghỉ** (mặc định 5 phút, 1 đến 60) là một lần nghỉ: mọi bộ đếm về 0, lần bắn sau tính từ lúc quay lại. Nhắc nhở mới, vừa bật hay vừa sửa bắt đầu từ 0. Khi còn ít nhất một nhắc nhở loại này đang bật, app giữ một activity chống App Nap (`userInitiatedAllowingIdleSystemSleep`), không chặn màn hình hay máy ngủ.
+- **Giờ trong ngày.** Bắn ở mỗi giờ hẹn đúng thứ, nhiều nhất một lần; một timer đặt đúng giờ kế tiếp và đặt lại sau mỗi lần bắn, khi thức, đổi giờ hay đổi múi giờ. Giờ hẹn bị lỡ khi máy ngủ được bắn bù một lần lúc thức nếu trễ không quá **cửa sổ nhắc bù** (mặc định 60 phút, 0 đến 240; 0 là không nhắc bù). Lúc máy thức, timer trễ tới 60 giây (`ReminderScheduler.onTimeSeconds`) vẫn tính là đúng giờ dù cửa sổ là 0; giờ qua trong lúc ngủ chỉ theo cửa sổ. App không bắn bù giờ đã qua khi app chưa chạy.
+- **Popup.** Dòng cục bộ có khoá popup riêng `reminder` (`Item.popupKey`), hiện là mục "Nhắc nhở" trong "Popup tự mở" của menu trạng thái; mục `notification` không chặn nhắc nhở. Chế độ yên lặng chặn popup nhưng dòng vẫn được làm mới.
+- **Cài đặt.** Tab "Nhắc nhở" của cửa sổ Cài đặt (`App/Settings/RemindersSettingsView.swift`): danh sách với công tắc, sửa và xoá, sheet thêm/sửa, hai ngưỡng. Thay đổi có hiệu lực ngay, không cần chạy lại app.
+- **Log.** Category `reminder`: `reminder.fired kind=<interval|daily> id=<uuid>` mỗi lần bắn, `reminder.tick_late gap_s=<n>` khi tick trễ quá 90 giây mà không có tạm dừng, và `reminder.read_failed`, `reminder.file_corrupt`, `reminder.write_failed`, `reminder.directory_failed`, `reminder.location_unavailable` khi lỗi file. Log không ghi tiêu đề hay nội dung. Tạm dừng và chạy lại không ghi log riêng.
 
 ### Chia sẻ dữ liệu giữa app và widget
 
