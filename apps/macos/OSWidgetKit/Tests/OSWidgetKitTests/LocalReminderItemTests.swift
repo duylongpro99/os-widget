@@ -227,10 +227,26 @@ struct LocalReminderItemTests {
         #expect(TestData.item(rowId).isLocal)
     }
 
-    @Test func popupKeyIsReminderForLocalItemsAndKindOtherwise() {
-        #expect(TestData.item(rowId).popupKey == "reminder")
-        #expect(TestData.item("a", kind: "notification").popupKey == "notification")
-        #expect(TestData.item("b", kind: "vocab").popupKey == "vocab")
+    @Test func popupKeyIsTheLocalSwitchForLocalItemsAndKindOtherwise() {
+        #expect(TestData.item(rowId).popupKey == .localReminders)
+        #expect(TestData.item("a", kind: "notification").popupKey == .kind("notification"))
+        #expect(TestData.item("b", kind: "vocab").popupKey == .kind("vocab"))
+        #expect(TestData.item("c", kind: "reminder").popupKey == .kind("reminder"))
+    }
+
+    /// A server kind named like the local switch's old name has a switch of its own.
+    @Test func serverKindNamedReminderDoesNotShareTheLocalSwitch() {
+        let row = TestData.item(rowId)
+        let server = TestData.item("server", kind: "reminder")
+        var settings = PopupSettings.default
+        settings.set(.localReminders, enabled: false)
+        #expect(PopupPolicy.decide(items: [server], settings: settings, isListOpen: false, now: TestData.now) == .show(newest: server, others: []))
+        #expect(PopupPolicy.decide(items: [row], settings: settings, isListOpen: false, now: TestData.now) == .none(reason: .kind))
+
+        settings = .default
+        settings.setKind("reminder", enabled: false)
+        #expect(PopupPolicy.decide(items: [row], settings: settings, isListOpen: false, now: TestData.now) == .show(newest: row, others: []))
+        #expect(PopupPolicy.decide(items: [server], settings: settings, isListOpen: false, now: TestData.now) == .none(reason: .kind))
     }
 
     @Test func reminderPopupIgnoresTheNotificationToggle() {
@@ -245,8 +261,49 @@ struct LocalReminderItemTests {
         let row = TestData.item(rowId)
         let server = TestData.item("server")
         var settings = PopupSettings.default
-        settings.setKind("reminder", enabled: false)
+        settings.set(.localReminders, enabled: false)
         #expect(PopupPolicy.decide(items: [row], settings: settings, isListOpen: false, now: TestData.now) == .none(reason: .kind))
         #expect(PopupPolicy.decide(items: [row, server], settings: settings, isListOpen: false, now: TestData.now) == .show(newest: server, others: []))
+    }
+
+    // MARK: - Stored popup switch
+
+    /// A file from before the local switch had its own field keeps the operator's choice: `reminder` in
+    /// `disabled_kinds` becomes `remindersEnabled == false` and leaves the kinds.
+    @Test(arguments: [true, false])
+    func legacyReminderEntryMovesToTheLocalSwitch(wasDisabled: Bool) throws {
+        let kinds = wasDisabled ? #"["reminder", "vocab"]"# : #"["vocab"]"#
+        let json = #"{"disabled_kinds": \#(kinds), "quiet_mode": true}"#
+        let settings = try JSONDecoder().decode(PopupSettings.self, from: Data(json.utf8))
+        #expect(settings == PopupSettings(disabledKinds: ["vocab"], remindersEnabled: !wasDisabled, quietMode: true))
+    }
+
+    @Test func storedFieldWinsAndReminderIsThenAServerKind() throws {
+        let json = #"{"disabled_kinds": ["reminder"], "reminders_enabled": true, "quiet_mode": false}"#
+        let settings = try JSONDecoder().decode(PopupSettings.self, from: Data(json.utf8))
+        #expect(settings.remindersEnabled)
+        #expect(!settings.isEnabled(kind: "reminder"))
+        let off = try JSONDecoder().decode(PopupSettings.self, from: Data(#"{"disabled_kinds": [], "reminders_enabled": false}"#.utf8))
+        #expect(!off.isEnabled(.localReminders))
+    }
+
+    /// The store loads the old shape, keeps the switch off through a save and writes the new field.
+    @Test func legacyStoreFileKeepsTheReminderSwitchOffAcrossASave() throws {
+        let dir = TempStoreDirectory()
+        defer { dir.remove() }
+        try FileManager.default.createDirectory(at: dir.url, withIntermediateDirectories: true)
+        let legacy = #"{"version": 1, "cursor": 7, "items": [], "queue": [], "popup_settings": {"disabled_kinds": ["reminder"], "quiet_mode": false}}"#
+        try Data(legacy.utf8).write(to: dir.storeFile)
+
+        let store = ItemStore(location: dir.location, now: TestClock().function)
+        #expect(store.popupSettings == PopupSettings(disabledKinds: [], remindersEnabled: false, quietMode: false))
+        store.setPopup(kind: "vocab", enabled: false)
+
+        let reloaded = ItemStore(location: dir.location, now: TestClock().function)
+        #expect(reloaded.popupSettings == PopupSettings(disabledKinds: ["vocab"], remindersEnabled: false, quietMode: false))
+        let written = try JSONSerialization.jsonObject(with: Data(contentsOf: dir.storeFile)) as? [String: Any]
+        let popup = try #require(written?["popup_settings"] as? [String: Any])
+        #expect(popup["reminders_enabled"] as? Bool == false)
+        #expect(popup["disabled_kinds"] as? [String] == ["vocab"])
     }
 }

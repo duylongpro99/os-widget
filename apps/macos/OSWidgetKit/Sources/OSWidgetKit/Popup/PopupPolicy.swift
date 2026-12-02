@@ -23,7 +23,7 @@ public enum PopupPolicy {
     public enum SuppressReason: String, Sendable, Hashable {
         /// Every new item has `priority: low`.
         case low
-        /// Every new item is of a kind whose popup is turned off.
+        /// Every new item is of a kind, or a local reminder, whose popup is turned off.
         case kind
         /// Quiet mode is on.
         case quiet
@@ -80,7 +80,7 @@ public enum PopupPolicy {
 
     private static func suppressReason(for item: Item, settings: PopupSettings) -> SuppressReason? {
         if item.priority == "low" { return .low }
-        if !settings.isEnabled(kind: item.popupKey) { return .kind }
+        if !settings.isEnabled(item.popupKey) { return .kind }
         return nil
     }
 

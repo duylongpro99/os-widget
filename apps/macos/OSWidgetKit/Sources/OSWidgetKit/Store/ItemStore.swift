@@ -294,7 +294,11 @@ public final class ItemStore {
     // MARK: - Popup settings
 
     public func setPopup(kind: String, enabled: Bool) {
-        popupSettings.setKind(kind, enabled: enabled)
+        setPopup(.kind(kind), enabled: enabled)
+    }
+
+    public func setPopup(_ key: PopupKey, enabled: Bool) {
+        popupSettings.set(key, enabled: enabled)
         save()
     }
 
