@@ -89,7 +89,7 @@ struct CompactCardTests {
             .object(["type": .string("text"), "markdown": .string("Đã deploy **thành công**.")]),
             .object(["type": .string("heading"), "text": .string("Sau")]),
         ])]))
-        #expect(CompactCardView.detail(for: textFirst) == "Đã deploy **thành công**.")
+        #expect(CompactCardView.detail(for: textFirst) == "Đã deploy thành công.")
     }
 
     @Test func genericWithoutTextBlocksUsesSummary() {
@@ -100,10 +100,23 @@ struct CompactCardTests {
         #expect(CompactCardView.detail(for: noText) == "Tóm tắt")
     }
 
-    @Test func notificationUsesFirstLineOfTextAsTyped() throws {
-        #expect(CompactCardView.detail(for: try fixture(kind: "notification")) == "Họp lúc **15:00**")
+    @Test func notificationUsesFirstLineOfTextAsPlainText() throws {
+        #expect(CompactCardView.detail(for: try fixture(kind: "notification")) == "Họp lúc 15:00")
         let multiline = item(kind: "notification", body: .object(["text": .string("\n  [Chi tiết](https://example.com) <b>x</b>\nDòng hai")]))
-        #expect(CompactCardView.detail(for: multiline) == "[Chi tiết](https://example.com) <b>x</b>")
+        #expect(CompactCardView.detail(for: multiline) == "Chi tiết <b>x</b>")
+    }
+
+    @Test func reminderTextShowsWithoutMarkdownMarkers() {
+        let reminder = item(kind: "notification", summary: "", body: .object(["text": .string("Nhìn ra xa **20 giây**, *chớp mắt* `x3` ~~bỏ~~ ![ảnh](https://example.com/a.png)")]))
+        #expect(CompactCardView.detail(for: reminder) == "Nhìn ra xa 20 giây, chớp mắt x3 bỏ ảnh")
+        let imageOnly = item(kind: "notification", body: .object(["text": .string("![](https://example.com/a.png)\nDòng hai")]))
+        #expect(CompactCardView.detail(for: imageOnly) == "Dòng hai")
+    }
+
+    @Test func headingAndSummaryKeepTheirCharacters() {
+        let heading = item(kind: "generic", body: .object(["blocks": .array([.object(["type": .string("heading"), "text": .string("Bản *beta* 2")])])]))
+        #expect(CompactCardView.detail(for: heading) == "Bản *beta* 2")
+        #expect(CompactCardView.detail(for: item(kind: "weather", summary: "Mưa **nhỏ**", body: nil)) == "Mưa **nhỏ**")
     }
 
     @Test func notificationWithoutTextUsesSummary() {

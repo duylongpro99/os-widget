@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The small view of an item, for the widget: a title, one short plain-text detail, the source and the
-/// time. It never loads images and never renders markdown, so it stays cheap to draw.
+/// time. It never loads images and never styles markdown, so it stays cheap to draw.
 ///
 /// Adding a kind takes one `ItemContent` case, one `Variant` case and one view in this folder.
 public struct CompactCardView: View {
@@ -39,16 +39,18 @@ public struct CompactCardView: View {
     ///   skipped.
     /// - anything else: the summary.
     ///
-    /// Markdown is returned as typed, never interpreted.
+    /// Markdown in a notification's text and a `text` block is shown as its readable text
+    /// (`Markdown.plainText`): markers removed, a link as its label. A heading and the summary are plain
+    /// text already and are kept as typed.
     public nonisolated static func detail(for item: Item) -> String? {
         let candidate: String? = switch item.content {
         case .notification(let text):
-            text.flatMap { $0.split(whereSeparator: \.isNewline).lazy.map(Self.trimmed).first { !$0.isEmpty } }
+            text.flatMap { $0.split(whereSeparator: \.isNewline).lazy.map(Self.plainLine).first { !$0.isEmpty } }
         case .generic(let blocks):
             blocks.lazy.compactMap { block -> String? in
                 switch block {
                 case .heading(let text): Self.trimmed(text[...])
-                case .text(let markdown): Self.trimmed(markdown[...])
+                case .text(let markdown): Self.plainLine(markdown[...])
                 default: nil
                 }
             }.first { !$0.isEmpty }
@@ -62,6 +64,10 @@ public struct CompactCardView: View {
 
     private nonisolated static func trimmed(_ text: Substring) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private nonisolated static func plainLine(_ markdown: Substring) -> String {
+        trimmed(Markdown.plainText(String(markdown))[...])
     }
 
     public var body: some View {
