@@ -65,20 +65,21 @@ public struct ReminderScheduler: Sendable {
         self.settings = settings
         self.calendar = calendar
         activeUse = ActiveUseClock(settings: settings)
-        activeUse.setReminders(reminders)
+        // Nothing is counted before the first tick, so the moment the reminders are added does not matter.
+        activeUse.setReminders(reminders, at: .distantPast)
         lastDailyCheck = now
     }
 
     /// Takes new reminders or thresholds. First returns the time-of-day fires that were due up to `now`
     /// under the previous reminders, for those that are still enabled time-of-day reminders; a new or
     /// edited reminder then fires only at its times after `now`. An edited or newly enabled interval
-    /// reminder starts counting from zero.
-    public mutating func update(reminders: [Reminder], settings: ReminderSettings, now: Date) -> [Fire] {
+    /// reminder starts from zero and counts only use after `uptime`.
+    public mutating func update(reminders: [Reminder], settings: ReminderSettings, now: Date, uptime: Date) -> [Fire] {
         let due = dailyDue(now: now)
         self.reminders = reminders
         self.settings = settings
         activeUse.apply(settings)
-        activeUse.setReminders(reminders)
+        activeUse.setReminders(reminders, at: uptime)
         let stillDaily = Set(dailyReminders.map(\.id))
         return due.filter { stillDaily.contains($0.id) }
     }

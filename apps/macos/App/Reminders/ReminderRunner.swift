@@ -166,7 +166,7 @@ final class ReminderRunner {
             let line = ReminderDiagnostics.line(for: change)
             log.info("\(line, privacy: .public)")
         }
-        let due = scheduler.update(reminders: current, settings: reminders.settings, now: Date())
+        let due = scheduler.update(reminders: current, settings: reminders.settings, now: Date(), uptime: uptime())
         let byID = Dictionary(uniqueKeysWithValues: current.map { ($0.id, $0) })
         for old in known {
             guard let new = byID[old.id] else {

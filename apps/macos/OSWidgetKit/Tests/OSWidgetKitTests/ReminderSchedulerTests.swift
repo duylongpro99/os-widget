@@ -157,7 +157,7 @@ struct ReminderSchedulerTests {
 
     @Test func changedBreakThresholdTakesEffect() {
         var scheduler = Self.scheduler([Self.interval(20)], at: Self.date(9))
-        _ = scheduler.update(reminders: scheduler.reminders, settings: ReminderSettings(breakMinutes: 2, catchUpMinutes: 60), now: Self.date(9))
+        _ = scheduler.update(reminders: scheduler.reminders, settings: ReminderSettings(breakMinutes: 2, catchUpMinutes: 60), now: Self.date(9), uptime: .distantPast)
         #expect(scheduler.activeUse.breakThreshold == 120)
     }
 
@@ -257,7 +257,7 @@ struct ReminderSchedulerTests {
     @Test func newReminderDoesNotFireForATimeAlreadyPassed() {
         var scheduler = Self.scheduler([], at: Self.date(13))
         let added = Self.daily(14)
-        #expect(scheduler.update(reminders: [added], settings: .default, now: Self.date(14, 30)).isEmpty)
+        #expect(scheduler.update(reminders: [added], settings: .default, now: Self.date(14, 30), uptime: .distantPast).isEmpty)
         #expect(scheduler.checkDaily(now: Self.date(14, 31)).isEmpty)
         #expect(scheduler.nextDailyFire(after: Self.date(14, 31)) == Self.date(14, day: 3))
     }
@@ -268,7 +268,7 @@ struct ReminderSchedulerTests {
         var scheduler = Self.scheduler([reminder, other], at: Self.date(13, 59, second: 50))
         var edited = other
         edited.title = "Đi bộ"
-        let fires = scheduler.update(reminders: [reminder, edited], settings: .default, now: Self.date(14, second: 1))
+        let fires = scheduler.update(reminders: [reminder, edited], settings: .default, now: Self.date(14, second: 1), uptime: .distantPast)
         #expect(fires == [.init(id: reminder.id, kind: .daily)])
     }
 
@@ -277,7 +277,7 @@ struct ReminderSchedulerTests {
         var disabled = Self.daily(14, title: "Tắt")
         var scheduler = Self.scheduler([deleted, disabled], at: Self.date(13, 59, second: 50))
         disabled.enabled = false
-        #expect(scheduler.update(reminders: [disabled], settings: .default, now: Self.date(14, second: 1)).isEmpty)
+        #expect(scheduler.update(reminders: [disabled], settings: .default, now: Self.date(14, second: 1), uptime: .distantPast).isEmpty)
     }
 
     @Test func editedIntervalReminderStartsAtZero() {
@@ -288,8 +288,29 @@ struct ReminderSchedulerTests {
         _ = scheduler.tick(now: Self.date(9, 5), uptime: start.addingTimeInterval(300), idleSeconds: 0)
         #expect(scheduler.activeUse.elapsed(for: reminder.id) == 300)
         reminder.text = "20-20-20"
-        _ = scheduler.update(reminders: [reminder], settings: scheduler.settings, now: Self.date(9, 5))
+        _ = scheduler.update(reminders: [reminder], settings: scheduler.settings, now: Self.date(9, 5), uptime: start.addingTimeInterval(300))
         #expect(scheduler.activeUse.elapsed(for: reminder.id) == 0)
+    }
+
+    @Test func intervalReminderEnabledBetweenTicksFiresAfterItsFullInterval() {
+        let other = Self.interval(20, title: "other")
+        var added = Self.interval(2)
+        added.enabled = false
+        let start = Date(timeIntervalSinceReferenceDate: 1_000)
+        var scheduler = Self.scheduler([other, added], at: Self.date(9))
+        _ = scheduler.tick(now: Self.date(9), uptime: start, idleSeconds: 0)
+        _ = scheduler.tick(now: Self.date(9), uptime: start.addingTimeInterval(30), idleSeconds: 0)
+        // Enabled 25 s after the last tick: the next tick adds only the 5 s since then.
+        added.enabled = true
+        _ = scheduler.update(reminders: [other, added], settings: scheduler.settings, now: Self.date(9), uptime: start.addingTimeInterval(55))
+        var fireTimes: [Int] = []
+        for t in stride(from: 60, through: 240, by: 30) {
+            let fires = scheduler.tick(now: Self.date(9), uptime: start.addingTimeInterval(TimeInterval(t)), idleSeconds: 0)
+            if fires.contains(.init(id: added.id, kind: .interval)) { fireTimes.append(t) }
+        }
+        // 120 s of use after 55 s is reached at 175 s; the first tick at or after it is 180 s.
+        #expect(fireTimes == [180])
+        #expect(scheduler.activeUse.elapsed(for: other.id) == 240)
     }
 
     // MARK: - Summary text

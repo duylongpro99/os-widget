@@ -73,7 +73,7 @@ struct ReminderDiagnosticsTests {
         _ = scheduler.tick(now: ReminderSchedulerTests.date(9), uptime: Self.start, idleSeconds: 0)
         _ = scheduler.tick(now: ReminderSchedulerTests.date(9), uptime: Self.start.addingTimeInterval(30), idleSeconds: 0)
         // A reminder added now starts at zero, below the one already counting.
-        _ = scheduler.update(reminders: [counting, ReminderSchedulerTests.interval(5)], settings: Self.settings, now: ReminderSchedulerTests.date(9))
+        _ = scheduler.update(reminders: [counting, ReminderSchedulerTests.interval(5)], settings: Self.settings, now: ReminderSchedulerTests.date(9), uptime: Self.start.addingTimeInterval(30))
         #expect(ReminderDiagnostics.heartbeatLine(scheduler: scheduler) == "reminder.heartbeat paused=false reasons=none tracked=2 max_elapsed_s=30")
     }
 

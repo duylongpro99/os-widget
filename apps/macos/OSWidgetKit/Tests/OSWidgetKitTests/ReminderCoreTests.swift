@@ -77,7 +77,7 @@ struct ReminderCoreTests {
 
         func started(_ reminders: [Reminder], threshold: TimeInterval = 300) -> ActiveUseClock {
             var clock = ActiveUseClock(breakThreshold: threshold)
-            clock.setReminders(reminders)
+            clock.setReminders(reminders, at: start)
             clock.tick(at: start, idleSeconds: 0)
             return clock
         }
@@ -189,16 +189,46 @@ struct ReminderCoreTests {
 
             edited.schedule = .activeUse(minutes: 30)
             toggled.enabled = false
-            clock.setReminders([kept, edited, toggled])
+            clock.setReminders([kept, edited, toggled], at: at(300))
             #expect(clock.elapsed(for: kept.id) == 300)
             #expect(clock.elapsed(for: edited.id) == 0)
             #expect(clock.elapsed(for: toggled.id) == nil)
 
             run(&clock, from: 300, to: 360)
             toggled.enabled = true
-            clock.setReminders([kept, edited, toggled])
+            clock.setReminders([kept, edited, toggled], at: at(360))
             #expect(clock.elapsed(for: toggled.id) == 0)
             #expect(clock.elapsed(for: edited.id) == 60)
+        }
+
+        @Test func reminderAddedBetweenTicksCountsOnlyUseAfterItWasAdded() {
+            let kept = ReminderCoreTests.interval(20, title: "kept")
+            let added = ReminderCoreTests.interval(1, title: "added")
+            var clock = started([kept])
+            run(&clock, from: 0, to: 60)
+            clock.setReminders([kept, added], at: at(75))
+            clock.tick(at: at(90), idleSeconds: 0)
+            #expect(clock.elapsed(for: added.id) == 15)
+            #expect(clock.elapsed(for: kept.id) == 90)
+            // A one-minute reminder added at 75 s fires on the first tick at or after 135 s, not at 120 s.
+            #expect(clock.due(at: at(90)).isEmpty)
+            clock.tick(at: at(120), idleSeconds: 0)
+            #expect(clock.due(at: at(120)).isEmpty)
+            clock.tick(at: at(150), idleSeconds: 0)
+            #expect(clock.due(at: at(150)) == [added.id])
+            #expect(clock.elapsed(for: kept.id) == 150)
+        }
+
+        @Test func reminderEditedWhilePausedCountsFromTheResume() {
+            var edited = ReminderCoreTests.interval(20, title: "edited")
+            var clock = started([edited])
+            run(&clock, from: 0, to: 60)
+            clock.pause(at: at(70))
+            edited.schedule = .activeUse(minutes: 30)
+            clock.setReminders([edited], at: at(80))
+            clock.resume(at: at(100))
+            clock.tick(at: at(120), idleSeconds: 0)
+            #expect(clock.elapsed(for: edited.id) == 20)
         }
 
         @Test func removedReminderIsNeverDue() {
@@ -206,7 +236,7 @@ struct ReminderCoreTests {
             let kept = ReminderCoreTests.interval(1, title: "kept")
             var clock = started([removed, kept])
             run(&clock, from: 0, to: 90)
-            clock.setReminders([kept])
+            clock.setReminders([kept], at: at(90))
             #expect(clock.due(at: at(90)) == [kept.id])
             #expect(clock.elapsed(for: removed.id) == nil)
         }
