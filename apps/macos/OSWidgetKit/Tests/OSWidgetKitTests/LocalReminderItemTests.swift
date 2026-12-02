@@ -53,6 +53,29 @@ struct LocalReminderItemTests {
         #expect(store.announcement?.serial == 2)
     }
 
+    @Test func remindersFiredTogetherMakeOneAnnouncement() throws {
+        let store = ItemStore(location: nil, now: TestClock().function)
+        let first = Reminder(title: "Nhìn xa", text: "một", schedule: .activeUse(minutes: 20))
+        let second = Reminder(title: "Uống nước", text: "", schedule: .activeUse(minutes: 20))
+        store.fireReminders([first, second])
+
+        let ids = [first.id, second.id].map { Item.localReminderPrefix + $0.uuidString.lowercased() }
+        #expect(localRows(store).count == 2)
+        #expect(store.announcement?.serial == 1)
+        #expect(Set(try #require(store.announcement).items.map(\.id)) == Set(ids))
+        let decision = PopupPolicy.decide(
+            items: try #require(store.announcement).items, settings: .default, isListOpen: false, now: TestData.now
+        )
+        #expect(decision.othersCount == 1)
+    }
+
+    @Test func firingNoRemindersAnnouncesNothing() {
+        let store = ItemStore(location: nil, now: TestClock().function)
+        store.fireReminders([])
+        #expect(store.items.isEmpty)
+        #expect(store.announcement == nil)
+    }
+
     @Test func fullSyncKeepsLocalRowsAndDropsServerOnes() {
         let store = ItemStore(location: nil, now: TestClock().function)
         store.replaceAll(items: [TestData.item("old")], seq: 1)
