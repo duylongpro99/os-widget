@@ -2,7 +2,7 @@
 
 Ngày 2026-12-02, giờ Asia/Saigon. Kiểm trên MacBook với `/Applications/What's up.app` build Release từ main 73358d2 (cài lúc 10:22). Bằng chứng lấy từ `log stream --predicate 'subsystem == "local.oswidget.app"'` ghi ra file ngoài repo, từ các dòng `widget.timeline` của widget (số chưa đọc và mục trên cùng), từ đọc giao diện qua accessibility và từ ảnh chụp trong thư mục scratch của session (không đưa vào repo vì có mục thật của người dùng và cấu hình).
 
-Kết luận: AC1, AC2, AC3, AC5, AC6, AC7 và AC8 đạt. AC4 đạt một phần: nhắc theo giờ bắn đúng giờ, đúng thứ, kể cả khi màn hình khoá, và giờ bị lỡ quá cửa sổ nhắc bù thì không bắn. Riêng việc bắn bù một lần khi máy thức trong cửa sổ chưa thấy trên máy thật, vì ở lượt kiểm, máy thức sau khi cả hai giờ hẹn đã quá cửa sổ. Phần này hiện chỉ được unit test chứng minh. Hai lỗi popup thấy trên 73358d2 đã được sửa và kiểm lại đạt trên 5ba89b9.
+Kết luận: AC1, AC2, AC3, AC5, AC6, AC7 và AC8 đạt. AC4 đạt một phần: nhắc theo giờ bắn đúng giờ, đúng thứ, kể cả khi màn hình khoá, và giờ bị lỡ quá cửa sổ nhắc bù thì không bắn. Riêng việc bắn bù một lần khi máy thức trong cửa sổ chưa thấy trên máy thật, vì ở lượt kiểm, máy thức sau khi cả hai giờ hẹn đã quá cửa sổ. Phần này được unit test chứng minh, và operator chấp nhận unit test cho phần này ngày 2026-12-02, không chạy thêm trên máy. Hai lỗi popup thấy trên 73358d2 đã được sửa và kiểm lại đạt trên 5ba89b9.
 
 ## Kết luận theo AC
 
@@ -11,7 +11,7 @@ Kết luận: AC1, AC2, AC3, AC5, AC6, AC7 và AC8 đạt. AC4 đạt một ph�
 | AC1 | PASS | Bắn sau 1, 2, 3 phút dùng máy (10:25:51, 14:51:36, 15:54:37, 21:00:43), mỗi lần có `popup.shown` |
 | AC2 | PASS | Nghỉ bằng idle hay bằng ngủ/khoá đủ ngưỡng đều đưa bộ đếm về 0, khoá ngắn hơn ngưỡng thì giữ số đếm, ngưỡng 2 phút đặt trong Cài đặt có hiệu lực không cần chạy lại app (xem bước 15:53 và lượt 21:00). Một lần bắn sau khi quay lại không quan sát trực tiếp được, vì operator rời máy ngay sau khi mở khoá, nhưng bộ đếm chạy lên từ 0 và AC1 cho thấy đủ khoảng thì bắn |
 | AC3 | PASS | Mỗi nhắc nhở một dòng, lần bắn đưa dòng lên đầu và chưa đọc |
-| AC4 | MỘT PHẦN | Đúng giờ đúng thứ (thức và khoá màn hình) và không bắn bù khi quá cửa sổ: PASS. Bắn bù một lần trong cửa sổ lúc thức: chưa thấy trên máy; có unit test `fireMissedWhileAsleepIsCaughtUpWithinTheWindow` và `wakeCatchesUpATimeMissedWhileAsleepWithinTheWindowOnce` (`apps/macos/OSWidgetKit/Tests/OSWidgetKitTests/ReminderSchedulerTests.swift:187`, `:224`) |
+| AC4 | PASS trên máy, trừ bắn bù trong cửa sổ (unit test, operator chấp nhận 2026-12-02) | Đúng giờ đúng thứ (thức và khoá màn hình) và không bắn bù khi quá cửa sổ: PASS trên máy. Bắn bù một lần trong cửa sổ lúc thức: chưa thấy trên máy; operator chấp nhận unit test cho phần này ngày 2026-12-02: `fireMissedWhileAsleepIsCaughtUpWithinTheWindow` và `wakeCatchesUpATimeMissedWhileAsleepWithinTheWindowOnce` (`apps/macos/OSWidgetKit/Tests/OSWidgetKitTests/ReminderSchedulerTests.swift:187`, `:224`) |
 | AC5 | PASS | Yên lặng, công tắc "Nhắc nhở", công tắc `notification` (10:31–10:35) |
 | AC6 | PASS | Đã đọc và xoá từ danh sách (10:36) và từ widget (17:21), không có `sync.queue_sent` cho id `local-reminder-`; các vòng poll giữ dòng; dòng đã xoá trở lại ở lần bắn sau |
 | AC7 | PASS | Thoát và mở lại giữ nhắc nhở và dòng; sửa, tắt, xoá có hiệu lực ngay |
