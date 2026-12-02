@@ -2,11 +2,14 @@ import AppKit
 import OSWidgetKit
 import SwiftUI
 
-/// The settings window. Unlike the popup it activates the app, because the user opened it on purpose.
+/// The settings window, with a "Kết nối" tab for the server connection and a "Nhắc nhở" tab for the
+/// reminders defined on this Mac. Unlike the popup it activates the app, because the user opened it on
+/// purpose.
 @MainActor
 final class SettingsWindowController {
     private let environment: AppEnvironment
     private var window: NSWindow?
+    private var connectionTab: NSTabViewItem?
 
     init(env: AppEnvironment) {
         environment = env
@@ -17,9 +20,9 @@ final class SettingsWindowController {
         if let existing = self.window {
             window = existing
             if !window.isVisible {
-                // Reopening starts from the saved values: edits that were never saved, and the last
-                // status message, are dropped with the old model.
-                window.contentViewController = makeContent()
+                // Reopening starts from the saved values: connection edits that were never saved, and the
+                // last status message, are dropped with the old model. Reminders are saved as they change.
+                connectionTab?.viewController = makeConnectionContent()
             }
         } else {
             window = makeWindow()
@@ -32,13 +35,38 @@ final class SettingsWindowController {
         window.makeKeyAndOrderFront(nil)
     }
 
-    private func makeContent() -> NSViewController {
+    private func makeConnectionContent() -> NSViewController {
         let model = SettingsModel(config: environment.config, tokenStore: environment.tokenStore)
-        return NSHostingController(rootView: SettingsView(model: model))
+        return Self.hosting(SettingsView(model: model))
+    }
+
+    private func makeRemindersContent() -> NSViewController {
+        Self.hosting(RemindersSettingsView(store: environment.reminders))
+    }
+
+    /// The window resizes to each tab's preferred size.
+    private static func hosting(_ view: some View) -> NSViewController {
+        let controller = NSHostingController(rootView: view)
+        controller.sizingOptions = .preferredContentSize
+        return controller
     }
 
     private func makeWindow() -> NSWindow {
-        let window = NSWindow(contentViewController: makeContent())
+        let tabs = NSTabViewController()
+        tabs.tabStyle = .toolbar
+        // The window keeps its own title instead of taking the selected tab's.
+        tabs.canPropagateSelectedChildViewControllerTitle = false
+        let connection = NSTabViewItem(viewController: makeConnectionContent())
+        connection.label = "Kết nối"
+        connection.image = NSImage(systemSymbolName: "network", accessibilityDescription: nil)
+        let reminders = NSTabViewItem(viewController: makeRemindersContent())
+        reminders.label = "Nhắc nhở"
+        reminders.image = NSImage(systemSymbolName: "bell", accessibilityDescription: nil)
+        tabs.addTabViewItem(connection)
+        tabs.addTabViewItem(reminders)
+        connectionTab = connection
+
+        let window = NSWindow(contentViewController: tabs)
         window.title = "Cài đặt What's up"
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false

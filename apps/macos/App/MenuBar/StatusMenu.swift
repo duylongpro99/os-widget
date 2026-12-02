@@ -3,12 +3,12 @@ import OSWidgetKit
 
 /// The right-click menu of the menu bar icon: the sync status when it is not ok (with the time of the next
 /// try and a button to try again now while the client holds back, and a button to the settings when the
-/// token is refused), popup switches per kind, quiet mode, launch at login, settings
-/// and quit. It is rebuilt every time it opens, so it always shows the current state.
+/// token is refused), popup switches per kind (local reminders have their own, "Nhắc nhở"), quiet mode,
+/// launch at login, settings and quit. It is rebuilt every time it opens, so it always shows the current state.
 @MainActor
 final class StatusMenu: NSObject, NSMenuDelegate {
-    /// Kinds always listed, even before any item of that kind arrives.
-    static let knownKinds = ["notification", "generic", "vocab"]
+    /// Popup keys always listed, even before any item with that key arrives.
+    static let knownKinds = ["notification", "generic", "vocab", Item.reminderPopupKey]
 
     let menu = NSMenu()
     private let store: ItemStore
@@ -26,10 +26,15 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.autoenablesItems = false
     }
 
-    /// The known kinds, then every other kind of a stored item that is not deleted, sorted.
+    /// The known popup keys, then every other popup key of a stored item that is not deleted, sorted.
     static func kinds(in items: [Item]) -> [String] {
-        let others = Set(items.filter { !$0.isDeleted }.map(\.kind)).subtracting(knownKinds)
+        let others = Set(items.filter { !$0.isDeleted }.map(\.popupKey)).subtracting(knownKinds)
         return knownKinds + others.sorted()
+    }
+
+    /// The menu title of a popup key: "Nhắc nhở" for local reminders, the kind name otherwise.
+    static func title(ofPopupKey key: String) -> String {
+        key == Item.reminderPopupKey ? "Nhắc nhở" : key
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -54,7 +59,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
         menu.addItem(.sectionHeader(title: "Popup tự mở"))
         for kind in Self.kinds(in: store.items) {
-            let entry = item(kind, #selector(togglePopupKind(_:)))
+            let entry = item(Self.title(ofPopupKey: kind), #selector(togglePopupKind(_:)))
             entry.representedObject = kind
             entry.state = settings.isEnabled(kind: kind) ? .on : .off
             entry.indentationLevel = 1

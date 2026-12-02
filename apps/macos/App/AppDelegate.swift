@@ -2,13 +2,14 @@ import AppKit
 import OSWidgetKit
 
 /// Entry point of the menu bar agent. It builds the shared environment and starts the parts of the app
-/// (theme clock, sync, widget wiring, menu bar, popup); everything else lives in those parts.
+/// (theme clock, sync, widget wiring, menu bar, popup, reminders); everything else lives in those parts.
 @main
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var environment: AppEnvironment?
     private var menuBar: MenuBarController?
     private var popup: PopupController?
+    private var reminderRunner: ReminderRunner?
     /// An item link that arrived before the menu bar existed (the tap launched the app).
     private var pendingFocus: String?
 
@@ -37,6 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             isListOpen: { [weak menuBar] in menuBar?.isListOpen ?? false }
         )
         self.menuBar = menuBar
+        // After the popup, so a reminder that fires at once is announced to it.
+        let reminderRunner = ReminderRunner(env: env)
+        reminderRunner.start()
+        self.reminderRunner = reminderRunner
         environment = env
         if let id = pendingFocus {
             pendingFocus = nil
