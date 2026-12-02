@@ -80,7 +80,7 @@ public enum PopupPolicy {
 
     private static func suppressReason(for item: Item, settings: PopupSettings) -> SuppressReason? {
         if item.priority == "low" { return .low }
-        if !settings.isEnabled(kind: item.kind) { return .kind }
+        if !settings.isEnabled(kind: item.popupKey) { return .kind }
         return nil
     }
 
