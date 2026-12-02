@@ -135,10 +135,12 @@ public final class ItemStore {
 
     /// Replaces the stored items with the full list from `GET /items` (first sync and periodic
     /// reconciliation). Items missing from the list are dropped; the others take the server's state.
-    /// The cursor becomes `max(cursor, seq)`. Nothing is returned for the popup.
+    /// Local items exist only on this Mac, so they are kept and placed after the server items. The
+    /// cursor becomes `max(cursor, seq)`. Nothing is returned for the popup.
     public func replaceAll(items serverItems: [Item], seq: Int64) {
         var seen: Set<String> = []
-        items = serverItems.filter { seen.insert($0.id).inserted }
+        let local = items.filter(\.isLocal)
+        items = serverItems.filter { !$0.isLocal && seen.insert($0.id).inserted } + local
         cursor = max(cursor ?? seq, seq)
         lastFullSyncAt = now()
         reapplyQueue()
@@ -152,6 +154,49 @@ public final class ItemStore {
             serial: (announcement?.serial ?? 0) + 1,
             items: newItems.sorted(by: Self.newestFirst)
         )
+    }
+
+    // MARK: - Local reminders
+
+    /// Fires a reminder: upserts its one row `local-reminder-<id>` as an unread notification created now,
+    /// saves, and announces it to the popup. A row the user deleted comes back unread.
+    public func fireReminder(id: UUID, title: String, text: String) {
+        let row = Item(
+            id: Item.localReminderPrefix + id.uuidString.lowercased(),
+            kind: "notification",
+            source: "Nhắc nhở",
+            priority: "normal",
+            title: title,
+            summary: text,
+            body: text.isEmpty ? nil : .object(["text": .string(text)]),
+            createdAt: now()
+        )
+        if let position = items.firstIndex(where: { $0.id == row.id }) {
+            items[position] = row
+        } else {
+            items.append(row)
+        }
+        save()
+        announce([row])
+    }
+
+    /// Changes the title and text of a reminder's existing row in place, keeping its read state and
+    /// order. Does nothing when the reminder has not fired yet.
+    public func updateReminderItem(id: UUID, title: String, text: String) {
+        let rowId = Item.localReminderPrefix + id.uuidString.lowercased()
+        guard let position = items.firstIndex(where: { $0.id == rowId }) else { return }
+        items[position].title = title
+        items[position].summary = text
+        items[position].body = text.isEmpty ? nil : .object(["text": .string(text)])
+        save()
+    }
+
+    /// Drops a reminder's row entirely, for a reminder deleted in Settings.
+    public func removeReminderItem(id: UUID) {
+        let rowId = Item.localReminderPrefix + id.uuidString.lowercased()
+        guard items.contains(where: { $0.id == rowId }) else { return }
+        items.removeAll { $0.id == rowId }
+        save()
     }
 
     // MARK: - User actions
@@ -225,6 +270,12 @@ public final class ItemStore {
     private func enqueue(itemId: String, operation: PendingAction.Operation, at time: Date? = nil) {
         // A deleted item takes no further actions: delete wins over read, even after the delete was sent.
         guard let item = item(id: itemId), !item.isDeleted else { return }
+        // A local item has no server copy: apply the change here and never queue it.
+        if item.isLocal {
+            applyLocal(operation, at: time ?? now(), to: item.id)
+            save()
+            return
+        }
         let pending = queue.filter { $0.itemId == itemId }
         switch operation {
         case .delete:
@@ -238,6 +289,18 @@ public final class ItemStore {
         queue.append(PendingAction(itemId: itemId, operation: operation, createdAt: time ?? now()))
         reapplyQueue()
         save()
+    }
+
+    private func applyLocal(_ operation: PendingAction.Operation, at time: Date, to id: String) {
+        guard let position = items.firstIndex(where: { $0.id == id }) else { return }
+        switch operation {
+        case .read(true):
+            if items[position].readAt == nil { items[position].readAt = time }
+        case .read(false):
+            items[position].readAt = nil
+        case .delete:
+            items[position].deletedAt = time
+        }
     }
 
     private func reapplyQueue() {

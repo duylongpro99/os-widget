@@ -57,6 +57,17 @@ public struct Item: Sendable, Hashable, Identifiable {
         ItemContent(kind: kind, body: body)
     }
 
+    /// Id prefix of items that exist only on this Mac. Server ids are UUIDs and never match it.
+    public static let localReminderPrefix = "local-reminder-"
+    /// The popup toggle that governs local reminders.
+    public static let reminderPopupKey = "reminder"
+
+    /// Created on this Mac by a reminder; never sent to or replaced by the server.
+    public var isLocal: Bool { id.hasPrefix(Self.localReminderPrefix) }
+
+    /// The popup setting key for this item: its own toggle for local reminders, its kind otherwise.
+    public var popupKey: String { isLocal ? Self.reminderPopupKey : kind }
+
     public var isRead: Bool { readAt != nil }
     public var isDeleted: Bool { deletedAt != nil }
 
