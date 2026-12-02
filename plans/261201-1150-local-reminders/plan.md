@@ -58,7 +58,7 @@ marked unread on each fire.
 |---|-------|--------|------------|
 | 1 | [Reminder model and schedule core](./phase-01-reminder-core.md) | Done | none |
 | 2 | [Local reminder items in the store](./phase-02-local-reminder-items.md) | Done | none |
-| 3 | [App wiring and Settings UI](./phase-03-app-wiring-and-settings.md) | Pending | 1, 2 |
+| 3 | [App wiring and Settings UI](./phase-03-app-wiring-and-settings.md) | Done | 1, 2 |
 | 4 | [On-device verification and docs](./phase-04-on-device-verification-and-docs.md) | Pending | 3 |
 
 Phases 1 and 2 touch disjoint files and can run in parallel. Four phases instead of three because on-device
