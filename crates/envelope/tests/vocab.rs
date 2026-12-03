@@ -135,3 +135,139 @@ fn envelope_with_empty_ipa_names_the_body_field() {
     let e = envelope::parse(&serde_json::to_vec(&v).unwrap()).unwrap_err();
     assert_eq!(e.field, "body.ipa");
 }
+
+// Translations --------------------------------------------------------------
+
+/// `v` as the decoder writes it back: a meaning without examples gets `[]`.
+fn normalized(mut v: Value) -> Value {
+    v["meanings"][1]["examples"] = json!([]);
+    if v.get("translations").is_some() {
+        v["translations"]["vi"]["meanings"][1]["examples"] = json!([]);
+    }
+    v
+}
+
+fn with_vi() -> Value {
+    let mut v = body();
+    v["translations"] = json!({
+        "vi": {
+            "gloss": "sự tình cờ may mắn",
+            "meanings": [
+                { "definition": "sự may mắn tìm thấy điều tốt một cách tình cờ", "examples": ["một sự tình cờ may mắn"] },
+                { "definition": "một lần may mắn như thế" }
+            ],
+            "provider": "azure"
+        }
+    });
+    v
+}
+
+#[test]
+fn body_without_translations_serializes_exactly_as_before() {
+    let b = parse_vocab(&body()).unwrap();
+    assert!(b.translations.is_empty());
+    let out = serde_json::to_value(&b).unwrap();
+    assert!(out.get("translations").is_none(), "{out}");
+    assert_eq!(out, normalized(body()));
+}
+
+#[test]
+fn valid_translation_round_trips() {
+    let b = parse_vocab(&with_vi()).unwrap();
+    let vi = &b.translations["vi"];
+    assert_eq!(vi.gloss, "sự tình cờ may mắn");
+    assert_eq!(vi.provider.as_deref(), Some("azure"));
+    assert_eq!(vi.meanings[1].examples, Vec::<String>::new());
+    assert_eq!(serde_json::to_value(&b).unwrap(), normalized(with_vi()));
+}
+
+#[test]
+fn translation_without_provider_has_no_provider_key() {
+    let mut v = with_vi();
+    v["translations"]["vi"]
+        .as_object_mut()
+        .unwrap()
+        .remove("provider");
+    let out = serde_json::to_value(parse_vocab(&v).unwrap()).unwrap();
+    assert!(out["translations"]["vi"].get("provider").is_none(), "{out}");
+}
+
+#[test]
+fn unknown_keys_inside_a_translation_are_dropped() {
+    let mut v = with_vi();
+    v["translations"]["vi"]["reviewer"] = json!("someone");
+    v["translations"]["vi"]["meanings"][0]["note"] = json!(1);
+    let out = serde_json::to_value(parse_vocab(&v).unwrap()).unwrap();
+    assert_eq!(out, normalized(with_vi()));
+}
+
+#[test]
+fn translation_key_must_be_a_language_code() {
+    for key in ["VI", "v", "viet", "v1", ""] {
+        let mut v = with_vi();
+        let vi = v["translations"]["vi"].take();
+        v["translations"] = json!({ key: vi });
+        let e = err(&v);
+        assert_eq!(e.field, format!("translations.{key}"));
+    }
+}
+
+#[test]
+fn three_letter_language_code_is_accepted() {
+    let mut v = with_vi();
+    let vi = v["translations"]["vi"].take();
+    v["translations"] = json!({ "fil": vi });
+    assert!(parse_vocab(&v).unwrap().translations.contains_key("fil"));
+}
+
+#[test]
+fn blank_gloss_is_rejected() {
+    let mut v = with_vi();
+    v["translations"]["vi"]["gloss"] = json!("  ");
+    assert_eq!(err(&v).field, "translations.vi.gloss");
+}
+
+#[test]
+fn multi_line_gloss_is_rejected() {
+    let mut v = with_vi();
+    v["translations"]["vi"]["gloss"] = json!("một\nhai");
+    let e = err(&v);
+    assert_eq!(e.field, "translations.vi.gloss");
+    assert_eq!(e.message, "must be a single line");
+}
+
+#[test]
+fn translated_meanings_must_match_the_source_count() {
+    let mut v = with_vi();
+    v["translations"]["vi"]["meanings"]
+        .as_array_mut()
+        .unwrap()
+        .pop();
+    assert_eq!(err(&v).field, "translations.vi.meanings");
+}
+
+#[test]
+fn blank_translated_definition_names_its_meaning() {
+    let mut v = with_vi();
+    v["translations"]["vi"]["meanings"][1]["definition"] = json!("");
+    assert_eq!(err(&v).field, "translations.vi.meanings[1].definition");
+}
+
+#[test]
+fn translated_examples_must_match_the_source_meaning() {
+    let mut v = with_vi();
+    v["translations"]["vi"]["meanings"][1]["examples"] = json!(["thừa"]);
+    assert_eq!(err(&v).field, "translations.vi.meanings[1].examples");
+}
+
+#[test]
+fn envelope_translation_errors_name_the_body_field() {
+    let mut b = with_vi();
+    b["translations"]["vi"]["meanings"][1]["examples"] = json!(["thừa"]);
+    let v = json!({
+        "v": 1, "kind": "vocab", "source": "vocab-cron", "title": "serendipity", "summary": "(n.)",
+        "body": b
+    });
+    let e = envelope::parse(&serde_json::to_vec(&v).unwrap()).unwrap_err();
+    assert_eq!(e.field, "body.translations.vi.meanings[1].examples");
+}
