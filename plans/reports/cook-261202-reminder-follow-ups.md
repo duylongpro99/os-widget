@@ -86,4 +86,10 @@ Không tái hiện được, nên không đổi gì.
 
 ## Merge, build và cài
 
-Phần này được bổ sung sau khi merge.
+- Merge `--no-ff` vào main ở `0d8cd2d` (2026-12-03). Worktree đã gỡ, nhánh đã xoá; `git worktree list` chỉ còn bản checkout chính.
+- Trên main: `heavy-run.sh -c 'cd apps/macos/OSWidgetKit && swift test'` cho 497 test trong 45 suite, đều đạt.
+- `heavy-run.sh -c '… xcodegen generate && xcodebuild … -configuration Release …'`: BUILD SUCCEEDED, không có hộp thoại keychain nào chặn.
+- Cài theo `docs/setup-guide.md` lúc 07:03:03. Bản cũ (Release của 5ba89b9, pid 66402) được sao lưu ở `/var/folders/0n/9rp1_nfn2yv4stdvyz6tzx_r0000gn/T/tmp.9LmzXyMrlo/What's up.app`. `codesign --verify --deep --strict` đạt.
+- Kiểm sau khi chạy, chỉ đọc log: một tiến trình `OSWidget` (pid 83263); `realtime.state joined` lúc 07:03:07.321 và `sync.status state=ok` lúc 07:03:07.878; `reminder.heartbeat paused=false reasons=none tracked=0 max_elapsed_s=0` lúc 07:07:41; không có `reminder.file_corrupt` hay `model.decode_skipped` nào từ tiến trình app.
+- `reminders.json`: macOS không cho Terminal đọc nội dung file trong group container ("Operation not permitted"), nên không tính được checksum. Thay vào đó mình so metadata trước và sau khi cài: cùng `size=81`, `mtime=Dec 2 21:16:51 2026` và inode `276759478`. File không bị ghi lại, nên nhắc nhở và hai ngưỡng của operator còn nguyên.
+- Dọn dẹp: đã gỡ đăng ký LaunchServices và pluginkit của bản build nháp, rồi xoá derived data. `pluginkit -m -v -i local.oswidget.app.widget` còn đúng một plug-in, của `/Applications`. Đã xoá harness render, các script tải và probe. Không còn tiến trình nào do session này chạy.
