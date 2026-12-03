@@ -1,4 +1,7 @@
-//! Body of a `vocab` envelope: one word with its meanings.
+//! Body of a `vocab` envelope: one word with its meanings, and optionally their
+//! translations into other languages.
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +24,10 @@ pub struct VocabBody {
     pub synonyms: Vec<String>,
     #[serde(default)]
     pub antonyms: Vec<String>,
+    /// Translations keyed by language code, such as `vi`. Left out of the JSON
+    /// when empty, so a body without translations keeps its exact shape.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub translations: BTreeMap<String, VocabTranslation>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +36,23 @@ pub struct Meaning {
     #[serde(default)]
     pub examples: Vec<String>,
 }
+
+/// The word's meanings in one other language.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VocabTranslation {
+    /// Short meaning of the word in its context; one line.
+    pub gloss: String,
+    /// One per source meaning, in the same order, each with as many examples
+    /// as its source meaning.
+    pub meanings: Vec<TranslatedMeaning>,
+    /// The service that translated it, such as `azure`, `google` or `deepl`.
+    /// Google's terms require a notice wherever its output is shown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+}
+
+/// A source meaning translated: same shape as [`Meaning`].
+pub type TranslatedMeaning = Meaning;
 
 /// Decodes and validates a standalone `vocab` body, as sent to `POST /vocab/words`
 /// or built by the ingest command. Fields are named relative to the body, such as
@@ -62,5 +86,44 @@ pub fn check_vocab(body: &VocabBody, prefix: &str) -> Result<(), EnvelopeError> 
     for (i, m) in body.meanings.iter().enumerate() {
         not_blank(&field(&format!("meanings[{i}].definition")), &m.definition)?;
     }
+    for (lang, t) in &body.translations {
+        let at = |name: &str| field(&format!("translations.{lang}{name}"));
+        if !is_language_code(lang) {
+            return Err(EnvelopeError::new(
+                at(""),
+                "must be keyed by a 2 or 3 letter lower-case language code",
+            ));
+        }
+        not_blank(&at(".gloss"), &t.gloss)?;
+        if t.gloss.contains(['\n', '\r']) {
+            return Err(EnvelopeError::new(at(".gloss"), "must be a single line"));
+        }
+        if t.meanings.len() != body.meanings.len() {
+            return Err(EnvelopeError::new(
+                at(".meanings"),
+                format!(
+                    "must have {} meanings, one per source meaning",
+                    body.meanings.len()
+                ),
+            ));
+        }
+        for (i, (tm, source)) in t.meanings.iter().zip(&body.meanings).enumerate() {
+            not_blank(&at(&format!(".meanings[{i}].definition")), &tm.definition)?;
+            if tm.examples.len() != source.examples.len() {
+                return Err(EnvelopeError::new(
+                    at(&format!(".meanings[{i}].examples")),
+                    format!(
+                        "must have {} examples, like its source meaning",
+                        source.examples.len()
+                    ),
+                ));
+            }
+        }
+    }
     Ok(())
+}
+
+/// Same rule as the database's `^[a-z]{2,3}$`.
+fn is_language_code(code: &str) -> bool {
+    (2..=3).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_lowercase())
 }
