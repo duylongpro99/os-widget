@@ -116,7 +116,7 @@ Nơi đặt từng token, không bao giờ ghi vào repo:
 
   Không chạy `security … -w` một mình, không `echo` hay `cat` token, không bật `set -x`.
 - **Bên gửi.** Đặt token publish ở chỗ chứa secret của nơi chạy: repo variable `OS_WIDGET_SERVER` và repo secret `OS_WIDGET_PUBLISH_TOKEN` của GitHub Actions (blog); hai biến cùng tên trong `~/.hermes/.env` (Hermes).
-- **Worker.** Secret của Worker đặt bằng `npx wrangler secret put PUBLISH_TOKEN` và `npx wrangler secret put CLIENT_TOKEN`, chạy trong `crates/worker`.
+- **Worker.** Secret của Worker đặt bằng `npx wrangler secret put PUBLISH_TOKEN` và `npx wrangler secret put CLIENT_TOKEN`, chạy trong `crates/worker`. Worker còn cần secret `SUPABASE_SERVICE_ROLE_KEY` (khoá service role của project Supabase), đặt bằng `npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY`; URL của project là biến thường `SUPABASE_URL` trong `crates/worker/wrangler.toml`. Thiếu một trong hai thì mọi request cần cơ sở dữ liệu đều lỗi.
 
 ### Đổi token
 
@@ -208,3 +208,34 @@ Làm theo ba việc ở [architecture §3.3](architecture.md#33-quy-tắc-tiến
 4. **Deploy Worker** để `POST /items` chấp nhận `kind` mới: từ `crates/worker`, `npx wrangler deploy`. Máy deploy cần `worker-build` (`cargo install worker-build`), target Wasm (`rustup target add wasm32-unknown-unknown`) và `wrangler` (qua `npx`). Sau đó cài lại app theo mục 1 để có view mới.
 
 Trong lúc app chưa cập nhật, một `kind` lạ vẫn hiện `title` và `summary` ở popup, danh sách và widget (view dự phòng), và client bỏ qua block lạ. Thêm trường tuỳ chọn không đổi `v`; đổi nghĩa hoặc bỏ trường thì tăng `v`.
+
+## 6. Migration và sao lưu
+
+Schema nằm trong `supabase/migrations/`, mỗi file một mốc thời gian (`YYYYMMDDHHMMSS_tên.sql`). Mỗi plan thêm file migration của riêng mình với mốc của riêng mình, không sửa file đã lên live.
+
+**Thử trên máy trước.** Cần Docker và Supabase CLI. Trong thư mục repo:
+
+```sh
+supabase start        # lần đầu tải image; chỉ cần cơ sở dữ liệu thì thêm -x với các dịch vụ khác
+supabase db reset     # dựng lại cơ sở dữ liệu cục bộ từ mọi migration
+supabase test db      # chạy các test pgTAP trong supabase/tests/
+supabase stop         # khi xong
+```
+
+`supabase/config.toml` trỏ tới `supabase/seed.sql`, file này chưa có; `db reset` chỉ in cảnh báo `no files matched pattern` rồi chạy tiếp.
+
+**Đưa lên live.** Chạy từ thư mục repo, trên nhánh đã gộp vào `main`:
+
+1. Nối project một lần: `supabase link --project-ref gykrhmpliphrcpiryzuq`.
+2. Sao lưu ra ngoài repo, trước mọi migration: `supabase db dump --linked -f <thư mục ngoài repo>/before-<tên>.sql` (schema), và `supabase db dump --linked --data-only -f <thư mục ngoài repo>/before-<tên>-data.sql` (dữ liệu). Ghi tên file vào báo cáo, không chép nội dung.
+3. Chặn trước khi đẩy: `supabase migration list --linked` không được có phiên bản chỉ có ở remote (cột Local trống). Có thì một worktree hoặc nhánh khác đã đẩy migration chưa gộp vào nhánh này: dừng, gộp `main` trước. Các plan chạy song song đẩy lần lượt, plan nào gộp vào `main` trước thì đẩy trước.
+4. `supabase db push --dry-run` chỉ được liệt kê đúng các file mới của plan; rồi `supabase db push`.
+5. Kiểm kết quả theo plan, rồi deploy Worker nếu mã Worker đổi: `npx wrangler deploy` trong `crates/worker`.
+
+**Gỡ một migration.** Migration có thay đổi khó đảo ngược kèm một script gỡ ở `supabase/rollback/<phiên bản>_<tên>.down.sql`. `db push` không chạy thư mục này. Chạy tay trong một transaction, với `SUPABASE_DB_URL` là URI kết nối của project:
+
+```sh
+psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -1 -f supabase/rollback/20261203000000_language_packs.down.sql
+```
+
+Script gỡ cũng xoá phiên bản đó khỏi `supabase_migrations.schema_migrations`, nên lần `db push` sau áp lại được. Đầu mỗi script ghi rõ dữ liệu nào bị mất khi gỡ. Sau khi gỡ, deploy lại commit Worker trước đó nếu bản mới cần schema mới. Khôi phục cả bản dump ở bước 2 là cách cuối cùng: nó xoá luôn mọi thay đổi các plan khác đã đưa lên sau bản dump.
