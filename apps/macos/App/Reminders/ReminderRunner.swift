@@ -10,7 +10,8 @@ import os
 /// A 30-second timer counts active use and also checks time-of-day reminders. A second timer is set for
 /// the next time-of-day fire so it lands on time, and is set again after every fire, on wake, and when
 /// the clock or the time zone changes. Locking, display sleep and system sleep pause the active-use
-/// count; it runs again once each of them has ended. Changes made in Settings apply at once.
+/// count; it runs again once each of them has ended. Should an unlock notice be lost, the session's lock
+/// state ends the lock pause on a later tick (`LockFallback`). Changes made in Settings apply at once.
 @MainActor
 final class ReminderRunner {
     static let tickInterval: TimeInterval = 30
@@ -29,6 +30,8 @@ final class ReminderRunner {
     private let uptimeOrigin = ContinuousClock.now
     private var lastTickUptime: Date?
     private var pausedSinceLastTick = false
+    /// Ends a lock pause whose unlock notice never came, from the session's lock state.
+    private var lockFallback = LockFallback()
     private var tickCount = 0
     /// A heartbeat line is kept in the log on every this-many-th tick; the others are debug only.
     private static let heartbeatEvery = 10
@@ -87,6 +90,11 @@ final class ReminderRunner {
             log.info("reminder.tick_late gap_s=\(Int(uptime.timeIntervalSince(last)), privacy: .public)")
         }
         lastTickUptime = uptime
+        let onlyLock = scheduler.isPausedOnlyByLock
+        if lockFallback.check(onlyLockPauses: onlyLock, screenLocked: onlyLock ? LockFallback.sessionScreenLocked() : nil) {
+            log.info("reminder.resume_fallback reason=screenLocked")
+            resume(.screenLocked)
+        }
         // A tick that runs while paused, such as one between willSleep and the sleep itself, must not
         // clear the flag: the first tick after the wake would then report the sleep as a late tick.
         pausedSinceLastTick = scheduler.isPaused
@@ -166,7 +174,7 @@ final class ReminderRunner {
             let line = ReminderDiagnostics.line(for: change)
             log.info("\(line, privacy: .public)")
         }
-        let due = scheduler.update(reminders: current, settings: reminders.settings, now: Date())
+        let due = scheduler.update(reminders: current, settings: reminders.settings, now: Date(), uptime: uptime())
         let byID = Dictionary(uniqueKeysWithValues: current.map { ($0.id, $0) })
         for old in known {
             guard let new = byID[old.id] else {

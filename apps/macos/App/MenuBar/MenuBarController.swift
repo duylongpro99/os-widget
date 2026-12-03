@@ -27,7 +27,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     ) { [weak self] in
         self?.settingsWindow.show()
     }
-    private var lastAnnouncementSerial: Int?
+    private var announcementReader = AnnouncementReader()
     private var iconAnimator: MenuBarIconAnimator?
     private var openListObserver: NSObjectProtocol?
     private var resignActiveObserver: NSObjectProtocol?
@@ -42,7 +42,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         environment = env
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
-        lastAnnouncementSerial = env.store.announcement?.serial
+        announcementReader = AnnouncementReader(after: env.store.announcement?.serial)
 
         popover.behavior = .transient
         popover.animates = false
@@ -177,18 +177,16 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     private func observeStore() {
         let store = environment.store
         let syncStatus = syncStatus
-        let (unread, announcement, status, quietMode) = withObservationTracking {
+        let (unread, _, status, quietMode) = withObservationTracking {
             (store.unreadCount, store.announcement, syncStatus.status, store.popupSettings.quietMode)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeStore() }
         }
-        let isNewAnnouncement = announcement != nil && announcement?.serial != lastAnnouncementSerial
-        updateIcon(unreadCount: unread, status: status, quietMode: quietMode, isAnnouncing: isNewAnnouncement)
-        if let announcement, isNewAnnouncement {
-            lastAnnouncementSerial = announcement.serial
-            if popover.isShown {
-                listModel.highlight(announcement.items.map(\.id))
-            }
+        // Every announcement since the last change, so two made in one turn are both highlighted.
+        let announcement = announcementReader.next(from: store)
+        updateIcon(unreadCount: unread, status: status, quietMode: quietMode, isAnnouncing: announcement != nil)
+        if let announcement, popover.isShown {
+            listModel.highlight(announcement.items.map(\.id))
         }
     }
 

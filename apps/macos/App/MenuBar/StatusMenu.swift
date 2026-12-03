@@ -8,7 +8,7 @@ import OSWidgetKit
 @MainActor
 final class StatusMenu: NSObject, NSMenuDelegate {
     /// Popup keys always listed, even before any item with that key arrives.
-    static let knownKinds = ["notification", "generic", "vocab", Item.reminderPopupKey]
+    static let knownKinds: [PopupKey] = [.kind("notification"), .kind("generic"), .kind("vocab"), .localReminders]
 
     let menu = NSMenu()
     private let store: ItemStore
@@ -27,14 +27,17 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     /// The known popup keys, then every other popup key of a stored item that is not deleted, sorted.
-    static func kinds(in items: [Item]) -> [String] {
+    static func kinds(in items: [Item]) -> [PopupKey] {
         let others = Set(items.filter { !$0.isDeleted }.map(\.popupKey)).subtracting(knownKinds)
-        return knownKinds + others.sorted()
+        return knownKinds + others.sorted { title(ofPopupKey: $0) < title(ofPopupKey: $1) }
     }
 
     /// The menu title of a popup key: "Nhắc nhở" for local reminders, the kind name otherwise.
-    static func title(ofPopupKey key: String) -> String {
-        key == Item.reminderPopupKey ? "Nhắc nhở" : key
+    static func title(ofPopupKey key: PopupKey) -> String {
+        switch key {
+        case .kind(let kind): kind
+        case .localReminders: "Nhắc nhở"
+        }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -61,7 +64,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         for kind in Self.kinds(in: store.items) {
             let entry = item(Self.title(ofPopupKey: kind), #selector(togglePopupKind(_:)))
             entry.representedObject = kind
-            entry.state = settings.isEnabled(kind: kind) ? .on : .off
+            entry.state = settings.isEnabled(kind) ? .on : .off
             entry.indentationLevel = 1
             menu.addItem(entry)
         }
@@ -89,8 +92,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     @objc private func togglePopupKind(_ sender: NSMenuItem) {
-        guard let kind = sender.representedObject as? String else { return }
-        store.setPopup(kind: kind, enabled: !store.popupSettings.isEnabled(kind: kind))
+        guard let key = sender.representedObject as? PopupKey else { return }
+        store.setPopup(key, enabled: !store.popupSettings.isEnabled(key))
     }
 
     @objc private func toggleQuietMode() {

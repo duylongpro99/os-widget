@@ -6,7 +6,8 @@ import os
 
 /// Shows new items in a non-activating panel under the menu bar icon.
 ///
-/// It watches `store.announcement` only. Each new announcement goes through `PopupPolicy`; a shown
+/// It watches `store.announcement` only, and reads every announcement not seen yet through an
+/// `AnnouncementReader`, so several made in one turn arrive as one batch. Each batch goes through `PopupPolicy`; a shown
 /// popup closes after 30 seconds without the pointer inside it, when the list opens, or when the user
 /// clicks it. Closing without clicking the card leaves the item unread. `anchor` returns the icon's
 /// frame on screen and `isListOpen` whether the item list is showing; both come from
@@ -36,7 +37,7 @@ final class PopupController {
     private var closeTimer: Timer?
     /// Whether the pointer is inside the panel, from its tracking area.
     private var pointerIsInside = false
-    private var lastSerial: Int?
+    private var reader = AnnouncementReader()
     private var popoverObserver: NSObjectProtocol?
 
     init(env: AppEnvironment, anchor: @escaping () -> NSRect?, isListOpen: @escaping () -> Bool) {
@@ -58,13 +59,15 @@ final class PopupController {
 
     // MARK: - Announcements
 
+    /// Observation reports one change for any number of announcements made before the `Task` runs, so
+    /// the reader collects every one since the last batch handled.
     private func observeAnnouncements() {
-        let announcement = withObservationTracking {
-            environment.store.announcement
+        withObservationTracking {
+            _ = environment.store.announcement
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeAnnouncements() }
         }
-        handle(announcement)
+        handle(reader.next(from: environment.store))
     }
 
     /// Re-checks what the popup shows whenever the stored items change (read, deleted or expired on
@@ -99,8 +102,7 @@ final class PopupController {
     }
 
     private func handle(_ announcement: Announcement?) {
-        guard let announcement, announcement.serial != lastSerial else { return }
-        lastSerial = announcement.serial
+        guard let announcement else { return }
         let now = Date()
         let decision = PopupPolicy.decide(
             items: announcement.items,

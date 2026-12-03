@@ -8,7 +8,8 @@ import Foundation
 /// time stays below `breakThreshold`; a short pause in input is still use. An idle stretch or a pause of
 /// at least `breakThreshold` is a break and resets every count to zero. Each reminder keeps its own count
 /// since its last fire or reset; `due(at:)` returns the ones that reached their interval and restarts
-/// them. A reminder that is new, newly enabled or edited starts at zero.
+/// them. A reminder that is new, newly enabled or edited starts at zero and counts only use after the
+/// moment it was given to `setReminders`.
 public struct ActiveUseClock: Sendable, Equatable {
     /// Idle or paused at least this long is a break. May change while running; the next tick or resume
     /// uses the new value.
@@ -29,6 +30,9 @@ public struct ActiveUseClock: Sendable, Equatable {
         var reminder: Reminder
         var interval: TimeInterval
         var elapsed: TimeInterval = 0
+        /// The moment a new or changed reminder was added, until the count passes it: use before it is
+        /// not this reminder's.
+        var countsFrom: Date?
     }
 
     public init(breakThreshold: TimeInterval = ReminderSettings.default.breakSeconds) {
@@ -45,8 +49,9 @@ public struct ActiveUseClock: Sendable, Equatable {
     }
 
     /// Tracks the enabled interval reminders among `reminders`. One already tracked and unchanged keeps
-    /// its count; a new or changed one starts at zero; the others are forgotten.
-    public mutating func setReminders(_ reminders: [Reminder]) {
+    /// its count; a new or changed one starts at zero and counts only use after `now`; the others are
+    /// forgotten.
+    public mutating func setReminders(_ reminders: [Reminder], at now: Date) {
         var next: [Reminder.ID: Tracked] = [:]
         var nextOrder: [Reminder.ID] = []
         for reminder in reminders where reminder.enabled {
@@ -54,7 +59,7 @@ public struct ActiveUseClock: Sendable, Equatable {
             if let existing = tracked[reminder.id], existing.reminder == reminder {
                 next[reminder.id] = existing
             } else {
-                next[reminder.id] = Tracked(reminder: reminder, interval: TimeInterval(minutes * 60))
+                next[reminder.id] = Tracked(reminder: reminder, interval: TimeInterval(minutes * 60), countsFrom: now)
             }
             nextOrder.append(reminder.id)
         }
@@ -134,9 +139,14 @@ public struct ActiveUseClock: Sendable, Equatable {
 
     private mutating func count(until now: Date) {
         guard let countedUntil else { return }
-        let delta = now.timeIntervalSince(countedUntil)
-        guard delta > 0 else { return }
-        for id in order { tracked[id]?.elapsed += delta }
+        guard now > countedUntil else { return }
+        for id in order {
+            guard var entry = tracked[id] else { continue }
+            let from = max(countedUntil, entry.countsFrom ?? countedUntil)
+            if now > from { entry.elapsed += now.timeIntervalSince(from) }
+            if let start = entry.countsFrom, now >= start { entry.countsFrom = nil }
+            tracked[id] = entry
+        }
     }
 
     private mutating func resetAll() {
