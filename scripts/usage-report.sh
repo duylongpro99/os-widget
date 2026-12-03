@@ -155,10 +155,11 @@ if row="$(export "${pg_env[@]}"; psql -X -q -At -F ' ' -v ON_ERROR_STOP=1 -c "
   select pg_database_size(current_database()),
          (select count(*) from public.items),
          (select count(*) from public.events),
-         (select count(*) from public.vocab_words),
+         (select count(*) from public.pack_words),
+         (select count(*) from public.pack_word_translations),
          (select count(*) from public.events where created_at >= '$date'::timestamptz and created_at < '$next'::timestamptz)")"; then
-  read -r db_bytes items_n events_n vocab_n events_today <<<"$row"
-  echo "database: $db_bytes bytes (limit $db_limit); rows items=$items_n events=$events_n vocab_words=$vocab_n; events on $date: $events_today"
+  read -r db_bytes items_n events_n words_n translations_n events_today <<<"$row"
+  echo "database: $db_bytes bytes (limit $db_limit); rows items=$items_n events=$events_n pack_words=$words_n pack_word_translations=$translations_n; events on $date: $events_today"
 else
   db_failed=1
   echo "database query failed; the database figures are na" >&2
