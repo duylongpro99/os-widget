@@ -154,11 +154,9 @@ private struct Sidebar: View {
 }
 
 private struct EmptyDetail: View {
-    @Environment(ThemeClock.self) private var themeClock
-
     var body: some View {
         VStack(spacing: 14) {
-            PeekShape(pose: .idle, faceStyle: .gradient(themeClock.palette))
+            SparrowShape(pose: .idle)
                 .frame(width: 64, height: 64)
             Text("Chưa có mục nào")
                 .font(.system(size: 17, weight: .semibold, design: .rounded))

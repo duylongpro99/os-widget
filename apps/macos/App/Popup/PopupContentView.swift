@@ -11,7 +11,7 @@ final class PopupCountdownModel {
     var countdown: PopupCountdown?
 }
 
-/// What the popup shows: a greeting band with Peek, an opener and a line for the item's kind over the
+/// What the popup shows: a greeting band with Sẻ, an opener and a line for the item's kind over the
 /// Aurora gradient of the current palette, then the card of the newest item, a "+N" line when more items
 /// arrived, and a countdown bar. The card comes from `card` so the popup renders items the same way as
 /// the list.
@@ -51,7 +51,7 @@ struct PopupContentView<Card: View>: View {
     private var header: some View {
         let ink = Palette.ink(for: colorScheme).color
         return HStack(spacing: 10) {
-            PeekShape(pose: .new, faceStyle: .gradient(themeClock.palette))
+            SparrowShape(pose: .new)
                 .frame(width: 34, height: 34)
             VStack(alignment: .leading, spacing: 1) {
                 Text(opener)

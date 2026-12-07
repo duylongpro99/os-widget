@@ -1,15 +1,15 @@
 import AppKit
 import OSWidgetKit
 
-/// Shows Peek in the status item button and plays one short animation when the icon's state changes.
+/// Shows Sẻ in the status item button and plays one short animation when the icon's state changes.
 ///
 /// At most one timer exists at any time: the frame timer while an animation plays (never longer than two
-/// seconds), or, while Peek is idle, the single timer that schedules the next blink. Under Reduce Motion
+/// seconds), or, while Sẻ is idle, the single timer that schedules the next blink. Under Reduce Motion
 /// it shows the rest pose and schedules nothing.
 @MainActor
 final class MenuBarIconAnimator {
     private let button: NSStatusBarButton
-    private let renderer = PeekIconRenderer()
+    private let renderer = SparrowIconRenderer()
     private let reduceMotion: () -> Bool
     private let now: () -> TimeInterval
     private var generator: any RandomNumberGenerator
@@ -54,7 +54,7 @@ final class MenuBarIconAnimator {
             // `finish()` moves on to the latest state when the animation ends.
             return
         }
-        let rest = PeekAnimation.restPose(for: newState, showsBadge: showsBadge)
+        let rest = SparrowAnimation.restPose(for: newState, showsBadge: showsBadge)
         if previous == nil {
             // The first icon shown at launch is not a change, so it does not animate.
             show(rest)
@@ -72,15 +72,15 @@ final class MenuBarIconAnimator {
 
     // MARK: Playing
 
-    /// The state whose animation is playing, or `nil` while Peek rests.
+    /// The state whose animation is playing, or `nil` while Sẻ rests.
     private var playingState: MenuBarIconState?
 
     private func play(_ playing: MenuBarIconState) {
         stopTimer()
         playingState = playing
-        let animation = PeekAnimation.animation(for: playing, showsBadge: showsBadge)
+        let animation = SparrowAnimation.animation(for: playing, showsBadge: showsBadge)
         let start = now()
-        let frameTime = 1 / Double(PeekAnimation.framesPerSecond)
+        let frameTime = 1 / Double(SparrowAnimation.framesPerSecond)
         show(animation.frames[0])
         let timer = Timer(timeInterval: frameTime, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -108,7 +108,7 @@ final class MenuBarIconAnimator {
             play(state)
             return
         }
-        show(PeekAnimation.restPose(for: state, showsBadge: showsBadge))
+        show(SparrowAnimation.restPose(for: state, showsBadge: showsBadge))
         scheduleBlinkIfIdle()
     }
 
@@ -139,13 +139,13 @@ final class MenuBarIconAnimator {
         guard let state else { return }
         if reduceMotion() {
             stopTimer()
-            show(PeekAnimation.restPose(for: state, showsBadge: showsBadge))
+            show(SparrowAnimation.restPose(for: state, showsBadge: showsBadge))
         } else if playingState == nil, timer == nil {
             scheduleBlinkIfIdle()
         }
     }
 
-    private func show(_ pose: PeekPose) {
+    private func show(_ pose: SparrowPose) {
         button.image = renderer.image(for: pose, accessibilityDescription: accessibilityDescription)
     }
 }

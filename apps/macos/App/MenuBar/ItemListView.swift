@@ -196,7 +196,7 @@ struct ItemListView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            PeekShape(pose: store.unreadCount > 0 ? .unread : .idle, faceStyle: .gradient(themeClock.palette))
+            SparrowShape(pose: store.unreadCount > 0 ? .unread : .idle)
                 .frame(width: 26, height: 26)
             Text("What's up")
                 .font(.system(size: 15, weight: .bold, design: .rounded))

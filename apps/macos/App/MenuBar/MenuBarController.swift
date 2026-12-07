@@ -9,7 +9,7 @@ extension Notification.Name {
 }
 
 /// Owns the menu bar icon. A left click toggles the item list in a popover; a right click (or
-/// control-click) opens the status menu. The icon is Peek, which plays a short animation per state change
+/// control-click) opens the status menu. The icon is Sẻ, which plays a short animation per state change
 /// (see `MenuBarIconAnimator`).
 @MainActor
 final class MenuBarController: NSObject, NSPopoverDelegate {
@@ -61,6 +61,8 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             button.target = self
             button.action = #selector(handleClick(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            // Sẻ is drawn at its own size; scaling would shrink it back to the default icon size.
+            button.imageScaling = .scaleNone
             iconAnimator = MenuBarIconAnimator(button: button)
         }
         openListObserver = NotificationCenter.default.addObserver(
