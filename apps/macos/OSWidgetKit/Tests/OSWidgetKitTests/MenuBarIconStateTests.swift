@@ -146,108 +146,115 @@ struct MenuBarIconStateTests {
     @Test func everyAnimationEndsInItsRestPose() {
         for state in MenuBarIconState.allCases {
             for badge in [false, true] {
-                let animation = PeekAnimation.animation(for: state, showsBadge: badge)
-                #expect(animation.frames.last == PeekAnimation.restPose(for: state, showsBadge: badge), "\(state) badge \(badge)")
+                let animation = SparrowAnimation.animation(for: state, showsBadge: badge)
+                #expect(animation.frames.last == SparrowAnimation.restPose(for: state, showsBadge: badge), "\(state) badge \(badge)")
             }
         }
     }
 
     @Test func noAnimationRunsLongerThanTwoSeconds() {
         for state in MenuBarIconState.allCases {
-            let animation = PeekAnimation.animation(for: state, showsBadge: true)
+            let animation = SparrowAnimation.animation(for: state, showsBadge: true)
             #expect(animation.duration > 0)
-            #expect(animation.duration <= PeekAnimation.maxDuration, "\(state)")
+            #expect(animation.duration <= SparrowAnimation.maxDuration, "\(state)")
         }
-        #expect(PeekAnimation.maxDuration == 2)
+        #expect(SparrowAnimation.maxDuration == 2)
     }
 
     @Test func framesRunAtThirtyPerSecond() {
-        #expect(PeekAnimation.framesPerSecond == 30)
+        #expect(SparrowAnimation.framesPerSecond == 30)
         for state in MenuBarIconState.allCases {
-            let animation = PeekAnimation.animation(for: state, showsBadge: true)
+            let animation = SparrowAnimation.animation(for: state, showsBadge: true)
             #expect(abs(animation.duration - Double(animation.frames.count - 1) / 30) < 1e-9)
         }
     }
 
     @Test func idleBlinkTakesAboutThreeTenthsOfASecond() {
-        let blink = PeekAnimation.animation(for: .idle, showsBadge: false)
+        let blink = SparrowAnimation.animation(for: .idle, showsBadge: false)
         #expect(abs(blink.duration - 0.3) < 0.05)
-        #expect(blink.frames.contains { $0.eyes == .closed })
-        #expect(blink.frames.first?.eyes == .open)
+        #expect(blink.frames.contains { $0.eye == .closed })
+        #expect(blink.frames.first?.eye == .open)
     }
 
-    @Test func newRisesAndWavesThreeTimesThenRestsAsUnread() {
-        let animation = PeekAnimation.animation(for: .new, showsBadge: true)
-        var rises = 0
+    @Test func newHopsTwiceChirpsAndRestsAsUnread() {
+        let animation = SparrowAnimation.animation(for: .new, showsBadge: true)
+        var hops = 0
         var wasUp = false
         for frame in animation.frames {
-            let up = frame.headOffset < -3
-            if up && !wasUp { rises += 1 }
+            let up = frame.bodyOffset < -2
+            if up && !wasUp { hops += 1 }
             wasUp = up
         }
-        #expect(rises == 3)
-        #expect(animation.frames.contains { $0.waveAngle != nil })
-        #expect(animation.frames.contains { $0.bang > 0.9 })
-        #expect(PeekAnimation.restPose(for: .new, showsBadge: true) == PeekAnimation.restPose(for: .unread, showsBadge: true))
+        #expect(hops == 2)
+        #expect(animation.frames.contains { $0.bodyOffset == -SparrowAnimation.hopHeight })
+        #expect(animation.frames.contains { $0.chirp > 0.9 })
+        #expect(animation.frames.last?.chirp == 0)
+        #expect(animation.frames.allSatisfy { $0.eye == .happy })
+        #expect(SparrowAnimation.restPose(for: .new, showsBadge: true) == SparrowAnimation.restPose(for: .unread, showsBadge: true))
     }
 
     @Test func restPosesMatchTheirStates() {
-        let unread = PeekAnimation.restPose(for: .unread, showsBadge: true)
-        #expect(unread.eyes == .happy)
+        let unread = SparrowAnimation.restPose(for: .unread, showsBadge: true)
+        #expect(unread.eye == .happy)
         #expect(unread.badgeScale == 1)
 
-        let quiet = PeekAnimation.restPose(for: .quiet, showsBadge: false)
-        #expect(quiet.headOffset > 0)
+        let quiet = SparrowAnimation.restPose(for: .quiet, showsBadge: false)
+        #expect(quiet.bodyOffset > 0)
+        #expect(quiet.eye == .closed)
         #expect(quiet.zMark == nil)
         #expect(quiet.badgeScale == 0)
 
-        let offline = PeekAnimation.restPose(for: .offline, showsBadge: false)
-        #expect(offline.dashedArc)
-        #expect(offline.lookOffset == 0)
+        let offline = SparrowAnimation.restPose(for: .offline, showsBadge: false)
+        #expect(offline.dim == 0.5)
+        #expect(offline.eye == .closed)
+        #expect(offline.mirror == 1)
 
-        let attention = PeekAnimation.restPose(for: .attention, showsBadge: false)
-        #expect(attention.eyes == .wide)
+        let attention = SparrowAnimation.restPose(for: .attention, showsBadge: false)
+        #expect(attention.eye == .wide)
         #expect(attention.bang == 1)
 
-        let idle = PeekAnimation.restPose(for: .idle, showsBadge: false)
-        #expect(idle.eyes == .open)
-        #expect(idle.headOffset == 0 && idle.badgeScale == 0 && idle.bang == 0)
+        let idle = SparrowAnimation.restPose(for: .idle, showsBadge: false)
+        #expect(idle.eye == .open)
+        #expect(idle.bodyOffset == 0 && idle.badgeScale == 0 && idle.bang == 0 && idle.dim == 1)
     }
 
     @Test func quietAndOfflineKeepTheBadgeWhenThereAreUnreadItems() {
         for state in [MenuBarIconState.quiet, .offline, .attention] {
-            #expect(PeekAnimation.restPose(for: state, showsBadge: true).badgeScale == 1, "\(state)")
-            #expect(PeekAnimation.restPose(for: state, showsBadge: false).badgeScale == 0, "\(state)")
+            #expect(SparrowAnimation.restPose(for: state, showsBadge: true).badgeScale == 1, "\(state)")
+            #expect(SparrowAnimation.restPose(for: state, showsBadge: false).badgeScale == 0, "\(state)")
         }
     }
 
-    @Test func attentionBadgeStepsAsideFromTheBang() {
-        #expect(PeekAnimation.restPose(for: .attention, showsBadge: true).badgeLeading)
-        #expect(PeekAnimation.restPose(for: .unread, showsBadge: true).badgeLeading == false)
-    }
-
-    @Test func quietBadgeStepsAsideFromTheFloatingZ() {
-        let frames = PeekAnimation.animation(for: .quiet, showsBadge: true).frames
-        #expect(frames.filter { $0.zMark != nil }.allSatisfy { $0.badgeLeading })
-        #expect(PeekAnimation.restPose(for: .quiet, showsBadge: true).badgeLeading)
-    }
-
-    @Test func offlineLooksBothWaysOnce() {
-        let looks = PeekAnimation.animation(for: .offline, showsBadge: false).frames.map(\.lookOffset)
-        #expect(looks.contains { $0 < -1 })
-        #expect(looks.contains { $0 > 1 })
+    @Test func offlineTurnsBothWaysOnceAndRestsDimmed() {
+        let frames = SparrowAnimation.animation(for: .offline, showsBadge: true).frames
+        let mirrors = frames.map(\.mirror)
+        #expect(mirrors.first == 1)
+        #expect(mirrors.contains { $0 < -0.9 })
+        #expect(mirrors.last == 1)
+        // It turns left once and back: the sign changes exactly twice.
+        let flips = zip(mirrors, mirrors.dropFirst()).count { ($0 >= 0) != ($1 >= 0) }
+        #expect(flips == 2)
+        #expect(frames.first?.dim == 1)
+        #expect(frames.last?.dim == 0.5)
+        // The dot keeps full strength while the bird dims.
+        #expect(frames.allSatisfy { $0.badgeScale == 1 })
     }
 
     @Test func attentionShakesBothWays() {
-        let tilts = PeekAnimation.animation(for: .attention, showsBadge: false).frames.map(\.tilt)
+        let tilts = SparrowAnimation.animation(for: .attention, showsBadge: false).frames.map(\.tilt)
         #expect(tilts.contains { $0 < -5 })
         #expect(tilts.contains { $0 > 5 })
+        #expect(tilts.allSatisfy { abs($0) <= 10 })
+        #expect(tilts.contains(-10) && tilts.contains(9))
     }
 
     @Test func quietFloatsTheZOnce() {
-        let marks = PeekAnimation.animation(for: .quiet, showsBadge: false).frames.compactMap(\.zMark)
+        let frames = SparrowAnimation.animation(for: .quiet, showsBadge: false).frames
+        let marks = frames.compactMap(\.zMark)
         #expect(marks.first == 0)
         #expect(marks.contains { $0 > 0.9 })
+        #expect(frames.first?.bodyOffset == 0)
+        #expect(frames.last?.zMark == nil)
     }
 
     // MARK: Idle blink schedule

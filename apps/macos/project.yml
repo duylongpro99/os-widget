@@ -50,6 +50,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: local.oswidget.app
+        # Sẻ on the "Trà xanh" gradient, drawn by scripts/render-app-icon.swift.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # The bundle file is "What's up.app" so Login Items shows that name; the module, executable and
         # process keep the name OSWidget (scripts match `pgrep -x OSWidget` and the log predicate).
         PRODUCT_NAME: "What's up"

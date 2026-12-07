@@ -6,7 +6,7 @@ module, executable and process (`OSWidget`) and the bundle ids (`local.oswidget.
 so the Keychain token and the App Group data survive the rename.
 
 - `project.yml` is the XcodeGen spec. The generated `OSWidget.xcodeproj` is not committed.
-- `App/` holds the app target: entry point, environment, theme clock, menu bar (Peek icon and item list),
+- `App/` holds the app target: entry point, environment, theme clock, menu bar (Sẻ icon and item list),
   popup, detail window and settings window.
   `App/Widget/` connects the app to the widget (`WidgetWiring`).
 - `Widget/` holds the widget extension target `OSWidgetWidget`, embedded in the app.
@@ -43,8 +43,12 @@ xcodebuild -project OSWidget.xcodeproj -scheme OSWidget -configuration Debug \
 - **Palettes.** Five soft palettes (Sương sớm, Trà xanh, Biển lặng, Hoàng hôn dịu, Oải hương) follow the
   time of day in slots 05–09, 09–13, 13–17, 17–20 and 20–05, shuffled once per day, with light and dark
   variants. The popup, list, detail window and widgets all read the same one (`OSWidgetKit/Theme/`).
-- **Peek icon.** The menu bar icon has six states, plays one animation per state change, blinks while
-  idle every 2 to 3 minutes, and plays nothing under Reduce Motion.
+- **Sẻ icon.** The menu bar icon is Sẻ, a round sparrow drawn at 22 pt from `SparrowGeometry`. It has
+  six states, plays one animation per state change, blinks while idle every 2 to 3 minutes, and plays
+  nothing under Reduce Motion.
+- **App icon.** Sẻ on the "Trà xanh" gradient, in `App/Assets.xcassets/AppIcon.appiconset`. The PNGs come
+  from `scripts/render-app-icon.swift` (usage at the top of the script), which draws from the same
+  `SparrowGeometry`; rerun it after changing the geometry.
 - **List and window.** The newest item is always expanded (capped at 320 pt, "Xem tiếp trong cửa sổ
   lớn" for the rest); other items expand in place. The ⤢ button or a double-click opens the detail
   window, which steps between items with ↑/↓, closes on Esc and remembers its frame.

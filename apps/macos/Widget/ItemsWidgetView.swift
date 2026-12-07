@@ -4,7 +4,7 @@ import WidgetKit
 
 /// The items widget on the Aurora background.
 ///
-/// - Small: the unread count, the newest title and Peek rising from the bottom edge.
+/// - Small: the unread count, the newest title and Sẻ standing in the bottom-right corner.
 /// - Medium: the newest item large, with "Đã đọc" and "Xem chi tiết".
 /// - Large: the same, then the next four items in frosted rows.
 struct ItemsWidgetView: View {
@@ -73,10 +73,10 @@ struct ItemsWidgetContent: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .widgetURL(entry.snapshot?.items.first.map { DeepLink.url(forItem: $0.id) })
         .overlay(alignment: .bottomTrailing) {
-            PeekShape(pose: PeekMood.pose(for: entry.snapshot))
-                .frame(width: 92, height: 92)
-                .offset(x: 8, y: 16)
-                .widgetAccentable()
+            // Feet on the bottom edge: the grid leaves 1.3 of its 24 units below them.
+            WidgetSparrow(pose: SparrowMood.pose(for: entry.snapshot))
+                .frame(width: 64, height: 64)
+                .offset(x: 6, y: 3)
         }
     }
 
@@ -84,7 +84,7 @@ struct ItemsWidgetContent: View {
 
     private func wide(rows: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            AuroraHeader(title: "What's up", pose: PeekMood.pose(for: entry.snapshot)) {
+            AuroraHeader(title: "What's up", pose: SparrowMood.pose(for: entry.snapshot)) {
                 if unread > 0 {
                     CountPill(text: Text("\(unread) mới"))
                 }
@@ -231,23 +231,33 @@ extension View {
     }
 }
 
-/// Peek, the title and a trailing pill.
+/// Sẻ, the title and a trailing pill.
 struct AuroraHeader<Trailing: View>: View {
     let title: LocalizedStringKey
-    let pose: PeekShape.Pose
+    let pose: SparrowShape.Pose
     @ViewBuilder let trailing: Trailing
 
     var body: some View {
         HStack(spacing: 7) {
-            PeekShape(pose: pose)
+            WidgetSparrow(pose: pose)
                 .frame(width: 22, height: 22)
-                .widgetAccentable()
             Text(title)
                 .font(.system(size: 14, weight: .bold, design: .rounded))
                 .lineLimit(1)
             Spacer(minLength: 4)
             trailing
         }
+    }
+}
+
+/// Sẻ in the widget's ink, joining the system's accent group in the tinted modes.
+struct WidgetSparrow: View {
+    let pose: SparrowShape.Pose
+    @Environment(\.auroraInk) private var ink
+
+    var body: some View {
+        SparrowShape(pose: pose, tint: ink.text)
+            .widgetAccentable()
     }
 }
 

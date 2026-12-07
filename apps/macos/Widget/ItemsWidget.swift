@@ -11,7 +11,7 @@ struct ItemsWidget: Widget {
         .configurationDisplayName("What's up")
         .description("Các mục mới nhất")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
-        // The views pad themselves so Peek can sit on the bottom edge of the small size.
+        // The views pad themselves so Sẻ can stand on the bottom edge of the small size.
         .contentMarginsDisabled()
     }
 }

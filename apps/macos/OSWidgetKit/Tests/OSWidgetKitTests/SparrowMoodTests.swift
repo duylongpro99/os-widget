@@ -2,8 +2,8 @@ import Testing
 
 @testable import OSWidgetKit
 
-/// Peek's pose on the items widget and on the vocab widget.
-struct PeekMoodTests {
+/// Sẻ's pose on the items widget and on the vocab widget.
+struct SparrowMoodTests {
     private func notification(_ id: String, read: Bool) -> Item {
         TestData.item(id, read: read)
     }
@@ -30,38 +30,38 @@ struct PeekMoodTests {
     // MARK: Items widget
 
     @Test func itemsPoseWithoutSnapshotIsOffline() {
-        #expect(PeekMood.pose(for: nil) == .offline)
+        #expect(SparrowMood.pose(for: nil) == .offline)
     }
 
     @Test func itemsPoseOfEmptyStoreIsQuiet() {
-        #expect(PeekMood.pose(for: .empty) == .quiet)
+        #expect(SparrowMood.pose(for: .empty) == .quiet)
     }
 
     @Test func itemsPoseWithAnyUnreadIsUnread() {
         let items = [notification("a", read: true), notification("b", read: false)]
-        #expect(PeekMood.pose(for: snapshot(items: items)) == .unread)
+        #expect(SparrowMood.pose(for: snapshot(items: items)) == .unread)
     }
 
     @Test func itemsPoseWhenAllReadIsIdle() {
-        #expect(PeekMood.pose(for: snapshot(items: [notification("a", read: true)])) == .idle)
+        #expect(SparrowMood.pose(for: snapshot(items: [notification("a", read: true)])) == .idle)
     }
 
     // MARK: Vocab widget
 
     @Test func vocabPoseWithoutSnapshotIsOffline() {
-        #expect(PeekMood.vocabPose(for: nil) == .offline)
+        #expect(SparrowMood.vocabPose(for: nil) == .offline)
     }
 
     @Test func vocabPoseWithoutVocabItemIsQuiet() {
         let unreadOther = snapshot(items: [notification("a", read: false)])
-        #expect(PeekMood.vocabPose(for: unreadOther) == .quiet)
-        #expect(PeekMood.vocabPose(for: .empty) == .quiet)
+        #expect(SparrowMood.vocabPose(for: unreadOther) == .quiet)
+        #expect(SparrowMood.vocabPose(for: .empty) == .quiet)
     }
 
     @Test func vocabPoseWithUnreadWordIsUnreadEvenWhenEverythingElseIsRead() {
         let word = vocab(read: false)
         let items = [word, notification("a", read: true), notification("b", read: true)]
-        #expect(PeekMood.vocabPose(for: snapshot(items: items, latestVocab: word)) == .unread)
+        #expect(SparrowMood.vocabPose(for: snapshot(items: items, latestVocab: word)) == .unread)
     }
 
     @Test func vocabPoseWithReadWordIsIdleWhateverOthersAreUnread() {
@@ -69,6 +69,6 @@ struct PeekMoodTests {
         let items = [word] + (1...3).map { notification("n\($0)", read: false) }
         let shot = snapshot(items: items, latestVocab: word)
         #expect(shot.unreadCount == 3)
-        #expect(PeekMood.vocabPose(for: shot) == .idle)
+        #expect(SparrowMood.vocabPose(for: shot) == .idle)
     }
 }

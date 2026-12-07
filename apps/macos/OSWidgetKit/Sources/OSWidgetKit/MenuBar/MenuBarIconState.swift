@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the menu bar icon says right now. One state maps to one Peek pose and one short animation.
+/// What the menu bar icon says right now. One state maps to one Sẻ pose and one short animation.
 public enum MenuBarIconState: CaseIterable, Hashable, Sendable {
     case idle
     /// Items just arrived (the popup's trigger).
@@ -56,7 +56,7 @@ public enum MenuBarIconState: CaseIterable, Hashable, Sendable {
     }
 }
 
-/// When the idle Peek blinks: once, at a random moment two to three minutes after the last animation.
+/// When the idle Sẻ blinks: once, at a random moment two to three minutes after the last animation.
 public enum IdleBlinkSchedule {
     public static let delayRange: ClosedRange<TimeInterval> = 120...180
 

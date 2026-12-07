@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's up: icon thay thế Peek, vòng 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0f14);--ink:light-dark(#1f2430,#eef0f4);--mute:light-dark(#5d6270,#a3a8b4);--line:light-dark(#e5e7ec,#262a33);--panel:light-dark(#f6f7f9,#151820)}
+html[data-theme=light]{color-scheme:light}html[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding:clamp(22px,3.2vw,44px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:Fredoka,Inter,sans-serif;font-weight:600;letter-spacing:-.01em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,4.4vw,46px)}h2{font-size:clamp(22px,2.6vw,28px);margin-bottom:10px}h3{font-size:22px}
+.lede{color:var(--mute);max-width:76ch;margin:10px 0 0}
+.ctl{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+.ctl .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.ctl .lab{font-size:13px;color:var(--mute)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:500 14px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 13px;cursor:pointer;min-height:36px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* lineup: every concept side by side at real size */
+.lineup{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,132px),1fr));gap:10px;margin-top:18px}
+.lu{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--panel)}
+.lu .ai{display:grid;place-items:center;padding:16px 0 10px}
+.lu .mb{display:flex;justify-content:center;gap:12px;padding:6px 0;font-size:0}
+.lu .mb svg{width:18px;height:18px}
+.lu .mb.l{background:#ececec;color:#1d1d1f}.lu .mb.d{background:#2a2a2c;color:#f5f5f7}
+.lu b{display:block;text-align:center;font:600 14px Fredoka,sans-serif;padding:6px 4px 8px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:18px;margin-top:22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.card .top{display:flex;gap:14px;align-items:center}
+.hero{width:104px;height:104px;flex:none;border-radius:24px;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink)}
+.hero svg{width:76px;height:76px}
+.app{flex:none;width:104px;height:104px;border-radius:24px;display:grid;place-items:center;color:#1f2430;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 6px 18px rgba(20,30,60,.14)}
+.app svg{width:62px;height:62px}
+.app.sm{width:64px;height:64px;border-radius:15px}.app.sm svg{width:38px;height:38px}
+.pal-mist{background:radial-gradient(80% 110% at 0% 0%,#b8d4c8 0,transparent 70%),radial-gradient(90% 120% at 100% 100%,#c7bfe0 0,transparent 70%),#a9c1dc}
+.pal-matcha{background:radial-gradient(80% 110% at 0% 0%,#d6e2bf 0,transparent 70%),radial-gradient(90% 120% at 100% 100%,#7fae9f 0,transparent 70%),#a9c8a4}
+.pal-ocean{background:radial-gradient(80% 110% at 0% 0%,#c3dde3 0,transparent 70%),radial-gradient(90% 120% at 100% 100%,#8aa6c6 0,transparent 70%),#9fc1d4}
+.pal-dusty{background:radial-gradient(80% 110% at 0% 0%,#efcfd2 0,transparent 70%),radial-gradient(90% 120% at 100% 100%,#b4c3dc 0,transparent 70%),#d6c3dd}
+.pal-lavender{background:radial-gradient(80% 110% at 0% 0%,#e3d9ef 0,transparent 70%),radial-gradient(90% 120% at 100% 100%,#a9b8dc 0,transparent 70%),#c5c3e6}
+.tag{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.02em;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--mute);margin-bottom:6px}
+.pun{color:var(--mute);font-size:14px;margin-top:4px}
+.bars{display:grid;gap:6px}
+.bar{display:flex;align-items:center;justify-content:flex-end;gap:14px;height:26px;padding:0 12px;border-radius:8px;font:500 13px -apple-system,system-ui,sans-serif}
+.bar.l{background:#ececec;color:#1d1d1f}.bar.d{background:#2a2a2c;color:#f5f5f7}
+.bar svg{width:18px;height:18px}.bar .ghost{opacity:.55;display:flex;gap:12px;align-items:center}
+.bar .ghost i{display:block;width:15px;height:10px;border:1.5px solid currentColor;border-radius:3px}
+.bar .ghost i.w{border-radius:50% 50% 0 0;border-bottom:0;height:8px}
+.states{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.st{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 2px 5px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--ink);cursor:pointer;font:inherit}
+.st svg{width:30px;height:30px}.st span{font-size:11px;color:var(--mute);white-space:nowrap}
+.st[aria-pressed=true]{border-color:var(--ink)}
+.story{font-size:14.5px;margin:0}
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:14px}
+.pc b{display:block;font-size:12px;letter-spacing:.03em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}
+.pc ul{margin:0;padding-left:18px}
+.pick{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));margin-top:12px}
+.pick div{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-size:15px}
+.pick div b{font-family:Fredoka,sans-serif;font-size:18px;font-weight:600;display:block;margin-bottom:4px}
+
+/* inside the mask: white shows, black cuts */
+svg.ic .w{fill:#fff}svg.ic .k{fill:#000}
+svg.ic .wl{fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+svg.ic .kl{fill:none;stroke:#000;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+svg.ic .fb{transform-box:fill-box;transform-origin:center}
+svg.ic .bot{transform-box:fill-box;transform-origin:50% 100%}
+svg.ic .vb{transform-box:view-box;transform-origin:12px 12px}
+svg.ic .sw{transform-box:view-box;transform-origin:12px 22px}
+svg.ic .hang{transform-box:view-box;transform-origin:12px 1.2px}
+.play .a-rise{animation:rise 1.1s cubic-bezier(.3,1.45,.5,1)}
+.play .a-shake{animation:shake .7s ease-in-out}
+.play .a-blink{animation:blink .32s .5s}
+.play .a-zz{animation:zz 2.2s ease-in-out}
+.play .a-pop{animation:pop .5s .8s both cubic-bezier(.3,1.8,.5,1)}
+.play .a-pop-early{animation:pop .45s .35s both cubic-bezier(.3,1.8,.5,1)}
+.play .a-hover{animation:hover 2.2s ease-in-out}
+.play .a-boo{animation:boo .9s cubic-bezier(.3,1.6,.5,1)}
+.play .a-sway{animation:sway 2.4s ease-in-out}
+.play .a-sway-fast{animation:sway .8s ease-in-out}
+.play .a-float{animation:float 1.2s cubic-bezier(.3,1.4,.5,1)}
+.play .a-light{animation:light 1s ease-out}
+.play .a-jump{animation:jump .8s cubic-bezier(.3,1.6,.5,1)}
+.play .a-hop{animation:hop .9s ease-in-out}
+.play .a-drift{animation:driftx 2.4s ease-in-out}
+.play .a-squish{animation:squish .9s cubic-bezier(.3,1.6,.5,1)}
+.play .a-up{animation:up .9s cubic-bezier(.3,1.5,.5,1)}
+@keyframes rise{0%{transform:translateY(9px)}100%{transform:none}}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-1.4px) rotate(-6deg)}40%{transform:translateX(1.4px) rotate(6deg)}60%{transform:translateX(-1px) rotate(-4deg)}80%{transform:translateX(1px) rotate(3deg)}}
+@keyframes blink{50%{transform:scaleY(.1)}}
+@keyframes zz{0%{opacity:0;transform:translate(-2px,3px)}30%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(0)}100%{transform:scale(1)}}
+@keyframes hover{50%{transform:translateY(-1.4px)}}
+@keyframes boo{0%{transform:translateY(5px) scale(.4);opacity:0}100%{transform:none;opacity:1}}
+@keyframes sway{0%,100%{transform:none}25%{transform:rotate(7deg)}75%{transform:rotate(-7deg)}}
+@keyframes float{0%{transform:translateY(12px)}100%{transform:none}}
+@keyframes light{0%{opacity:.4}40%{opacity:1}55%{opacity:.6}100%{opacity:1}}
+@keyframes jump{35%{transform:translateY(-3px)}}
+@keyframes hop{0%,50%,100%{transform:none}20%,70%{transform:translateY(-2.6px)}}
+@keyframes driftx{50%{transform:translateX(1.4px)}}
+@keyframes squish{0%{transform:scale(1.25,.7)}50%{transform:scale(.9,1.12)}100%{transform:none}}
+@keyframes up{0%{transform:translateY(4px);opacity:0}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.play *{animation:none!important}}
+@media (max-width:520px){.pc{grid-template-columns:1fr}.states{grid-template-columns:repeat(3,1fr)}.card .top{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1>Icon thay thế Peek, vòng 2</h1>
+  <p class="lede">Vòng trước dùng nét mảnh nên trông giống icon hệ thống chung chung. Vòng này đổi sang <b>khối đặc có khoét</b>: hình đặc, mắt và chi tiết được khoét thủng. Cách này đọc rõ hơn hẳn ở 18&nbsp;px và có "khối" như một nhân vật thật. Mỗi hướng đi kèm icon app màu theo bảng màu Aurora, vì đó là nơi người dùng nhìn thấy icon to nhất.</p>
+  <div class="lineup" id="lineup"></div>
+</div></section>
+
+<div class="ctl"><div class="wrap">
+  <span class="lab">Trạng thái</span>
+  <div class="seg" id="stateSeg"></div>
+  <span class="lab">Giao diện</span>
+  <div class="seg" id="themeSeg"></div>
+  <div class="seg"><button id="replay" type="button">Phát lại chuyển động</button></div>
+</div></div>
+
+<section class="band" style="padding-top:8px"><div class="wrap">
+  <div class="grid" id="grid"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Gợi ý của tôi</h2>
+  <div class="pick">
+    <div><b>1. Bình minh</b>Đẹp và có ý nghĩa nhất: "What's up" là mặt trời đang lên. Nó nối thẳng với năm bảng màu theo khung giờ (Sương sớm, Hoàng hôn dịu...), nên icon app có thể đổi màu theo giờ mà vẫn đúng câu chuyện.</div>
+    <div><b>2. Mèo ló</b>Giữ trọn tinh thần Peek nhưng có hai tai nhọn làm hình dáng nhận ra ngay, kể cả ở 16 px. Khi có tin, mèo trồi lên và cười, rất đáng yêu.</div>
+    <div><b>3. Đèn lồng</b>Riêng nhất, mang chất Việt: đèn sáng là có tin. Hợp nếu bạn muốn What's up có bản sắc thay vì một nhân vật dễ thương chung chung.</div>
+  </div>
+  <p class="lede">Hãy cho tôi biết hướng nào "chạm" nhất, kể cả khi chỉ thích một phần (ví dụ hình dáng của hướng này với chuyển động của hướng kia). Vòng sau tôi sẽ tinh chỉnh 2–3 hướng bạn chọn cho thật kỹ.</p>
+</div></section>
+
+<script>
+const STATES=[['idle','Bình thường'],['new','Tin mới'],['unread','Chưa đọc'],['quiet','Yên lặng'],['offline','Mất mạng'],['attention','Cần chú ý']];
+let gid=0;
+const BADGE=(x=20.4,y=4,anim)=>`<g class="fb ${anim?'a-pop':''}"><circle class="k" cx="${x}" cy="${y}" r="3.9"/><circle class="w" cx="${x}" cy="${y}" r="2.6"/></g>`;
+const Z=(x,y)=>`<path class="wl a-zz" style="stroke-width:1.5" d="M${x} ${y}h3l-3 3.4h3"/>`;
+const BANG=(x,y)=>`<g><path class="wl" style="stroke-width:2.1" d="M${x} ${y}v4.4"/><circle class="w" cx="${x}" cy="${y+7}" r="1.1"/></g>`;
+const D='stroke-dasharray:1.8 2.2';
+const isBadge=s=>s==='new'||s==='unread';
+const pickEyes=(s,E)=>E[{idle:'open',new:'happy',unread:'happy',quiet:'closed',offline:'open',attention:'wide'}[s]];
+
+const C=[
+{id:'sun',name:'Bình minh',tag:'Ý nghĩa nhất',pal:'pal-dusty',pun:'Mặt trời có khuôn mặt đang nhô lên khỏi đường chân trời: "what\'s up" theo nghĩa đen.',
+ story:'Có tin mới, mặt trời nhô lên và các tia nắng bật ra. Yên lặng thì mặt trời lặn xuống và trăng khuyết hiện lên; mất mạng thì một đám mây che ngang. Nối thẳng với năm bảng màu theo khung giờ trong ngày.',
+ pros:['Câu chuyện khớp với tên app và bảng màu theo giờ','Hình bán nguyệt rất vững ở 18 px','Ấm áp mà không trẻ con'],cons:['Có thể gợi app thời tiết','Tia nắng nhỏ, ở 16 px nên bớt còn 3 tia'],
+ r(s){const id='c'+(++gid),sink=s==='quiet'?4.6:0;
+  const E={open:'<circle class="k" cx="9.8" cy="14.2" r="1.05"/><circle class="k" cx="14.2" cy="14.2" r="1.05"/>',happy:'<path class="kl" d="M8.7 14.6q1.1-1.4 2.2 0M13.1 14.6q1.1-1.4 2.2 0"/>',closed:'<path class="kl" d="M8.7 14.4h2.2M13.1 14.4h2.2"/>',wide:'<circle class="k" cx="9.8" cy="14" r="1.45"/><circle class="k" cx="14.2" cy="14" r="1.45"/>'};
+  const rays=['idle','new','unread'].includes(s)?`<g class="fb ${s==='new'?'a-pop-early':''}" style="animation-delay:.6s">${[-162,-126,-90,-54,-18].map(a=>{const r=a*Math.PI/180,c=Math.cos(r),n=Math.sin(r);return `<path class="wl" d="M${(12+c*9.2).toFixed(2)} ${(17.4+n*9.2).toFixed(2)}L${(12+c*11.3).toFixed(2)} ${(17.4+n*11.3).toFixed(2)}"/>`}).join('')}</g>`:'';
+  return `<defs><clipPath id="${id}"><rect x="-4" y="-4" width="32" height="21.4"/></clipPath></defs>${rays}
+  <g clip-path="url(#${id})"><g transform="translate(0 ${sink})"><g class="fb ${s==='new'?'a-rise':s==='attention'?'a-shake':''}"><circle class="w" cx="12" cy="17.4" r="7"/><g class="fb ${s==='idle'?'a-blink':''}">${pickEyes(s,E)}</g></g></g></g>
+  <rect class="w" x="1.5" y="18.5" width="21" height="1.9" rx=".95"/>
+  ${s==='quiet'?'<path class="w" d="M19.6 2.6a3.4 3.4 0 1 0 2.6 5.6A2.8 2.8 0 0 1 19.6 2.6z"/>':''}
+  ${s==='offline'?'<path class="kl" style="stroke-width:3.2" d="M10.4 18a3.3 3.3 0 0 1-.4-6.6 4.3 4.3 0 0 1 8.2-1A3.4 3.4 0 0 1 18.6 18z"/><path class="w" d="M10.4 18a3.3 3.3 0 0 1-.4-6.6 4.3 4.3 0 0 1 8.2-1A3.4 3.4 0 0 1 18.6 18z"/>':''}
+  ${s==='attention'?BANG(12,1.6):''}${isBadge(s)?BADGE(20.6,4,s==='new'):''}`}},
+
+{id:'cat',name:'Mèo ló',tag:'Nối tiếp Peek',pal:'pal-lavender',pun:'Một chú mèo ló đầu qua mép bàn.',
+ story:'Giống Peek ở chỗ "ló lên xem có gì", nhưng hai tai nhọn cho hình dáng nhận ra ngay. Có tin, mèo trồi lên và cười; yên lặng thì thụt xuống chỉ còn đôi tai; mất mạng thì mờ đi và nhắm mắt.',
+ pros:['Hình dáng (hai tai) nhận ra ngay ở mọi cỡ','Giữ câu chuyện Peek người dùng đã quen'],cons:['Mèo là hình quen thuộc, cần nét riêng ở mặt','Chấm báo tin đè lên tai phải'],
+ r(s){const id='c'+(++gid),sink=s==='quiet'?5:0;
+  const E={open:'<g class="fb a-blinkx"><ellipse class="k" cx="9.6" cy="13.4" rx="1.05" ry="1.4"/><ellipse class="k" cx="14.4" cy="13.4" rx="1.05" ry="1.4"/></g>',happy:'<path class="kl" d="M8.5 13.9q1.1-1.4 2.2 0M13.3 13.9q1.1-1.4 2.2 0"/>',closed:'<path class="kl" d="M8.5 13.6h2.2M13.3 13.6h2.2"/>',wide:'<circle class="k" cx="9.6" cy="13.3" r="1.55"/><circle class="k" cx="14.4" cy="13.3" r="1.55"/>'};
+  let eyes=pickEyes(s,E);if(s==='idle')eyes=eyes.replace('a-blinkx','a-blink');
+  return `<defs><clipPath id="${id}"><rect x="-4" y="-4" width="32" height="22.2"/></clipPath></defs>
+  <g clip-path="url(#${id})"><g transform="translate(0 ${sink})"><g class="fb ${s==='new'?'a-rise':s==='attention'?'a-shake':''}" ${s==='offline'?'opacity=".5"':''}>
+   <path class="w" d="M4.5 23V13.2c0-1.5.4-2.9 1-4.1L6 4.6l3.8 2.8a7.6 7.6 0 0 1 4.4 0L18 4.6l.5 4.5c.6 1.2 1 2.6 1 4.1V23z"/>
+   ${s==='offline'?E.closed:eyes}<path class="k" d="M11.1 15.5h1.8l-.9 1z"/></g></g></g>
+  <rect class="w" x="1.5" y="19" width="21" height="1.9" rx=".95"/>
+  ${s==='quiet'?Z(17.6,.6):''}${s==='attention'?BANG(21.6,.8):''}${isBadge(s)?BADGE(20.9,3,s==='new'):''}`}},
+
+{id:'lantern',name:'Đèn lồng',tag:'Bản sắc Việt',pal:'pal-matcha',pun:'Một chiếc đèn lồng Hội An. Đèn sáng là có tin.',
+ story:'Bình thường đèn hơi mờ; có tin mới thì đèn bừng sáng và đung đưa nhẹ; còn tin chưa đọc thì đèn vẫn sáng (không cần chấm riêng). Yên lặng thì đèn tắt chỉ còn khung; cần chú ý thì đèn lắc mạnh và hiện dấu chấm than.',
+ pros:['Có bản sắc, không giống app nào','Đèn sáng chính là chấm báo tin','Chuyển động đung đưa rất êm'],cons:['Ở 16 px các nan đèn có thể nhòe','Mờ/sáng cần phân biệt rõ trên thanh menu tối'],
+ r(s){const body='M12 5.8c4.7 0 7.2 2.9 7.2 6.3s-2.5 6.3-7.2 6.3-7.2-2.9-7.2-6.3 2.5-6.3 7.2-6.3z';
+  const ribs='<path class="kl" style="stroke-width:1.15" d="M12 6.3v11.6M8.7 6.8q-2.2 5.3 0 10.6M15.3 6.8q2.2 5.3 0 10.6"/>';
+  const frame=`<path class="wl" d="M12 1.2v2.3" style="stroke-width:1.5"/><rect class="w" x="9" y="3.4" width="6" height="1.9" rx=".7"/><rect class="w" x="9.5" y="18.6" width="5" height="1.7" rx=".7"/><path class="wl" style="stroke-width:1.5" d="M12 20.3v2.6"/>`;
+  let lamp;
+  if(s==='quiet'||s==='offline')lamp=`<path class="wl" style="stroke-width:1.6;${s==='offline'?D:''}" d="${body}"/><path class="wl" style="stroke-width:1;opacity:.7" d="M12 6.3v11.6M8.7 6.8q-2.2 5.3 0 10.6M15.3 6.8q2.2 5.3 0 10.6"/>`;
+  else if(s==='attention')lamp=`<path class="w" d="${body}"/><path class="kl" style="stroke-width:2" d="M12 8.6v4"/><circle class="k" cx="12" cy="15.4" r="1.1"/>`;
+  else lamp=`<g class="${s==='new'?'a-light':''}" ${s==='idle'?'opacity=".5"':''}><path class="w" d="${body}"/></g>${ribs}`;
+  const glow=s==='new'?'<g class="fb a-pop" style="animation-delay:.3s"><path class="wl" style="stroke-width:1.4" d="M2.2 12h1.2M20.6 12h1.2M3.4 6.6l1 .7M20.6 6.6l-1 .7M3.4 17.4l1-.7M20.6 17.4l-1-.7"/></g>':'';
+  const anim={idle:'a-sway',new:'a-sway',attention:'a-sway-fast'}[s]||'';
+  return `${glow}<g class="hang ${anim}">${frame}${lamp}</g>${s==='quiet'?Z(18.4,.8):''}`}},
+
+{id:'ghost',name:'Ma nhỏ',tag:'Tinh nghịch',pal:'pal-mist',pun:'Một con ma nhỏ hay "hù" bạn mỗi khi có tin.',
+ story:'Bình thường ma lơ lửng nhẹ và chớp mắt; có tin thì "hù!" bật lên với cái miệng tròn; yên lặng thì mờ đi và ngủ. Tinh nghịch, dễ thương, rất hợp với lời chào "Ê!".',
+ pros:['Hình dáng đặc trưng, đọc rõ ở 16 px','Cá tính vui, hợp giọng app','Mờ/đậm thể hiện trạng thái tự nhiên'],cons:['Ma có thể không hợp với một số người dùng','Gần với icon Snapchat ở hình khối'],
+ r(s){const E={open:'<ellipse class="k" cx="9.6" cy="11.2" rx="1.15" ry="1.6"/><ellipse class="k" cx="14.4" cy="11.2" rx="1.15" ry="1.6"/>',happy:'<path class="kl" d="M8.5 11.8q1.1-1.4 2.2 0M13.3 11.8q1.1-1.4 2.2 0"/>',closed:'<path class="kl" d="M8.5 11.6h2.2M13.3 11.6h2.2"/>',wide:'<circle class="k" cx="9.6" cy="11" r="1.65"/><circle class="k" cx="14.4" cy="11" r="1.65"/>'};
+  const mouth=s==='new'||s==='attention'?'<ellipse class="k" cx="12" cy="15.2" rx="1.1" ry="1.4"/>':'';
+  const anim={idle:'a-hover',new:'a-boo',attention:'a-shake'}[s]||'';
+  return `<g class="fb ${anim}" ${s==='quiet'||s==='offline'?'opacity=".5"':''}><path class="w" d="M5 20.5V11a7 7 0 0 1 14 0v9.5l-2.33-1.8-2.33 1.8-2.34-1.8-2.33 1.8-2.33-1.8z"/><g class="fb ${s==='idle'?'a-blink':''}">${pickEyes(s,E)}</g>${mouth}</g>
+  ${s==='quiet'?Z(17.6,.4):''}${s==='attention'?BANG(21.6,1.4):''}${isBadge(s)?BADGE(19.8,4.2,s==='new'):''}`}},
+
+{id:'balloon',name:'Bóng bay',tag:'Nhẹ nhàng',pal:'pal-ocean',pun:'Một quả bóng bay đang bay "up". Có tin là có thêm quả bóng nhỏ.',
+ story:'Bình thường bóng đung đưa nhẹ; có tin thì bóng bay vút lên và một quả bóng nhỏ bật ra bên cạnh, chính quả nhỏ đó là chấm báo tin. Yên lặng thì bóng xẹp bớt và hạ thấp; mất mạng thì dây đứt, bóng trôi nghiêng.',
+ pros:['Thanh lịch, có vệt sáng bóng trông "cao cấp"','Chấm báo tin là quả bóng nhỏ, rất duyên','Không cần khuôn mặt vẫn có cảm xúc'],cons:['Không có mặt nên ít "nhân vật" hơn','Gợi tiệc sinh nhật'],
+ r(s){const ball=(extra='')=>`<ellipse class="w" cx="12" cy="9.5" rx="6.2" ry="7.2"/><path class="w" d="M10.8 16.4h2.4L12 18.2z"/>${extra}`;
+  const shine='<path class="kl" d="M8.6 7.4q.9-2.1 3-2.5"/>';
+  const str=(dash)=>`<path class="wl" style="stroke-width:1.4;${dash?D:''}" d="M12 18.2q-1.8 1.8 0 3.8"/>`;
+  const mini=a=>`<g class="fb ${a?'a-pop':''}"><ellipse class="k" cx="19.7" cy="4.5" rx="3.6" ry="4"/><ellipse class="w" cx="19.7" cy="4.5" rx="2.3" ry="2.7"/></g>`;
+  if(s==='quiet')return `<g transform="translate(0 4.4)"><ellipse class="w" cx="12" cy="9.8" rx="5.6" ry="5.4"/><path class="w" d="M10.9 15h2.2L12 16.6z"/><path class="kl" d="M9 10.3q1.5 1 3 0t3 0"/><path class="wl" style="stroke-width:1.4" d="M12 16.6q-.9.8 0 1.6"/></g>${Z(17.4,1.2)}`;
+  if(s==='offline')return `<g transform="rotate(16 12 12)" opacity=".55">${ball(shine)}</g>${str(true)}`;
+  if(s==='attention')return `<g class="sw a-sway-fast">${ball('<path class="kl" style="stroke-width:2" d="M12 5.6v4.6"/><circle class="k" cx="12" cy="13" r="1.15"/>')}${str()}</g>`;
+  return `<g class="sw ${s==='idle'?'a-sway':s==='new'?'a-float':''}">${ball(shine)}${str()}</g>${isBadge(s)?mini(s==='new'):''}`}},
+
+{id:'sparrow',name:'Sẻ',tag:'Báo tin',pal:'pal-matcha',pun:'Một chú chim sẻ tròn ủm, "chim báo tin".',
+ story:'Bình thường sẻ đứng chớp mắt; có tin thì nhảy tưng tưng và hót (hai vạch nhỏ bên mỏ); yên lặng thì rúc đầu ngủ; cần chú ý thì xù lông lắc lư. Hình tròn đầy đặn nên rất vững ở cỡ nhỏ.',
+ pros:['Ý "chim báo tin" ai cũng hiểu','Thân tròn đọc rõ, cánh khoét tạo chiều sâu','Nhảy tưng tưng là chuyển động vui'],cons:['Dễ bị so với logo chim của Twitter cũ','Mắt một bên nên ít biểu cảm hơn'],
+ r(s){const E={open:'<circle class="k" cx="14" cy="11.3" r="1.15"/>',happy:'<path class="kl" d="M12.9 11.7q1.1-1.4 2.2 0"/>',closed:'<path class="kl" d="M12.9 11.5h2.2"/>',wide:'<circle class="k" cx="14" cy="11.2" r="1.6"/>'};
+  const anim={idle:'',new:'a-hop',attention:'a-shake'}[s]||'';
+  return `<g class="fb ${anim}" ${s==='offline'?'opacity=".5"':''}><g ${s==='quiet'?'transform="translate(0 1)"':''}>
+   <circle class="w" cx="11" cy="13.5" r="6.6"/><path class="w" d="M17.2 10.4l3.9 1.3-3.6 1.9z"/><path class="w" d="M5.2 15.8l-3.4-.9 1.5 3.4z"/>
+   <g class="fb ${s==='idle'?'a-blink':''}">${s==='offline'?E.closed:pickEyes(s,E)}</g><path class="kl" style="stroke-width:1.4" d="M6.8 13.4q2.3 3.6 6.4 2.3"/></g>
+   <path class="wl" style="stroke-width:1.4" d="M9.6 20.1v1.9M12.6 20.1v1.9"/></g>
+  ${s==='new'?'<g class="fb a-pop" style="animation-delay:.3s"><path class="wl" style="stroke-width:1.4" d="M19.6 7l1.3-1.6M21.3 9.2l1.9-.5"/></g>':''}
+  ${s==='quiet'?Z(17,2.2):''}${s==='attention'?BANG(4.6,1.6):''}${isBadge(s)?BADGE(4.6,4.8,s==='new'):''}`}},
+
+{id:'cloud',name:'Mây con',tag:'Mềm mại',pal:'pal-lavender',pun:'Một đám mây nhỏ có khuôn mặt, trôi lững lờ trên thanh menu.',
+ story:'Bình thường mây trôi nhẹ; có tin thì nảy lên kèm hai ánh sao nhỏ; mất mạng thì mây xám và rơi mưa lất phất; cần chú ý thì một tia chớp hiện giữa mây. Mỗi trạng thái là một kiểu "thời tiết" dễ hiểu.',
+ pros:['Mềm, dịu, hợp với bảng màu Aurora','Trạng thái = thời tiết, rất trực quan','Tia chớp cho "cần chú ý" cực rõ'],cons:['Mây thường gắn với lưu trữ đám mây (iCloud)','Hình mây rộng, hơi lùn ở 18 px'],
+ r(s){const cl='M7.2 18.5a4.6 4.6 0 0 1-.7-9.1 5.8 5.8 0 0 1 11.1-1.3 4.7 4.7 0 0 1 .3 10.4z';
+  const E={open:'<circle class="k" cx="10" cy="13.3" r="1.05"/><circle class="k" cx="14.4" cy="13.3" r="1.05"/>',happy:'<path class="kl" d="M8.9 13.7q1.1-1.4 2.2 0M13.3 13.7q1.1-1.4 2.2 0"/>',closed:'<path class="kl" d="M8.9 13.5h2.2M13.3 13.5h2.2"/>',wide:''};
+  if(s==='attention')return `<g class="fb a-shake"><path class="w" d="${cl}"/><path class="k" d="M13 9.3l-3.4 4.6h2.7l-1.1 3.6 3.7-5h-2.7z"/></g>`;
+  const smile=s==='idle'||s==='new'||s==='unread'?'<path class="kl" d="M11.1 15.6q1.1 1 2.2 0"/>':'';
+  const rain=s==='offline'?'<path class="wl" style="stroke-width:1.4" d="M9 20.4l-.6 1.8M13 20.4l-.6 1.8M17 20.4l-.6 1.8"/>':'';
+  const spark=s==='new'?'<g class="fb a-pop" style="animation-delay:.35s"><path class="wl" style="stroke-width:1.4" d="M3 2.6v3M1.5 4.1h3"/><path class="wl" style="stroke-width:1.2" d="M6.6 1v1.8M5.7 1.9h1.8"/></g>':'';
+  const anim={idle:'a-drift',new:'a-jump'}[s]||'';
+  return `<g class="fb ${anim}" ${s==='offline'?'opacity=".55"':''}><path class="w" d="${cl}"/><g class="fb ${s==='idle'?'a-blink':''}">${pickEyes(s,E)}</g>${smile}</g>${rain}${spark}${s==='quiet'?Z(18,.6):''}${isBadge(s)?BADGE(20.4,4,s==='new'):''}`}},
+
+{id:'mono',name:'Chữ w↑',tag:'Logo chữ',pal:'pal-ocean',pun:'Chữ w có nét cuối vút thành mũi tên đi lên: "w" của What\'s, "↑" của up.',
+ story:'Không phải nhân vật mà là một logo chữ gọn gàng như các thương hiệu lớn. Có tin, mũi tên vút lên; yên lặng thì mũi tên biến mất và khối mờ đi; mất mạng thì chỉ còn khung viền.',
+ pros:['Trông chuyên nghiệp nhất, như logo thương hiệu','Icon app rất đẹp khi đặt trên nền gradient','Dễ in ấn, làm favicon cho web app sau này'],cons:['Ít cảm xúc, không còn chất "nhân vật"','Ô vuông đặc hơi nặng trên thanh menu'],
+ r(s){const sq='<rect class="w" x="2.5" y="2.5" width="19" height="19" rx="6.2"/>';
+  const w='<path class="kl" style="stroke-width:2" d="M6.6 9.6l2.3 6.6 2.4-5 2.3 5"/>';
+  const arrow=a=>`<g class="${a}"><path class="kl" style="stroke-width:2" d="M13.6 16.2L17.2 6.6M15 8l2.2-1.4.6 2.5"/></g>`;
+  if(s==='offline')return `<rect class="wl" style="stroke-width:1.6;${D}" x="3" y="3" width="18" height="18" rx="5.8"/><path class="wl" style="stroke-width:1.8" d="M6.6 9.6l2.3 6.6 2.4-5 2.3 5 2.4-6.6"/>`;
+  if(s==='quiet')return `<g opacity=".55">${sq}<path class="kl" style="stroke-width:2" d="M6.6 9.6l2.3 6.6 2.4-5 2.3 5 2.4-6.6"/></g>`;
+  if(s==='attention')return `<g class="fb a-shake">${sq}<path class="kl" style="stroke-width:2.2" d="M12 7v6"/><circle class="k" cx="12" cy="16.6" r="1.25"/></g>`;
+  return `<g class="fb ${s==='new'?'a-squish':''}">${sq}${w}${arrow(s==='new'?'a-up':'')}</g>${isBadge(s)?BADGE(20.6,3.4,s==='new'):''}`}}
+];
+
+const svg=(c,s)=>{const id='m'+(++gid);return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><defs><mask id="${id}" maskUnits="userSpaceOnUse" x="-4" y="-4" width="32" height="32"><rect x="-4" y="-4" width="32" height="32" fill="#000"/>${c.r(s)}</mask></defs><rect x="-4" y="-4" width="32" height="32" fill="currentColor" mask="url(#${id})"/></svg>`};
+let cur='unread';const per={};
+function card(c){const s=per[c.id]||cur;return `<article class="card" data-id="${c.id}">
+ <div class="top"><div class="hero play">${svg(c,s)}</div><div class="app ${c.pal} play">${svg(c,s)}</div></div>
+ <div><span class="tag">${c.tag}</span><h3>${c.name}</h3><div class="pun">${c.pun}</div></div>
+ <div class="bars play"><div class="bar l"><span class="ghost"><i class="w"></i><i></i></span>${svg(c,s)}<span>Th 2 10:00</span></div><div class="bar d"><span class="ghost"><i class="w"></i><i></i></span>${svg(c,s)}<span>Th 2 10:00</span></div></div>
+ <div class="states">${STATES.map(([k,l])=>`<button type="button" class="st" data-c="${c.id}" data-s="${k}" aria-pressed="${k===s}">${svg(c,k)}<span>${l}</span></button>`).join('')}</div>
+ <p class="story">${c.story}</p>
+ <div class="pc"><div><b>Điểm mạnh</b><ul>${c.pros.map(p=>`<li>${p}</li>`).join('')}</ul></div><div><b>Điểm yếu</b><ul>${c.cons.map(p=>`<li>${p}</li>`).join('')}</ul></div></div>
+</article>`}
+function render(){document.getElementById('grid').innerHTML=C.map(card).join('');
+ document.getElementById('stateSeg').innerHTML=STATES.map(([k,l])=>`<button type="button" data-g="${k}" aria-pressed="${k===cur}">${l}</button>`).join('')}
+document.getElementById('lineup').innerHTML=C.map(c=>`<div class="lu"><div class="ai"><div class="app sm ${c.pal}">${svg(c,'idle')}</div></div><div class="mb l">${svg(c,'idle')}${svg(c,'unread')}</div><div class="mb d">${svg(c,'idle')}${svg(c,'unread')}</div><b>${c.name}</b></div>`).join('');
+function replay(){document.querySelectorAll('.play').forEach(el=>{el.classList.remove('play');void el.offsetWidth;el.classList.add('play')})}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-g]');if(g){cur=g.dataset.g;for(const k in per)delete per[k];render();return}
+ const st=e.target.closest('.st');if(st){per[st.dataset.c]=st.dataset.s;document.querySelector(`.card[data-id="${st.dataset.c}"]`).outerHTML=card(C.find(c=>c.id===st.dataset.c));return}
+ if(e.target.id==='replay')replay()});
+const TH=[['auto','Theo máy'],['light','Sáng'],['dark','Tối']];let th='auto';
+function rTheme(){document.getElementById('themeSeg').innerHTML=TH.map(([k,l])=>`<button type="button" data-t="${k}" aria-pressed="${k===th}">${l}</button>`).join('');document.documentElement.dataset.theme=th==='auto'?'':th}
+document.getElementById('themeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){th=b.dataset.t;rTheme()}});
+render();rTheme();
+setInterval(()=>{if(!document.hidden)replay()},3400);
+</script>
+</body>
+</html>

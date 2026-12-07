@@ -139,7 +139,7 @@ enum ItemsSamples {
 
     static let snapshot = WidgetSnapshot(items: items, unreadCount: 3, nextExpiry: nil, latestVocab: vocab)
 
-    /// Every item read: no count, a resting Peek.
+    /// Every item read: no count, a resting Sẻ.
     static let allRead: WidgetSnapshot = {
         let read = items.map { item -> Item in
             var item = item
