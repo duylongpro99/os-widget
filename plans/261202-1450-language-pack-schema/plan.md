@@ -1,7 +1,7 @@
 ---
 title: "Language pack schema"
 description: "Replace the global vocab_words table with language packs, pack words and per-language translations, keep today's vocab sending unchanged, and fix the data contract that the web-app and pipeline plans build on."
-status: in-progress
+status: completed
 priority: P1
 effort: 10h
 branch: main
@@ -53,7 +53,7 @@ files with its own timestamps.
 |---|-------|--------|
 | 1 | [Pack schema migration and SQL tests](./phase-01-pack-schema-migration.md) | Completed |
 | 2 | [Envelope translations field](./phase-02-envelope-translations.md) | Completed |
-| 3 | [Deploy, live check and docs](./phase-03-deploy-and-docs.md) | In progress (repo work done; live steps 1-6a pending) |
+| 3 | [Deploy, live check and docs](./phase-03-deploy-and-docs.md) | Completed |
 
 Phases 1 and 2 touch disjoint files and can run in either order; phase 3 needs both.
 
@@ -69,9 +69,9 @@ Phases 1 and 2 touch disjoint files and can run in either order; phase 3 needs b
 - [x] `supabase test db` passes, including new tests for the pack tables, `pack_word_body` and the migrated
       `vocab_tick`.
 - [x] `cargo test --workspace` passes, including new envelope tests for `translations`.
-- [ ] On live: the English pack has exactly as many words as `vocab_words` had, no `context` lost, and the
+- [x] On live: the English pack has exactly as many words as `vocab_words` had, no `context` lost, and the
       next due cron run reports `vocab.tick status=sent` with a card that renders in the installed app.
-- [ ] A database dump taken before the migration exists outside the repo.
+- [x] A database dump taken before the migration exists outside the repo.
 - [x] `docs/architecture.md` 4.4 documents the pack tables and the contract table above; `docs/setup-guide.md`
       documents how migrations are applied.
 

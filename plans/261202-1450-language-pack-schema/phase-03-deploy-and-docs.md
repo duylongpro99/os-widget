@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Deploy, live check and docs"
-status: in-progress
+status: completed
 priority: P1
 effort: "2h"
 dependencies: [1, 2]
@@ -36,18 +36,18 @@ proven unchanged, and the docs describe the pack tables and the data contract.
 
 ## Tasks & Steps
 
-1. [ ] **[operator]** Backup: `supabase db dump --linked -f <outside the repo>/before-language-packs.sql` and
+1. [x] **[operator]** Backup: `supabase db dump --linked -f <outside the repo>/before-language-packs.sql` and
    a data-only dump of `vocab_words`. Record the file names (not contents) in the report.
-2. [ ] Record `select count(*) from vocab_words` and the number of rows with a non-blank `context`.
-3. [ ] Gate: `supabase migration list --linked` shows no remote-only versions (this plan runs first, so none are
+2. [x] Record `select count(*) from vocab_words` and the number of rows with a non-blank `context`.
+3. [x] Gate: `supabase migration list --linked` shows no remote-only versions (this plan runs first, so none are
    expected). `supabase db push --dry-run` lists only `20261203000000_language_packs.sql`; then `supabase db push`.
-4. [ ] Check: pack `english` is published with `target_langs {vi}`; `pack_words` count and `context` count equal
+4. [x] Check: pack `english` is published with `target_langs {vi}`; `pack_words` count and `context` count equal
    step 2; `vocab_words` no longer exists; `anon` cannot read the pack tables.
-5. [ ] Deploy the Worker; run `scripts/acceptance-vocab.sh` (all criteria) after adapting its direct
+5. [x] Deploy the Worker; run `scripts/acceptance-vocab.sh` (all criteria) after adapting its direct
    `vocab_words` queries.
-6. [ ] Wait for the next due tick (or temporarily lower `vocab_interval_minutes` and restore it): the log shows
+6. [x] Wait for the next due tick (or temporarily lower `vocab_interval_minutes` and restore it): the log shows
    `vocab.tick status=sent` and the card renders in the installed app exactly as before.
-6a. [ ] Run `scripts/usage-report.sh` and confirm the database figures are present (no `na`).
+6a. [x] Run `scripts/usage-report.sh` and confirm the database figures are present (no `na`).
 7. [x] Update the two docs files (this plan owns the setup-guide section "migrations and backup": dump, gate on
    remote-only versions, dry-run, push, per-migration down scripts; the other two plans link to it); verify every claim against the migration file.
 
