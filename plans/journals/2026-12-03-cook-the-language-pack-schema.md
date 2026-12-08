@@ -6,8 +6,6 @@ summary: Phases 1 and 2 of the language pack schema plan done and reviewed; the 
 
 # Cook the language pack schema
 
-# Cook the language pack schema
-
 ## What happened
 
 Cooked plans/261202-1450-language-pack-schema on 2026-12-03. Phases 1 and 2 are done; phase 3 is half done.
@@ -60,7 +58,5 @@ The live steps are pending and belong to the operator, because this machine is n
 project: link, backup dump, migration-list gate, `db push`, Worker deploy, acceptance run, tick check, usage
 report, acceptance report. Do not push without the backup dump and the migration-list gate; the migration drops
 vocab_words.
-
-> Historical work record — not durable authority. Prefer docs/specs/ADRs for current decisions.
 
 > Historical work record — not durable authority. Prefer docs/specs/ADRs for current decisions.
