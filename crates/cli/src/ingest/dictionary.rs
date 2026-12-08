@@ -104,6 +104,7 @@ pub fn map_entry(word: &str, json: &Value) -> Result<VocabBody, SkipReason> {
         context: None,
         synonyms: related(chosen, &groups, "synonyms"),
         antonyms: related(chosen, &groups, "antonyms"),
+        translations: Default::default(),
     };
     envelope::check_vocab(&body, "").map_err(|e| SkipReason::Invalid {
         field: e.field,
