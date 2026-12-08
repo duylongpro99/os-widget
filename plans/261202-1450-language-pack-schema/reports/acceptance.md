@@ -36,10 +36,8 @@ removed: 0 test words from the English pack
 - The usage report verdict for 2026-12-06 is `WARN` because fetch CPU p99 was 41.6 ms against the 10 ms
   warning threshold. That day predates this migration; `exceeded_cpu=0`.
 - Four words with an `acceptance*` origin were already in `vocab_words` from earlier vocab acceptance runs and
-  moved into the English pack. The script removes only words it creates, so they remain.
-- The card's look in the installed app was not checked by eye; the body of post-migration cards matches the
-  pre-migration shape field for field.
-
-## Unresolved questions
-
-- Delete the four old `acceptance*` words from the published English pack?
+  moved into the English pack. The script removes only words it creates. On 2026-12-08, at the owner's
+  request, they were backed up to `~/backups/os-widget/acceptance-words-20261208.csv` and deleted
+  (garrulous, meticulous, serendipity, wandered); the pack now holds 58 words, none with an `acceptance*`
+  origin.
+- The owner confirmed on 2026-12-08 that the card looks the same in the installed app as before.
