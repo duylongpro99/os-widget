@@ -55,7 +55,6 @@ async fn handle(req: Request, env: &Env) -> Result<Response> {
 
     match route {
         Route::PostItems => items::post(req, env).await,
-        Route::PostVocabWords => vocab::post(req, env).await,
         Route::GetItems => items::list(env).await,
         Route::GetEvents => events::list(req, env).await,
         Route::PatchItem(id) => items::patch(req, env, id).await,
@@ -71,7 +70,6 @@ async fn handle(req: Request, env: &Env) -> Result<Response> {
 #[derive(Debug, PartialEq, Eq)]
 enum Route<'a> {
     PostItems,
-    PostVocabWords,
     GetItems,
     GetEvents,
     PatchItem(&'a str),
@@ -89,7 +87,6 @@ impl Route<'_> {
     fn role(&self) -> Role {
         match self {
             Route::PostItems
-            | Route::PostVocabWords
             | Route::ListPacks
             | Route::CreatePack
             | Route::GetPack(_)
@@ -111,10 +108,6 @@ fn route<'a>(method: &Method, path: &'a str) -> std::result::Result<Route<'a>, u
         "/items" => match method {
             Method::Post => Ok(Route::PostItems),
             Method::Get => Ok(Route::GetItems),
-            _ => Err(405),
-        },
-        "/vocab/words" => match method {
-            Method::Post => Ok(Route::PostVocabWords),
             _ => Err(405),
         },
         "/packs" => match method {
@@ -189,10 +182,6 @@ mod tests {
         assert_eq!(route(&Method::Post, "/items"), Ok(Route::PostItems));
         assert_eq!(route(&Method::Get, "/items"), Ok(Route::GetItems));
         assert_eq!(route(&Method::Get, "/events"), Ok(Route::GetEvents));
-        assert_eq!(
-            route(&Method::Post, "/vocab/words"),
-            Ok(Route::PostVocabWords)
-        );
         assert_eq!(route(&Method::Get, "/packs"), Ok(Route::ListPacks));
         assert_eq!(route(&Method::Post, "/packs"), Ok(Route::CreatePack));
         assert_eq!(
@@ -215,7 +204,6 @@ mod tests {
     #[test]
     fn only_publishing_and_packs_need_the_publish_token() {
         assert_eq!(Route::PostItems.role(), Role::Publish);
-        assert_eq!(Route::PostVocabWords.role(), Role::Publish);
         assert_eq!(Route::ListPacks.role(), Role::Publish);
         assert_eq!(Route::CreatePack.role(), Role::Publish);
         assert_eq!(Route::GetPack("english").role(), Role::Publish);
@@ -234,12 +222,19 @@ mod tests {
         assert_eq!(route(&Method::Get, "/items/"), Err(404));
         assert_eq!(route(&Method::Get, "/events/1"), Err(404));
         assert_eq!(route(&Method::Post, "/vocab"), Err(404));
-        assert_eq!(route(&Method::Post, "/vocab/words/"), Err(404));
         assert_eq!(route(&Method::Get, "/packs/"), Err(404));
         assert_eq!(route(&Method::Post, "/packs/english/import/"), Err(404));
         assert_eq!(route(&Method::Post, "/packs/english/export"), Err(404));
         assert_eq!(route(&Method::Get, "/packs/english/x/import"), Err(404));
         assert_eq!(route(&Method::Patch, &format!("/items/{ID}/x")), Err(404));
+    }
+
+    #[test]
+    fn the_removed_vocab_words_endpoint_is_404() {
+        for method in [Method::Post, Method::Get, Method::Put, Method::Delete] {
+            assert_eq!(route(&method, "/vocab/words"), Err(404));
+        }
+        assert_eq!(route(&Method::Post, "/vocab/words/"), Err(404));
     }
 
     #[test]
@@ -274,9 +269,6 @@ mod tests {
     fn wrong_methods_are_405() {
         assert_eq!(route(&Method::Delete, "/items"), Err(405));
         assert_eq!(route(&Method::Post, "/events"), Err(405));
-        for method in [Method::Get, Method::Put, Method::Delete, Method::Patch] {
-            assert_eq!(route(&method, "/vocab/words"), Err(405));
-        }
         assert_eq!(route(&Method::Delete, "/packs"), Err(405));
         assert_eq!(route(&Method::Post, "/packs/english"), Err(405));
         assert_eq!(route(&Method::Delete, "/packs/english"), Err(405));
