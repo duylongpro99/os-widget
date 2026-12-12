@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "CLI pack commands and Excel reader"
-status: pending
+status: completed
 priority: P1
 effort: "11.5h"
 dependencies: [3]
@@ -43,12 +43,12 @@ Error display: JSON files show the path (`items[3].translation.gloss`); Excel fi
 
 ## Tasks & Steps
 
-1. [ ] Excel reader and template writer; round trip test: each JSON fixture → xlsx → JSON equals the original.
-2. [ ] Commands and client; tests with a local HTTP stub for each route and for 401/403/413/422.
-3. [ ] Manual run against local Worker + Supabase: template → fill → dry run → import → re-import (all unchanged).
-4. [ ] Remove `ingest`: move `FakeServer` into `pack` tests first; delete the module, its fixtures, the `Command::Ingest` variant with its arg types, dispatch and tests; drop the `IngestArgs`/`Ingest` arms from the remaining tests. New test in `main.rs`: `Cli::try_parse_from(["os-widget", "ingest", "words", "x.txt"])` is an error of kind `InvalidSubcommand`; `os-widget --help` does not list `ingest`.
-5. [ ] `scripts/acceptance-vocab.sh`: remove criteria 2 and 3; `bash -n` passes; running it with no criterion runs 4 and 5.
-6. [ ] `cargo test --workspace`; `git grep -nE 'ingest|vocab/words' -- crates/cli scripts` finds only the rejection test.
+1. [x] Excel reader and template writer; round trip test: each JSON fixture → xlsx → JSON equals the original.
+2. [x] Commands and client; tests with a local HTTP stub for each route and for 401/403/413/422.
+3. [x] Manual run against local Worker + Supabase: template → fill → dry run → import → re-import (all unchanged).
+4. [x] Remove `ingest`: move `FakeServer` into `pack` tests first; delete the module, its fixtures, the `Command::Ingest` variant with its arg types, dispatch and tests; drop the `IngestArgs`/`Ingest` arms from the remaining tests. New test in `main.rs`: `Cli::try_parse_from(["os-widget", "ingest", "words", "x.txt"])` is an error of kind `InvalidSubcommand`; `os-widget --help` does not list `ingest`.
+5. [x] `scripts/acceptance-vocab.sh`: remove criteria 2 and 3; `bash -n` passes; running it with no criterion runs 4 and 5.
+6. [x] `cargo test --workspace`; `git grep -nE 'ingest|vocab/words' -- crates/cli scripts` finds only the rejection test.
 
 ## Risk Assessment
 
