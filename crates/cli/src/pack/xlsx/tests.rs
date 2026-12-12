@@ -337,6 +337,22 @@ fn a_number_or_date_cell_asks_for_text_format() {
 }
 
 #[test]
+fn a_date_cell_asks_for_text_format() {
+    let date = rust_xlsxwriter::Format::new().set_num_format("yyyy-mm-dd");
+    let bytes = workbook(true, |s| {
+        header(s);
+        idiom(s, 1);
+        s.write_number_with_format(1, 5, 45000.0, &date).unwrap();
+    });
+    assert_eq!(
+        errors(&bytes),
+        [
+            "items!R2 (context): is a date or time, not text: format the column as Text, then type the value again"
+        ]
+    );
+}
+
+#[test]
 fn a_cell_right_of_the_header_is_reported() {
     let bytes = workbook(true, |s| {
         header(s);
