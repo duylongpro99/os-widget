@@ -384,8 +384,8 @@ fn a_word_is_written_without_a_kind_key() {
     assert!(out.get("kind").is_none(), "{out}");
 }
 
-/// A `pack_words.entry` as the ingest command stores it: written before items
-/// had a kind, with every optional key present.
+/// A `pack_words.entry` as the retired dictionary import stored it: written
+/// before items had a kind, with every optional key present.
 const STORED_ENTRY: &str = r#"{"word":"serendipity","ipa":"/ˌsɛ.ɹən.ˈdɪ.pɪ.ti/","pos":"noun","audio_url":"https://api.dictionaryapi.dev/media/pronunciations/en/serendipity-us.mp3","meanings":[{"definition":"An unsought, unintended, and/or unexpected, but fortunate, discovery and/or learning experience that happens by accident.","examples":["Finding that book was pure serendipity."]},{"definition":"A combination of events which have come together by chance to make a surprisingly good or wonderful outcome.","examples":[]}],"context":null,"synonyms":["chance","fluke"],"antonyms":[]}"#;
 
 #[test]

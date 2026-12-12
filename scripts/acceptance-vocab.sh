@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
 # Checks the deployed vocabulary feature against its acceptance criteria.
 #
-# Usage: PUBLISH_TOKEN=... CLIENT_TOKEN=... SUPABASE_DB_URL=... \
+# Usage: CLIENT_TOKEN=... SUPABASE_DB_URL=... \
 #          scripts/acceptance-vocab.sh <worker-url> [criterion ...]
 #
-# Criteria (all four when none is named):
-#   2. Ingesting a word list through the dictionary API stores the complete words,
-#      skips the incomplete one, and ingesting again creates no duplicate.
-#   3. Ingesting a book stores words whose context is a sentence from the book.
+# Criteria (both when none is named):
 #   4. Changing vocab_interval_minutes takes effect without a deploy. Changes the
 #      live setting for about 35 minutes and restores it, also when stopped early.
 #   5. Running out of words stops or rotates as configured, and never sends an
@@ -16,39 +13,31 @@
 #      settings and vocab items.
 #
 # Environment:
-#   PUBLISH_TOKEN    criteria 2 and 3 (the CLI sends words with it)
 #   CLIENT_TOKEN     criterion 4 (reads GET /events)
 #   SUPABASE_DB_URL  connection URI of the project (user, password, host, port, db);
-#                    needed by 3, 4 and 5, optional for 2 (without it the
-#                    no-duplicate check relies on the CLI's stored count)
+#                    needed by 4 and 5
 #   VOCAB_WHEN_EXHAUSTED  the decided vocab_when_exhausted value (default rotate)
 #
-# Words that criteria 2 and 3 add to the English pack (origin starting with
-# "acceptance", created during this run) are deleted when the script ends, also
-# when stopped early, so test words never stay in the published pack; a word
-# that existed before the run is never deleted. Prints PASS or FAIL per
-# criterion and exits 1 if any failed.
-# Tokens and the database password are never printed: curl reads tokens from
-# header files only this user can read, and psql gets the connection through
-# its environment, never on the command line.
+# Items enter a pack only through `os-widget pack import`; its acceptance is
+# checked apart, not by this script. Prints PASS or FAIL per criterion and
+# exits 1 if any failed.
+# The token and the database password are never printed: curl reads the token
+# from a header file only this user can read, and psql gets the connection
+# through its environment, never on the command line.
 set -euo pipefail
 
-usage="usage: PUBLISH_TOKEN=... CLIENT_TOKEN=... SUPABASE_DB_URL=... $0 <worker-url> [2] [3] [4] [5]"
+usage="usage: CLIENT_TOKEN=... SUPABASE_DB_URL=... $0 <worker-url> [4] [5]"
 url="${1:?$usage}"
 url="${url%/}"
 shift
 criteria=("$@")
-[[ ${#criteria[@]} -gt 0 ]] || criteria=(2 3 4 5)
+[[ ${#criteria[@]} -gt 0 ]] || criteria=(4 5)
 for c in "${criteria[@]}"; do
-  [[ "$c" =~ ^[2-5]$ ]] || { echo "unknown criterion '$c'; $usage" >&2; exit 2; }
+  [[ "$c" =~ ^[45]$ ]] || { echo "unknown criterion '$c'; $usage" >&2; exit 2; }
 done
 wants() { local c; for c in "${criteria[@]}"; do [[ "$c" == "$1" ]] && return 0; done; return 1; }
 
 command -v jq >/dev/null || { echo "jq is required" >&2; exit 2; }
-if wants 2 || wants 3; then
-  command -v cargo >/dev/null || { echo "cargo is required" >&2; exit 2; }
-  : "${PUBLISH_TOKEN:?PUBLISH_TOKEN must be set for criteria 2 and 3}"
-fi
 if wants 4; then : "${CLIENT_TOKEN:?CLIENT_TOKEN must be set for criterion 4}"; fi
 if wants 5; then command -v supabase >/dev/null || { echo "supabase CLI is required" >&2; exit 2; }; fi
 if [[ -n "${SUPABASE_DB_URL:-}" ]]; then command -v psql >/dev/null || { echo "psql is required" >&2; exit 2; }; fi
@@ -60,24 +49,8 @@ chmod 700 "$tmp"
 failures=0
 restore_sql=""
 started_local_db=""
-run_started=""
 
 cleanup() {
-  if [[ -n "$run_started" ]]; then
-    # added_at is kept when a word is ingested again, so only words this run created match.
-    local removed
-    if removed=$(sql "with gone as (
-                        delete from public.pack_words as w
-                        using public.language_packs as p
-                        where p.id = w.pack_id and p.slug = 'english'
-                          and w.origin like 'acceptance%' and w.added_at >= '$run_started'
-                        returning 1)
-                      select count(*) from gone"); then
-      echo "removed: $removed test words from the English pack"
-    else
-      echo "REMOVE FAILED: delete the English pack words with an acceptance origin added since $run_started" >&2
-    fi
-  fi
   if [[ -n "$restore_sql" ]]; then
     if sql "$restore_sql" >/dev/null; then
       echo "restored: vocab_interval_minutes"
@@ -117,22 +90,6 @@ have_db() { [[ ${#pg_env[@]} -gt 0 ]]; }
 # sql QUERY: runs QUERY on the project and prints unaligned, tuples-only rows.
 sql() { env "${pg_env[@]}" psql -X -q -At -v ON_ERROR_STOP=1 -c "$1"; }
 
-# The words of the English pack, the pack every ingest writes into.
-english_words="public.pack_words as w join public.language_packs as p on p.id = w.pack_id and p.slug = 'english'"
-
-if (wants 2 || wants 3) && have_db; then
-  run_started=$(sql "select now()") || { echo "cannot read the database time" >&2; exit 2; }
-elif wants 2 || wants 3; then
-  echo "note: without SUPABASE_DB_URL the words ingested by this run stay in the English pack" >&2
-fi
-
-# ingest ARGS...: runs `os-widget ingest ARGS` against the Worker; stdout lands
-# in $tmp/ingest-out and stderr in $tmp/ingest-err.
-ingest() {
-  (cd "$repo_root" && OS_WIDGET_SERVER="$url" OS_WIDGET_PUBLISH_TOKEN="$PUBLISH_TOKEN" \
-    cargo run -q -p cli -- ingest "$@") >"$tmp/ingest-out" 2>"$tmp/ingest-err"
-}
-
 # events_since SEQ: every event after SEQ as one JSON array, following pages of 100.
 events_since() {
   local since="$1" page all='[]' n code
@@ -170,67 +127,6 @@ vocab_sends() {
 }
 
 echo "vocab acceptance against $url, criteria ${criteria[*]}"
-
-# 2. Dictionary ingest: complete words stored, incomplete skipped, no duplicates.
-if wants 2; then
-  printf '%s\n' serendipity meticulous garrulous vindicate >"$tmp/words.txt"
-  word_list="'serendipity','meticulous','garrulous','vindicate'"
-  notes=()
-  ok=y
-  if ingest words "$tmp/words.txt" --origin acceptance-words; then first=$(cat "$tmp/ingest-out"); else first="error: $(cat "$tmp/ingest-err")"; fi
-  [[ "$first" == "stored 3, skipped 1" ]] || ok=n
-  if have_db; then before=$(sql "select count(*) from $english_words") || before="?"; fi
-  if ingest words "$tmp/words.txt" --origin acceptance-words; then second=$(cat "$tmp/ingest-out"); else second="error: $(cat "$tmp/ingest-err")"; fi
-  [[ "$second" == "stored 3, skipped 1" ]] || ok=n
-  if have_db; then
-    after=$(sql "select count(*) from $english_words") || after="?"
-    listed=$(sql "select count(*) from $english_words where w.word in ($word_list)") || listed="?"
-    [[ "$before" != "?" && "$before" == "$after" && "$listed" == 3 ]] || ok=n
-    notes+=("rows $before before the second run, $after after; $listed of the four words stored")
-  else
-    notes+=("row count not checked (no SUPABASE_DB_URL): the second run reports the same stored count")
-  fi
-  if [[ "$ok" == y ]]; then
-    pass "2 ingest words: first run '$first', second run '$second'; ${notes[*]}"
-  else
-    fail "2 ingest words" "first run '$first', second run '$second' (want 'stored 3, skipped 1' twice); ${notes[*]}"
-  fi
-fi
-
-# 3. Book ingest: every stored word carries a sentence from the book.
-if wants 3; then
-  book="$repo_root/crates/cli/tests/fixtures/book/sample.txt"
-  if ! have_db; then
-    fail "3 ingest book" "needs SUPABASE_DB_URL to read the stored contexts"
-  elif ! ingest book "$book" --origin acceptance-book --max 3; then
-    fail "3 ingest book" "CLI failed: $(cat "$tmp/ingest-err")"
-  else
-    report=$(cat "$tmp/ingest-out")
-    # The CLI joins lines and straightens quotes; compare on the same footing.
-    flat=$(tr -s '[:space:]' ' ' <"$book")
-    for q in $'‘' $'’'; do flat=${flat//$q/\'}; done
-    for q in $'“' $'”'; do flat=${flat//$q/\"}; done
-    printf '%s\n' "$flat" >"$tmp/book-flat"
-    sql "select coalesce(jsonb_agg(jsonb_build_object('word', w.word, 'context', w.entry ->> 'context')), '[]')
-         from $english_words where w.origin = 'acceptance-book'" >"$tmp/book-rows"
-    total=$(jq 'length' "$tmp/book-rows")
-    bad=()
-    while IFS=$'\t' read -r word context; do
-      piece_ok=y
-      [[ -n "$context" ]] || piece_ok=n
-      # A long sentence is cut around the word and marked with an ellipsis.
-      while IFS= read -r piece; do
-        [[ -z "$piece" ]] || grep -qF -- "$piece" "$tmp/book-flat" || piece_ok=n
-      done <<<"${context//…/$'\n'}"
-      [[ "$piece_ok" == y ]] || bad+=("$word")
-    done < <(jq -r '.[] | [.word, (.context // "")] | @tsv' "$tmp/book-rows")
-    if [[ "$report" == stored\ * && "$total" -ge 1 && ${#bad[@]} -eq 0 ]]; then
-      pass "3 ingest book: '$report'; $total words with origin acceptance-book, each with a sentence from the book ($(jq -r '[.[].word] | join(", ")' "$tmp/book-rows"))"
-    else
-      fail "3 ingest book" "'$report'; $total words with origin acceptance-book; without a sentence from the book: ${bad[*]+"${bad[*]}"}"
-    fi
-  fi
-fi
 
 # 4. Changing the interval takes effect at the next cron runs, without a deploy.
 if wants 4; then
