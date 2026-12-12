@@ -347,9 +347,10 @@ as $$
 $$;
 
 -- The stored entry of a valid item: the vocab body without translations, in
--- the shape the envelope writes. kind is left out for a word, and a null or
--- blank ipa, pos, audio_url or context is left out, so a body stored before
--- kinds existed and the same item imported again compare equal.
+-- the shape the envelope writes. kind is left out for a word, ipa and pos are
+-- left out when absent, and audio_url and context are always present, null
+-- when absent or blank, so a body the envelope stored before kinds existed and
+-- the same item imported again compare equal.
 create function pack_import_entry(p_item jsonb) returns jsonb
 language sql
 immutable
@@ -358,13 +359,15 @@ set search_path = ''
 as $$
   select jsonb_build_object(
            'word', btrim(p_item ->> 'text'),
+           'audio_url', case when coalesce(p_item ->> 'audio_url', '') ~ '\S' then p_item -> 'audio_url' end,
+           'context', case when coalesce(p_item ->> 'context', '') ~ '\S' then p_item -> 'context' end,
            'meanings', public.pack_import_meanings(p_item -> 'meanings'),
            'synonyms', coalesce(p_item -> 'synonyms', '[]'::jsonb),
            'antonyms', coalesce(p_item -> 'antonyms', '[]'::jsonb))
       || case when p_item ->> 'kind' = 'word' then '{}'::jsonb
               else jsonb_build_object('kind', p_item -> 'kind') end
       || coalesce((select jsonb_object_agg(k, p_item -> k)
-                   from unnest(array['ipa', 'pos', 'audio_url', 'context']) as k
+                   from unnest(array['ipa', 'pos']) as k
                    where coalesce(p_item ->> k, '') ~ '\S'), '{}'::jsonb);
 $$;
 

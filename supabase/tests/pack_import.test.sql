@@ -6,7 +6,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(55);
+select plan(56);
 
 -- Helpers ---------------------------------------------------------------
 
@@ -158,15 +158,22 @@ select is(
 );
 select is(
   (select entry from public.pack_words where word = 'apple'),
-  '{"word": "apple", "ipa": "/apple/", "pos": "noun", "synonyms": [], "antonyms": [],
-    "meanings": [{"definition": "meaning of apple", "examples": ["One."]}]}'::jsonb,
-  'a word is stored without a kind key, the way the envelope writes a word'
+  -- The body the envelope (serde) writes for this word.
+  '{"word":"apple","ipa":"/apple/","pos":"noun","audio_url":null,"meanings":[{"definition":"meaning of apple","examples":["One."]}],"context":null,"synonyms":[],"antonyms":[]}'::jsonb,
+  'a word is stored the way the envelope writes it: no kind key, null audio_url and context'
 );
 select is(
   (select entry from public.pack_words where word = 'break the ice'),
-  '{"word": "Break The Ice", "kind": "idiom", "synonyms": [], "antonyms": [],
-    "meanings": [{"definition": "meaning of Break The Ice ", "examples": []}]}'::jsonb,
-  'an idiom keeps its kind, drops null keys, and is keyed by its trimmed lower-cased text'
+  -- The body the envelope (serde) writes for this idiom.
+  '{"word":"Break The Ice","kind":"idiom","audio_url":null,"meanings":[{"definition":"meaning of Break The Ice ","examples":[]}],"context":null,"synonyms":[],"antonyms":[]}'::jsonb,
+  'an idiom keeps its kind, leaves out ipa and pos, and is keyed by its trimmed lower-cased text'
+);
+select is(
+  public.pack_import_entry(pg_temp.word_item('serendipity') || '{"audio_url": "https://example.com/s.mp3",
+    "context": "Pure serendipity.", "synonyms": ["chance"], "antonyms": ["misfortune"]}'),
+  -- The body the envelope (serde) writes for this word.
+  '{"word":"serendipity","ipa":"/serendipity/","pos":"noun","audio_url":"https://example.com/s.mp3","meanings":[{"definition":"meaning of serendipity","examples":["One."]}],"context":"Pure serendipity.","synonyms":["chance"],"antonyms":["misfortune"]}'::jsonb,
+  'a word with every optional field is stored the way the envelope writes it'
 );
 select results_eq(
   $$ select origin, enrich_status, enrich_error from public.pack_words order by word $$,
@@ -211,12 +218,13 @@ select is(
   'an edited translation leaves the entry row untouched'
 );
 
--- An item stored before kinds existed (no kind key) compares equal.
+-- An item the envelope stored before kinds existed (no kind key, null
+-- audio_url and context) compares equal.
 select pg_temp.reset_state();
 insert into public.pack_words (pack_id, word, entry, origin, enrich_status)
 values (pg_temp.english(), 'apple',
-        '{"word": "apple", "ipa": "/apple/", "pos": "noun", "meanings": [{"definition": "meaning of apple",
-          "examples": ["One."]}], "synonyms": [], "antonyms": []}', 'ingest', 'done');
+        '{"word":"apple","ipa":"/apple/","pos":"noun","audio_url":null,"meanings":[{"definition":"meaning of apple","examples":["One."]}],"context":null,"synonyms":[],"antonyms":[]}',
+        'ingest', 'done');
 insert into public.pack_word_translations (pack_id, word, lang, status, gloss, meanings)
 values (pg_temp.english(), 'apple', 'vi', 'done', 'bản dịch của apple',
         '[{"definition": "nghĩa của apple", "examples": ["Một."]}]');
@@ -349,7 +357,7 @@ select pg_temp.reset_state();
 select pg_temp.import(pg_temp.file(jsonb_build_array(pg_temp.idiom_item('spill the beans'))));
 select is(
   public.pack_word_body(pg_temp.english(), 'spill the beans'),
-  '{"word": "spill the beans", "kind": "idiom", "synonyms": [], "antonyms": [],
+  '{"word": "spill the beans", "kind": "idiom", "audio_url": null, "context": null, "synonyms": [], "antonyms": [],
     "meanings": [{"definition": "meaning of spill the beans", "examples": []}],
     "translations": {"vi": {"gloss": "bản dịch của spill the beans",
                             "meanings": [{"definition": "nghĩa của spill the beans", "examples": []}]}}}'::jsonb,
