@@ -300,6 +300,29 @@ mod tests {
         let value: Value = serde_json::from_str(&import_args("english", true, smuggled)).unwrap();
         assert_eq!(value["p_slug"], "english");
         assert_eq!(value["p_dry_run"], true);
+
+        // A key spelled with an escape decodes to the same name and still comes first.
+        let escaped = r#"{}, "p_slug": "other", "p_dry_run": false"#;
+        let value: Value = serde_json::from_str(&import_args("english", true, escaped)).unwrap();
+        assert_eq!(value["p_slug"], "english");
+        assert_eq!(value["p_dry_run"], true);
+    }
+
+    #[test]
+    fn a_file_cannot_swallow_the_given_slug_and_mode() {
+        // A file that leaves a string, object or array open, or ends in an escape,
+        // tries to pull the Worker's keys inside its own value: the whole body is
+        // then not JSON, and PostgREST refuses it before calling the function.
+        for file in [
+            r#""open"#,
+            r#""open\"#,
+            r#"{"a": "#,
+            r#"{}, "p_slug": "other", "x": {"a": 1"#,
+            r#"[1"#,
+        ] {
+            let args = import_args("english", true, file);
+            assert!(serde_json::from_str::<Value>(&args).is_err(), "{args}");
+        }
     }
 
     #[test]
