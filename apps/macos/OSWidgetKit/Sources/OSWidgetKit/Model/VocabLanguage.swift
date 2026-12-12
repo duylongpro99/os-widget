@@ -39,9 +39,15 @@ public enum VocabLanguage: String, CaseIterable, Identifiable, Sendable {
     public var labels: VocabLabels {
         switch self {
         case .english:
-            VocabLabels(meanings: "Meanings", context: "Context", synonyms: "Synonyms", antonyms: "Antonyms")
+            VocabLabels(
+                meanings: "Meanings", context: "Context", synonyms: "Synonyms", antonyms: "Antonyms",
+                phrase: "phrase", idiom: "idiom", collocation: "collocation"
+            )
         case .vietnamese:
-            VocabLabels(meanings: "Nghĩa", context: "Ngữ cảnh", synonyms: "Đồng nghĩa", antonyms: "Trái nghĩa")
+            VocabLabels(
+                meanings: "Nghĩa", context: "Ngữ cảnh", synonyms: "Đồng nghĩa", antonyms: "Trái nghĩa",
+                phrase: "cụm từ", idiom: "thành ngữ", collocation: "kết hợp từ"
+            )
         }
     }
 
@@ -57,4 +63,17 @@ public struct VocabLabels: Sendable, Hashable {
     public let context: String
     public let synonyms: String
     public let antonyms: String
+    public let phrase: String
+    public let idiom: String
+    public let collocation: String
+
+    /// The name of an item kind, or `nil` for a word, which is named by its part of speech.
+    public func name(of kind: VocabContent.Kind) -> String? {
+        switch kind {
+        case .word: nil
+        case .phrase: phrase
+        case .idiom: idiom
+        case .collocation: collocation
+        }
+    }
 }
