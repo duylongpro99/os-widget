@@ -53,3 +53,7 @@ Nhánh `pack-import-sql`, worktree `/Users/onedayin20902/personal/os-widget-work
 ## Câu hỏi còn mở
 
 Không có.
+
+## Bổ sung: guard ở chiều thất bại
+
+Đã thử: xoá dòng `-- fixture: valid/word.json` trong file sinh ra thì `cargo test -p envelope --test pgtap_fixtures` thất bại ("missing [\"valid/word.json\"]") và `scripts/pack-import-pgtap.sh --check` báo stale; chạy lại generator thì cả hai qua. File sinh ra giống hệt bản đã commit.
