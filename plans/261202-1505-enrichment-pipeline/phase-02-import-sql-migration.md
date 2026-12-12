@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: "Import SQL migration"
-status: pending
+status: completed
 priority: P1
 effort: "10h"
 dependencies: [1]
@@ -50,15 +50,15 @@ Retirement: the migration ends with `drop function public.vocab_upsert(text, jso
 
 ## Tasks & Steps
 
-1. [ ] Write the functions; grants to `service_role` only.
-2. [ ] pgTAP: one case per invalid fixture (same names as the fixture files, expected path asserted); valid import counts; re-import → all `unchanged`; edit one translation → 1 `updated`, entry untouched; edit one definition → `other_langs_reset` for a pack with two targets; dry run writes nothing; idiom without `ipa` accepted and `pack_word_body` returns it.
-3. [ ] Drop `vocab_upsert` in the migration; the down script recreates it exactly as `20261203000000_language_packs.sql` defines it, with the same revoke/grant lines.
-4. [ ] Port the tests that used `vocab_upsert`, keeping every trigger assertion:
+1. [x] Write the functions; grants to `service_role` only.
+2. [x] pgTAP: one case per invalid fixture (same names as the fixture files, expected path asserted); valid import counts; re-import → all `unchanged`; edit one translation → 1 `updated`, entry untouched; edit one definition → `other_langs_reset` for a pack with two targets; dry run writes nothing; idiom without `ipa` accepted and `pack_word_body` returns it.
+3. [x] Drop `vocab_upsert` in the migration; the down script recreates it exactly as `20261203000000_language_packs.sql` defines it, with the same revoke/grant lines.
+4. [x] Port the tests that used `vocab_upsert`, keeping every trigger assertion:
    - `language_packs.test.sql:191-230`: replace each `vocab_upsert` call with a direct `insert … on conflict (pack_id, word) do update set entry = excluded.entry` on `pack_words` (the triggers, not the function, own the "translations key stripped", "unchanged entry leaves translations alone" and "changed entry resets to pending and trims reviewed paths" rules, so the assertions stay as they are); drop the two assertions that only describe the function ("writes into the English pack", "upserting a word that waits for enrichment stores it as done"); fix `plan(n)`.
    - `vocab_tick.test.sql`: rewrite `pg_temp.add_words` (`:57-59`) to insert into `pack_words` of the English pack with `enrich_status = 'done'`; delete the `vocab_upsert` section (`:267-312`) but keep the `pack_words` check-constraint case that follows it (`:313-318`); delete its privilege checks (`:327-331`, the `vocab_upsert` half of `:342-346`, `:350`); fix `plan(n)`.
    - `pack_import.test.sql`: `has_function('public', 'vocab_upsert', …)` is false after the migration.
-5. [ ] Down script; apply → down → apply locally; after down, `vocab_upsert` exists again with its grants.
-6. [ ] `supabase test db`.
+5. [x] Down script; apply → down → apply locally; after down, `vocab_upsert` exists again with its grants.
+6. [x] `supabase test db`.
 
 ## Verification
 

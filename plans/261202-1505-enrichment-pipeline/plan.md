@@ -42,7 +42,7 @@ The owner creates a pack that names its source language and target languages, fi
 | # | Phase | Status | Depends on |
 |---|-------|--------|------------|
 | 1 | [Input schema and item kinds](./phase-01-input-schema-and-item-kinds.md) | Completed | none |
-| 2 | [Import SQL migration](./phase-02-import-sql-migration.md) | Pending | 1 |
+| 2 | [Import SQL migration](./phase-02-import-sql-migration.md) | Completed | 1 |
 | 3 | [Worker pack routes](./phase-03-worker-pack-routes.md) | Pending | 2 |
 | 4 | [CLI pack commands and Excel reader](./phase-04-cli-pack-commands.md) | Pending | 3 |
 | 5 | [App rendering of item kinds](./phase-05-app-item-kinds.md) | Completed | 1 |
