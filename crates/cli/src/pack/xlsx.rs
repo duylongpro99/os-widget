@@ -533,7 +533,10 @@ pub fn write(file: &Value) -> Result<Vec<u8>, XlsxError> {
                 cell_text(meaning.and_then(|m| m.get("examples"))),
             );
             for (c, value) in values.iter().enumerate() {
-                if !value.is_empty() {
+                // An empty cell is written blank so it carries the Text format too.
+                if value.is_empty() {
+                    sheet.write_blank(row, c as u16, &text)?;
+                } else {
                     sheet.write_string_with_format(row, c as u16, value, &text)?;
                 }
             }
