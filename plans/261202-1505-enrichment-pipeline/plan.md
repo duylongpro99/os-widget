@@ -1,7 +1,7 @@
 ---
 title: "Pack import from Excel or JSON"
 description: "The owner imports Excel or JSON files of pre-translated items (words, phrases, idioms, collocations) into a language pack whose source and target languages are explicit, through one validated input schema, from the CLI; import becomes the only writer of pack items."
-status: pending
+status: completed
 priority: P1
 effort: 46h
 branch: main
@@ -46,7 +46,7 @@ The owner creates a pack that names its source language and target languages, fi
 | 3 | [Worker pack routes](./phase-03-worker-pack-routes.md) | Completed | 2 |
 | 4 | [CLI pack commands and Excel reader](./phase-04-cli-pack-commands.md) | Completed | 3 |
 | 5 | [App rendering of item kinds](./phase-05-app-item-kinds.md) | Completed | 1 |
-| 6 | [Live acceptance and docs](./phase-06-live-acceptance-and-docs.md) | Pending | 4, 5 |
+| 6 | [Live acceptance and docs](./phase-06-live-acceptance-and-docs.md) | Completed | 4, 5 |
 
 Phase 5 owns `apps/macos/**` only and runs in parallel with phases 2 to 4.
 
@@ -68,13 +68,13 @@ Any enrichment lookup or machine translation; LLM; quota; CSV review; exporting 
 
 ## Success Criteria
 
-- [ ] C1: a pack shows its `source_lang → target_langs` in `pack status`; a file whose direction does not match is rejected before any write.
-- [ ] C2: `docs/schemas/pack-import.schema.json` and `docs/pack-import-format.md` define the format; `pack template` writes a valid `.xlsx` and `.json` with one word, one idiom and one collocation.
-- [ ] C3: importing a valid file adds every item with its translation; re-importing it reports 0 added, 0 updated; an edited item is updated alone.
-- [ ] C4: a file with one bad item writes nothing and names every bad item by row and column (Excel) or JSON path.
-- [ ] C5: an idiom without IPA or POS shows in popup, widget and detail view with its kind label and Vietnamese translation.
-- [ ] C7: `os-widget ingest` is rejected by the CLI as an unknown command, `POST /vocab/words` answers 404, `vocab_upsert` no longer exists in the live database, and `docs/architecture.md` and `docs/setup-guide.md` name import as the only writer of pack items.
-- [ ] `cargo test --workspace`, `supabase test db` and the app tests pass; no Worker invocation ends `exceededCpu`.
+- [x] C1: a pack shows its `source_lang → target_langs` in `pack status`; a file whose direction does not match is rejected before any write.
+- [x] C2: `docs/schemas/pack-import.schema.json` and `docs/pack-import-format.md` define the format; `pack template` writes a valid `.xlsx` and `.json` with one word, one idiom and one collocation.
+- [x] C3: importing a valid file adds every item with its translation; re-importing it reports 0 added, 0 updated; an edited item is updated alone.
+- [x] C4: a file with one bad item writes nothing and names every bad item by row and column (Excel) or JSON path.
+- [x] C5: an idiom without IPA or POS shows in popup, widget and detail view with its kind label and Vietnamese translation.
+- [x] C7: `os-widget ingest` is rejected by the CLI as an unknown command, `POST /vocab/words` answers 404, `vocab_upsert` no longer exists in the live database, and `docs/architecture.md` and `docs/setup-guide.md` name import as the only writer of pack items.
+- [x] `cargo test --workspace`, `supabase test db` and the app tests pass; no Worker invocation ends `exceededCpu`. (Tests as of phases 1–5 on `main`; CPU from the live tail in [the acceptance report](./reports/acceptance.md).)
 
 ## Revision history
 

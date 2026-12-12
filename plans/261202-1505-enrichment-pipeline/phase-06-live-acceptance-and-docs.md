@@ -1,7 +1,7 @@
 ---
 phase: 6
 title: "Live acceptance and docs"
-status: pending
+status: completed
 priority: P1
 effort: "6h"
 dependencies: [4, 5]
@@ -30,19 +30,19 @@ This phase's session does every live step itself: it installs the app, takes the
 
 ## Tasks & Steps
 
-1. [ ] Install the phase 5 app build first (old builds drop cards without `ipa`).
-2. [ ] Backup (`docs/setup-guide.md` §6) to a path outside the repo; record file names only.
-3. [ ] `supabase migration list --linked`: only `20261213000000` is local-only. Otherwise stop and report (see above).
-4. [ ] `supabase db push`; then deploy the Worker right away (the old Worker's `POST /vocab/words` fails between the two; nothing calls it).
-5. [ ] **C1:** `pack create import-test --name "Import test" --source en --target vi`; `pack status` shows `en → vi`; a `target_lang: "ja"` file is rejected with nothing written.
-6. [ ] **C2:** `pack template` both formats; both import cleanly in dry run.
-7. [ ] **C3:** import a 20-item Excel file (words, phrases, idioms, collocations); re-import → all unchanged; edit one gloss → 1 updated.
-8. [ ] **C4:** a file with three broken rows → three errors with rows and columns, SQL count of the pack unchanged.
-9. [ ] Extension check: `pack targets import-test vi,ja`; import a two-item `ja` file; `pack status` shows both languages.
-10. [ ] **C5:** publish `import-test`, let the sender pick an idiom; screenshot popup, widget and detail with Vietnamese.
-11. [ ] **C7:** `curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $OS_WIDGET_PUBLISH_TOKEN" "$OS_WIDGET_SERVER/vocab/words"` prints `404` (header built from the env, token not echoed); `os-widget ingest words x.txt` exits non-zero with "unrecognized subcommand"; `select to_regprocedure('public.vocab_upsert(text, jsonb)')` returns null on the linked database; the scheduled send still works (one `vocab.tick` line in `wrangler tail` within 5 minutes, or the next item of the `english` pack arrives).
-12. [ ] Docs as listed above; `git grep -nE 'vocab/words|os-widget ingest|vocab_upsert' -- docs/architecture.md docs/setup-guide.md` finds only the §8 historical note.
-13. [ ] Clean up: `pack unpublish import-test`, then `delete from public.language_packs where slug = 'import-test';` through `psql "$SUPABASE_DB_URL"` (`pack_words` and `pack_word_translations` cascade); `pack list` no longer shows it. Items already sent from it stay in `items` until their TTL.
+1. [x] Install the phase 5 app build first (old builds drop cards without `ipa`).
+2. [x] Backup (`docs/setup-guide.md` §6) to a path outside the repo; record file names only.
+3. [x] `supabase migration list --linked`: only `20261213000000` is local-only. Otherwise stop and report (see above).
+4. [x] `supabase db push`; then deploy the Worker right away (the old Worker's `POST /vocab/words` fails between the two; nothing calls it).
+5. [x] **C1:** `pack create import-test --name "Import test" --source en --target vi`; `pack status` shows `en → vi`; a `target_lang: "ja"` file is rejected with nothing written.
+6. [x] **C2:** `pack template` both formats; both import cleanly in dry run.
+7. [x] **C3:** import a 20-item Excel file (words, phrases, idioms, collocations); re-import → all unchanged; edit one gloss → 1 updated.
+8. [x] **C4:** a file with three broken rows → three errors with rows and columns, SQL count of the pack unchanged.
+9. [x] Extension check: `pack targets import-test vi,ja`; import a two-item `ja` file; `pack status` shows both languages.
+10. [x] **C5:** publish `import-test`, let the sender pick an idiom; screenshot popup, widget and detail with Vietnamese.
+11. [x] **C7:** `curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $OS_WIDGET_PUBLISH_TOKEN" "$OS_WIDGET_SERVER/vocab/words"` prints `404` (header built from the env, token not echoed); `os-widget ingest words x.txt` exits non-zero with "unrecognized subcommand"; `select to_regprocedure('public.vocab_upsert(text, jsonb)')` returns null on the linked database; the scheduled send still works (one `vocab.tick` line in `wrangler tail` within 5 minutes, or the next item of the `english` pack arrives).
+12. [x] Docs as listed above; `git grep -nE 'vocab/words|os-widget ingest|vocab_upsert' -- docs/architecture.md docs/setup-guide.md` finds only the §8 historical note.
+13. [x] Clean up: `pack unpublish import-test`, then `delete from public.language_packs where slug = 'import-test';` through `psql "$SUPABASE_DB_URL"` (`pack_words` and `pack_word_translations` cascade); `pack list` no longer shows it. Items already sent from it stay in `items` until their TTL.
 
 ## Verification
 
