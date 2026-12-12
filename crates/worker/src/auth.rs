@@ -3,9 +3,9 @@
 /// What a request's token allows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
-    /// May only publish items.
+    /// May publish items and manage and import language packs, but not read items.
     Publish,
-    /// May read and change items, but not publish.
+    /// May read and change items, but not publish them or touch packs.
     Client,
 }
 
