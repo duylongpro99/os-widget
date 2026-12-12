@@ -1,5 +1,6 @@
 -- Tests for the vocab store: vocab_upsert, vocab_tick and their permissions.
--- Runs with `supabase test db`. Everything happens in one transaction, so
+-- The words live in the English language pack (pack_words); pack-specific
+-- rules are in language_packs.test.sql. Runs with `supabase test db`. Everything happens in one transaction, so
 -- now() is fixed; time passing is simulated by moving vocab_last_sent_at back.
 
 begin;
@@ -29,7 +30,8 @@ create function pg_temp.reset_state() returns void
 language sql as $$
   delete from public.events;
   delete from public.items;
-  delete from public.vocab_words;
+  delete from public.pack_words;
+  delete from public.language_packs where slug <> 'english';
   delete from public.settings;
   insert into public.settings (key, value) values
     ('vocab_enabled', 'true'),
@@ -113,7 +115,7 @@ select results_eq(
   $$ select 'item.created'::text, id from public.items $$,
   'the insert records exactly one item.created event for the item'
 );
-select is((select sent_at from public.vocab_words where word = 'serendipity'), now(),
+select is((select sent_at from public.pack_words where word = 'serendipity'), now(),
   'the word is marked as sent');
 select is(
   (select (value #>> '{}')::timestamptz from public.settings where key = 'vocab_last_sent_at'),
@@ -147,12 +149,12 @@ select is(public.vocab_tick() ->> 'status', 'sent',
 
 select pg_temp.reset_state();
 select pg_temp.add_words('apple', 'banana');
-update public.vocab_words set sent_at = now() - interval '2 hours';
+update public.pack_words set sent_at = now() - interval '2 hours';
 select pg_temp.set_setting('vocab_when_exhausted', '"stop"');
 select pg_temp.last_sent('2 hours');
 select is(public.vocab_tick() ->> 'status', 'exhausted', 'all words sent with stop reports exhausted');
 select is((select count(*) from public.items), 0::bigint, 'an exhausted stop creates no item');
-select is((select count(*) from public.vocab_words where sent_at is null), 0::bigint,
+select is((select count(*) from public.pack_words where sent_at is null), 0::bigint,
   'stop leaves every word marked as sent');
 
 -- Exhausted, rotate -------------------------------------------------------
@@ -164,9 +166,9 @@ language plpgsql as $$
 begin
   perform pg_temp.reset_state();
   perform pg_temp.add_words('apple', 'banana', 'cherry');
-  update public.vocab_words set sent_at = now() - interval '3 hours' where word = 'apple';
-  update public.vocab_words set sent_at = now() - interval '2 hours' where word = 'banana';
-  update public.vocab_words set sent_at = now() - interval '1 hour'  where word = 'cherry';
+  update public.pack_words set sent_at = now() - interval '3 hours' where word = 'apple';
+  update public.pack_words set sent_at = now() - interval '2 hours' where word = 'banana';
+  update public.pack_words set sent_at = now() - interval '1 hour'  where word = 'cherry';
   perform pg_temp.last_sent('1 hour');
   return public.vocab_tick();
 end;
@@ -186,7 +188,7 @@ select is(
   'a rotation never resends the word sent last'
 );
 select is(
-  (select count(*) from public.vocab_words where sent_at is null), 2::bigint,
+  (select count(*) from public.pack_words where sent_at is null), 2::bigint,
   'after a rotation only the word just sent is marked as sent'
 );
 select is((select count(*) from public.items), 1::bigint, 'a rotation creates exactly one item');
@@ -195,7 +197,7 @@ select is((select count(*) from public.items), 1::bigint, 'a rotation creates ex
 -- would repeat its dedupe key, so it is reported instead of failing.
 select pg_temp.reset_state();
 select pg_temp.add_words('solo');
-update public.vocab_words set sent_at = now() - interval '2 hours';
+update public.pack_words set sent_at = now() - interval '2 hours';
 select pg_temp.last_sent('2 hours');
 select is(public.vocab_tick() ->> 'word', 'solo', 'a single word rotates onto itself');
 select pg_temp.last_sent('2 hours');
@@ -210,7 +212,7 @@ select pg_temp.add_words('apple');
 select pg_temp.set_setting('vocab_enabled', 'false');
 select is(public.vocab_tick() ->> 'status', 'disabled', 'vocab_enabled false reports disabled');
 select is((select count(*) from public.items), 0::bigint, 'disabled creates no item');
-select is((select sent_at from public.vocab_words), null::timestamptz,
+select is((select sent_at from public.pack_words), null::timestamptz,
   'disabled leaves the word unsent');
 
 -- Invalid settings --------------------------------------------------------
@@ -246,7 +248,7 @@ select is((select expires_at - created_at from public.items), interval '86400 se
 
 select pg_temp.reset_state();
 select pg_temp.add_words('apple', 'banana');
-update public.vocab_words set sent_at = now() - interval '2 hours';
+update public.pack_words set sent_at = now() - interval '2 hours';
 select pg_temp.set_setting('vocab_when_exhausted', '"later"');
 select is(public.vocab_tick() -> 'rotated', 'true'::jsonb,
   'an unknown exhaustion mode falls back to rotate');
@@ -269,8 +271,8 @@ select is(
   public.vocab_upsert('Pride and Prejudice', jsonb_build_array(pg_temp.entry('Civil', 'He was civil to her.'))),
   1, 'upsert returns the number of words written'
 );
-select is((select word from public.vocab_words), 'civil', 'the key is the lower-cased word');
-update public.vocab_words
+select is((select word from public.pack_words), 'civil', 'the key is the lower-cased word');
+update public.pack_words
   set added_at = '2026-01-01T00:00:00Z', sent_at = '2026-01-02T00:00:00Z';
 
 select is(
@@ -278,21 +280,21 @@ select is(
     jsonb_build_array(pg_temp.entry('civil') || '{"ipa": "/ˈsɪv.əl/"}')),
   1, 'upserting the same word again writes one word'
 );
-select is((select count(*) from public.vocab_words), 1::bigint, 'upserting a word again keeps one row');
-select is((select entry ->> 'ipa' from public.vocab_words), '/ˈsɪv.əl/', 'the new entry replaces the old one');
-select is((select origin from public.vocab_words), 'dictionaryapi.dev', 'the new origin replaces the old one');
-select is((select entry ->> 'context' from public.vocab_words), 'He was civil to her.',
+select is((select count(*) from public.pack_words), 1::bigint, 'upserting a word again keeps one row');
+select is((select entry ->> 'ipa' from public.pack_words), '/ˈsɪv.əl/', 'the new entry replaces the old one');
+select is((select origin from public.pack_words), 'dictionaryapi.dev', 'the new origin replaces the old one');
+select is((select entry ->> 'context' from public.pack_words), 'He was civil to her.',
   'a new entry without context keeps the stored context');
-select is((select added_at from public.vocab_words), '2026-01-01T00:00:00Z'::timestamptz,
+select is((select added_at from public.pack_words), '2026-01-01T00:00:00Z'::timestamptz,
   'upserting again keeps added_at');
-select is((select sent_at from public.vocab_words), '2026-01-02T00:00:00Z'::timestamptz,
+select is((select sent_at from public.pack_words), '2026-01-02T00:00:00Z'::timestamptz,
   'upserting again keeps sent_at');
 
 select public.vocab_upsert('test', jsonb_build_array(pg_temp.entry('civil', '   ')));
-select is((select entry ->> 'context' from public.vocab_words), 'He was civil to her.',
+select is((select entry ->> 'context' from public.pack_words), 'He was civil to her.',
   'a blank new context also keeps the stored context');
 select public.vocab_upsert('test', jsonb_build_array(pg_temp.entry('civil', 'A civil war.')));
-select is((select entry ->> 'context' from public.vocab_words), 'A civil war.',
+select is((select entry ->> 'context' from public.pack_words), 'A civil war.',
   'a new non-blank context replaces the stored one');
 
 select is(
@@ -300,7 +302,7 @@ select is(
     pg_temp.entry('Moot', 'first'), pg_temp.entry(' moot ', 'second'), pg_temp.entry('quay'))),
   2, 'a word repeated within one batch counts once'
 );
-select is((select entry ->> 'context' from public.vocab_words where word = 'moot'), 'second',
+select is((select entry ->> 'context' from public.pack_words where word = 'moot'), 'second',
   'within one batch the last occurrence of a word wins');
 
 select throws_ok(
@@ -309,7 +311,8 @@ select throws_ok(
   'upsert rejects a body that is not an array'
 );
 select throws_ok(
-  $$ insert into public.vocab_words (word, entry, origin) values ('Mixed', '{}', 'test') $$,
+  $$ insert into public.pack_words (pack_id, word, entry, origin)
+     values ((select id from public.language_packs where slug = 'english'), 'Mixed', '{}', 'test') $$,
   '23514', null,
   'a stored word must already be trimmed and lower-cased'
 );
@@ -327,9 +330,9 @@ select ok(
   'anon and authenticated cannot execute vocab_upsert'
 );
 select ok(
-  not has_table_privilege('anon', 'public.vocab_words', 'select, insert, update, delete')
-  and not has_table_privilege('authenticated', 'public.vocab_words', 'select, insert, update, delete'),
-  'anon and authenticated have no privilege on vocab_words'
+  not has_table_privilege('anon', 'public.pack_words', 'select, insert, update, delete')
+  and not has_table_privilege('authenticated', 'public.pack_words', 'select, insert, update, delete'),
+  'anon and authenticated have no privilege on pack_words'
 );
 select ok(
   not has_table_privilege('anon', 'public.settings', 'select, insert, update, delete')
@@ -345,7 +348,7 @@ select ok(
 set local role anon;
 select throws_ok($$ select public.vocab_tick() $$, '42501', null, 'anon is refused vocab_tick');
 select throws_ok($$ select public.vocab_upsert('x', '[]') $$, '42501', null, 'anon is refused vocab_upsert');
-select throws_ok($$ select count(*) from public.vocab_words $$, '42501', null, 'anon cannot read vocab_words');
+select throws_ok($$ select count(*) from public.pack_words $$, '42501', null, 'anon cannot read pack_words');
 select throws_ok($$ select count(*) from public.settings $$, '42501', null, 'anon cannot read settings');
 reset role;
 

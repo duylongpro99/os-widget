@@ -12,13 +12,18 @@ public struct VocabCardView: View {
     nonisolated static let maxExamplesPerMeaning = 1
 
     let item: Item
-    let vocab: VocabContent
+    let source: VocabContent
     @Environment(\.cardControlClicked) private var cardControlClicked
+    @AppStorage(VocabLanguage.defaultsKey, store: VocabLanguage.defaults)
+    private var chosenLanguage: VocabLanguage = .default
 
     public init(item: Item, vocab: VocabContent) {
         self.item = item
-        self.vocab = vocab
+        source = vocab
     }
+
+    /// The content with its meanings in the chosen language when the item has a translation into it.
+    private var vocab: VocabContent { source.localized(to: chosenLanguage) }
 
     /// The meanings the card shows: at most `maxMeanings`, each with at most `maxExamplesPerMeaning`
     /// examples.
@@ -42,8 +47,13 @@ public struct VocabCardView: View {
                         Rectangle().fill(.tertiary).frame(width: 2)
                     }
             }
-            WordList(label: "Đồng nghĩa", words: vocab.synonyms)
-            WordList(label: "Trái nghĩa", words: vocab.antonyms)
+            WordList(label: vocab.language.labels.synonyms, words: vocab.synonyms)
+            WordList(label: vocab.language.labels.antonyms, words: vocab.antonyms)
+            if let attribution = VocabLanguage.attribution(provider: vocab.translationProvider) {
+                Text(verbatim: attribution)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
             CardFooter(item: item)
         }
     }

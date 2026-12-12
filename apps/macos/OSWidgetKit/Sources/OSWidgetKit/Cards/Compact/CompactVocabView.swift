@@ -5,8 +5,19 @@ import SwiftUI
 /// There is no pronounce control: the widget never plays sound.
 struct CompactVocabView: View {
     let item: Item
-    let vocab: VocabContent
+    let source: VocabContent
     let lines: Int
+    @AppStorage(VocabLanguage.defaultsKey, store: VocabLanguage.defaults)
+    private var chosenLanguage: VocabLanguage = .default
+
+    init(item: Item, vocab: VocabContent, lines: Int) {
+        self.item = item
+        source = vocab
+        self.lines = lines
+    }
+
+    /// The content with its meanings in the chosen language when the item has a translation into it.
+    private var vocab: VocabContent { source.localized(to: chosenLanguage) }
 
     /// What a row of a given height shows under the word line. The word line itself is not counted.
     struct Layout: Equatable {

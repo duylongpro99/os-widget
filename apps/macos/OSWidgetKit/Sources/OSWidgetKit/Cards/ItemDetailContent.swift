@@ -10,6 +10,8 @@ public struct ItemDetailContent: View {
     let item: Item
     let tint: Color
     let textScale: CGFloat
+    @AppStorage(VocabLanguage.defaultsKey, store: VocabLanguage.defaults)
+    private var vocabLanguage: VocabLanguage = .default
 
     /// `tint` colours the synonym chips and the quote bar of vocab examples. `textScale` multiplies every
     /// text size: 1 for the list, larger for the window.
@@ -21,8 +23,8 @@ public struct ItemDetailContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if !item.summary.isEmpty {
-                Text(item.summary)
+            if !summary.isEmpty {
+                Text(summary)
                     .foregroundStyle(.secondary)
             }
             switch item.content {
@@ -35,7 +37,7 @@ public struct ItemDetailContent: View {
                     BlockView(block: block)
                 }
             case .vocab(let vocab):
-                VocabDetailSections(vocab: vocab, tint: tint)
+                VocabDetailSections(vocab: vocab.localized(to: vocabLanguage), tint: tint)
             case .unknown:
                 EmptyView()
             }
@@ -44,6 +46,15 @@ public struct ItemDetailContent: View {
         .environment(\.detailTextScale, textScale)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    /// The item's summary. A vocab summary repeats the first English meaning, so a translated vocab item
+    /// shows its part of speech and the translation's gloss in its place.
+    private var summary: String {
+        if case .vocab(let vocab) = item.content, let gloss = vocab.localized(to: vocabLanguage).gloss {
+            return "(\(vocab.pos)) \(gloss)"
+        }
+        return item.summary
+    }
 }
 
 extension EnvironmentValues {
@@ -51,15 +62,17 @@ extension EnvironmentValues {
     @Entry var detailTextScale: CGFloat = 1
 }
 
-/// Every meaning with its examples, the context, and the synonyms and antonyms as chips.
+/// Every meaning with its examples, the context, and the synonyms and antonyms as chips. The labels are
+/// in the language the meanings are shown in.
 private struct VocabDetailSections: View {
     let vocab: VocabContent
     let tint: Color
     @Environment(\.detailTextScale) private var scale
 
     var body: some View {
+        let labels = vocab.language.labels
         VStack(alignment: .leading, spacing: 14) {
-            section("Nghĩa") {
+            section(labels.meanings) {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(vocab.meanings.enumerated()), id: \.offset) { index, meaning in
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -84,13 +97,18 @@ private struct VocabDetailSections: View {
                 }
             }
             if let context = vocab.context, !context.isEmpty {
-                section("Ngữ cảnh") { Text(verbatim: context) }
+                section(labels.context) { Text(verbatim: context) }
             }
             if !vocab.synonyms.isEmpty {
-                section("Đồng nghĩa") { Chips(words: vocab.synonyms, tint: tint, outlined: false) }
+                section(labels.synonyms) { Chips(words: vocab.synonyms, tint: tint, outlined: false) }
             }
             if !vocab.antonyms.isEmpty {
-                section("Trái nghĩa") { Chips(words: vocab.antonyms, tint: tint, outlined: true) }
+                section(labels.antonyms) { Chips(words: vocab.antonyms, tint: tint, outlined: true) }
+            }
+            if let attribution = VocabLanguage.attribution(provider: vocab.translationProvider) {
+                Text(verbatim: attribution)
+                    .font(.system(size: 11 * scale))
+                    .foregroundStyle(.secondary)
             }
         }
     }

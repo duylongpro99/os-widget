@@ -106,11 +106,22 @@ Server sinh `id` (UUID) và `created_at`. Bên gửi không đặt hai trường
   ],
   "context": "…",
   "synonyms": ["chance", "fluke"],
-  "antonyms": ["misfortune"]
+  "antonyms": ["misfortune"],
+  "translations": {
+    "vi": {
+      "gloss": "sự tình cờ may mắn",
+      "meanings": [
+        { "definition": "…", "examples": ["…"] }
+      ],
+      "provider": "azure"
+    }
+  }
 }
 ```
 
-Bắt buộc: `word` (không rỗng, một dòng vì nó thành `title` của thẻ), `ipa` và `pos` (không rỗng, không chỉ có khoảng trắng), `meanings` (ít nhất một nghĩa, mỗi nghĩa có `definition` không rỗng). Tuỳ chọn: `audio_url` (HTTPS), `context`, `examples` trong mỗi nghĩa, `synonyms`, `antonyms`. Các quy tắc này nằm trong `envelope::check_vocab`, dùng chung cho `POST /items`, `POST /vocab/words` và lệnh `ingest`.
+Bắt buộc: `word` (không rỗng, một dòng vì nó thành `title` của thẻ), `ipa` và `pos` (không rỗng, không chỉ có khoảng trắng), `meanings` (ít nhất một nghĩa, mỗi nghĩa có `definition` không rỗng). Tuỳ chọn: `audio_url` (HTTPS), `context`, `examples` trong mỗi nghĩa, `synonyms`, `antonyms`, `translations`. Các quy tắc này nằm trong `envelope::check_vocab`, dùng chung cho `POST /items`, `POST /vocab/words` và lệnh `ingest`.
+
+`translations` là bản dịch theo mã ngôn ngữ, khoá khớp `^[a-z]{2,3}$`. Mỗi bản dịch có `gloss` (không rỗng, một dòng), `meanings` có đúng bằng số nghĩa của bản gốc, mỗi nghĩa dịch có `definition` không rỗng và đúng bằng số `examples` của nghĩa gốc cùng vị trí; `provider` (ví dụ `azure`, `google`, `deepl`) là tuỳ chọn, và app cần nó vì điều khoản của Google buộc ghi "Translated by Google" ở chỗ hiện bản dịch của Google. Lỗi nêu đúng trường, ví dụ `body.translations.vi.meanings[1].examples`. Body không có bản dịch thì không có khoá `translations`, nên giống hệt body trước khi có trường này. Bản dịch gửi kèm `POST /vocab/words` được kiểm rồi bị bỏ khi lưu, nên bản dịch trong thẻ của bộ từ chỉ đến từ bảng `pack_word_translations` (mục 4.4). Một bên gửi tự `POST /items` một body `vocab` có `translations` hợp lệ thì body đó tới client nguyên vẹn.
 
 **`generic`**: `{ "blocks": [ … ] }`, mỗi block có trường `type`.
 
@@ -208,27 +219,75 @@ flowchart LR
   B[Sách] --> I[CLI ingest<br/>chạy trên máy]
   D[API từ điển công khai] --> I
   I -->|POST /vocab/words| W[Worker]
-  W --> T[(vocab_words)]
+  W --> T[(pack_words<br/>gói English)]
+  TR[(pack_word_translations)] --> T
   CR[Cron Trigger của Worker] -->|chọn từ chưa gửi| T
   CR -->|tạo mục vocab| IT[(items)]
 ```
 
+Từ nằm trong các gói ngôn ngữ (language pack). Mỗi gói có ngôn ngữ nguồn và các ngôn ngữ đích; mỗi từ của gói có một dòng bản dịch cho mỗi ngôn ngữ đích.
+
 ```sql
-create table vocab_words (
-  word        text primary key,
-  entry       jsonb not null,       -- đúng schema body của kind vocab
-  origin      text not null,        -- tên sách hoặc tên API
-  added_at    timestamptz not null default now(),
-  sent_at     timestamptz
+create table language_packs (
+  id            uuid primary key,
+  slug          text not null unique,      -- ^[a-z0-9][a-z0-9-]{0,62}$
+  name          text not null,
+  source_lang   text not null,             -- ^[a-z]{2,3}$
+  target_langs  text[] not null,           -- mỗi phần tử ^[a-z]{2,3}$
+  status        text not null,             -- draft | published
+  sources       jsonb not null,            -- [{"name", "url", "license"}], hiện ở trang gói
+  created_at, updated_at
+);
+
+create table pack_words (
+  pack_id        uuid references language_packs on delete cascade,
+  word           text,                     -- viết thường, bỏ khoảng trắng hai đầu
+  entry          jsonb,                    -- body vocab không có translations; rỗng tới khi làm giàu xong
+  origin         text not null,            -- tên sách hoặc tên API
+  enrich_status  text not null,            -- pending | done | failed; done thì phải có entry
+  enrich_error   text,
+  added_at, updated_at,
+  sent_at        timestamptz,              -- chỉ bộ gửi chung hiện tại dùng
+  primary key (pack_id, word)
+);
+
+create table pack_word_translations (
+  pack_id, word,                           -- khoá ngoại tới pack_words, on delete cascade
+  lang             text,                   -- ^[a-z]{2,3}$
+  status           text not null,          -- pending | done | failed; done thì phải có gloss và meanings
+  gloss            text,
+  meanings         jsonb,                  -- cùng dạng và cùng số phần tử với entry.meanings
+  provider         text,
+  error            text,
+  reviewed_fields  text[] not null,        -- đường dẫn admin đã sửa, lần dịch lại không ghi đè
+  updated_at,
+  primary key (pack_id, word, lang)
 );
 
 create table settings (
   key   text primary key,
-  value jsonb not null              -- các khoá vocab_* ở bảng dưới
+  value jsonb not null                     -- các khoá vocab_* ở bảng dưới
 );
 ```
 
-Schema nằm ở `supabase/migrations/20261124000000_vocab.sql`. Hai bảng không cấp quyền nào cho `anon` và `authenticated` và bật RLS không có chính sách; hai hàm `vocab_upsert` và `vocab_tick` chỉ `service_role` (Worker) gọi được.
+Schema nằm ở `supabase/migrations/20261124000000_vocab.sql` (`settings`, bản đầu của hai hàm) và `supabase/migrations/20261203000000_language_packs.sql` (ba bảng gói, bản hiện tại của `vocab_upsert` và `vocab_tick`). Migration gói chuyển mọi dòng của bảng cũ `vocab_words` sang gói `english` ("English", nguồn `en`, đích `{vi}`, `published`, nguồn dữ liệu Free Dictionary API), giữ `entry`, `origin`, `added_at`, `sent_at`, rồi xoá `vocab_words`; số từ hoặc số `context` lệch thì cả migration bị huỷ. Mọi bảng không cấp quyền nào cho `anon` và `authenticated` và bật RLS không có chính sách; mọi hàm chỉ `service_role` (Worker) gọi được. Gỡ migration gói mà không khôi phục cả bản dump: `supabase/rollback/20261203000000_language_packs.down.sql` (xem [hướng dẫn](setup-guide.md#6-migration-và-sao-lưu)).
+
+**Hợp đồng dữ liệu của gói.** Plan web app nhiều người dùng và plan pipeline làm giàu dựa vào bảng này; plan nào cũng thêm migration của riêng mình với mốc thời gian của riêng mình.
+
+| Bảng, cột hoặc hàm | Ai ghi | Ai đọc |
+|---|---|---|
+| `language_packs` | plan pipeline (và dòng `english` do migration gói tạo) | bộ gửi, web app |
+| `pack_words` (`entry`, `enrich_status`, `enrich_error`, `origin`) | plan pipeline; `vocab_upsert` tới khi pipeline thay nó | bộ gửi, web app |
+| `pack_words.sent_at` | chỉ `vocab_tick()` chung hiện tại | plan web app xoá cột này khi gửi theo từng người dùng |
+| `pack_word_translations` | chỉ plan pipeline | bộ gửi (qua `pack_word_body`), web app |
+| `pack_word_body(pack_id, word)` | migration gói | bộ gửi hiện tại và bộ gửi của plan web app |
+| `pack_counts(pack_id)` | migration gói | trang admin của web app, lệnh xem trạng thái của pipeline |
+
+Quy tắc: `entry` không bao giờ chứa `translations` (bị bỏ ở mọi lần ghi); `entry` đổi thì các bản dịch của từ đó về `pending` và `reviewed_fields` bỏ mọi đường dẫn không còn trong `entry` mới. Hai quy tắc này do trigger trên `pack_words` giữ, nên đúng với mọi bên ghi, không riêng `vocab_upsert`. Bộ gửi chỉ đọc gói `published`, từ `enrich_status = 'done'` và bản dịch `status = 'done'` có `lang` nằm trong `target_langs` của gói. Chỉ plan pipeline được thêm cột vào ba bảng gói; plan web app không sửa chúng.
+
+- **`pack_word_body(pack_id, word)`** trả body của mục `vocab`: `entry` bỏ khoá `translations`, cộng `"translations": {"<lang>": {"gloss", "meanings", "provider"}}` dựng từ các dòng bản dịch thoả quy tắc trên (`provider` là `null` thì không có khoá). Không có dòng nào thì không có khoá `translations`, nên body giống hệt `entry` đã lưu. Từ lạ hoặc chưa có `entry` thì trả `null`; hàm không xét `enrich_status`, bộ gửi chỉ hỏi từ `done`.
+- **`pack_counts(pack_id)`** trả `{"words": {"pending", "done", "failed", "total"}, "translations": {"<lang>": {"pending", "done", "failed"}}}`, đủ mọi trạng thái kể cả số 0; `translations` gồm các ngôn ngữ đích của gói và mọi ngôn ngữ khác đã có dòng. Gói lạ thì trả `null`. Đây là nguồn duy nhất của các số này cho trang admin và pipeline.
+- **`reviewed_fields`** là các đường dẫn `gloss`, `meanings[N].definition`, `meanings[N].examples[M]` (đếm từ 0), cùng cách đặt tên với lỗi của crate `envelope`.
 
 | Khoá `settings` | Giá trị đã chốt | Ý nghĩa |
 |---|---|---|
@@ -244,13 +303,13 @@ Giá trị sai kiểu hoặc ngoài khoảng không làm hàm lỗi: hàm dùng 
 - **Nạp chạy trên máy, không chạy trong Worker.** Tách từ khỏi sách và gọi API từ điển để lấy phiên âm, nghĩa, ví dụ là việc nặng và chậm, vượt hạn mức 10 ms CPU. Lệnh `os-widget ingest` là một lệnh con của crate `cli`, dựng body bằng kiểu `vocab` của crate `envelope` và kiểm bằng `envelope::check_vocab`, nên mục sai định dạng bị loại trước khi lên server. Từ bị bỏ được in ra màn hình kèm lý do. Lệnh gửi theo lô 25 từ tới `POST /vocab/words` bằng token publish; lô trước đã ghi thì vẫn còn khi lô sau lỗi, và nạp lại là an toàn.
 - **`os-widget ingest words`** tra từng từ ở Free Dictionary API (`https://api.dictionaryapi.dev/api/v2/entries/en`, miễn phí, không cần khoá), tuần tự, cách nhau ít nhất 300 ms, thử lại 429 và 5xx tối đa 3 lần. Ánh xạ: `ipa` là `phonetic`, nếu rỗng thì `phonetics[].text` đầu tiên khác rỗng; nhóm nghĩa có nhiều định nghĩa nhất cho `pos` và tối đa 3 `meanings` (mỗi nghĩa kèm `example` nếu có); `synonyms` và `antonyms` lấy từ nhóm đó trước rồi các nhóm khác, không trùng, tối đa 6; `audio_url` là audio đầu tiên khác rỗng, ưu tiên bản US, chỉ giữ HTTPS. API không có câu ngữ cảnh. Đo trên 20 từ: đủ trường bắt buộc 17/20; có ví dụ 9/20, đồng nghĩa 14/20, trái nghĩa 8/20, audio 15/20 ([báo cáo độ phủ](../plans/261124-1415-m4-vocab/reports/api-coverage.md)).
 - **`os-widget ingest book <file.txt>`** đọc sách văn bản thuần UTF-8. Với bản Project Gutenberg, chỉ lấy phần giữa hai dòng `*** START OF` và `*** END OF`. Chọn tối đa `--max` từ (mặc định 50) dài ít nhất `--min-length` chữ cái (mặc định 5), theo thứ tự xuất hiện đầu tiên: không phải từ chức năng, không thuộc 300 từ gặp nhiều nhất của sách (và không quá một phần mười số từ khác nhau), gặp ít nhất 2 lần và ít nhất một lần viết thường (loại tên riêng), có một câu dài 20 ký tự trở lên để trích. `context` là câu đầu tiên chứa từ viết thường, cắt quanh từ khi dài hơn 240 ký tự. Từ chọn được rồi đi qua cùng bước tra API và gửi theo lô như `ingest words`. Lời tựa nằm trong phần giữa hai dòng mốc, nên sách có lời tựa dài phải cắt tay trước khi nạp. EPUB và PDF chưa làm.
-- **`vocab_upsert(origin, words)`.** Khoá chính là `word` viết thường và bỏ khoảng trắng hai đầu, nên nạp lại không tạo bản trùng; trong một lô, lần xuất hiện cuối thắng. Nạp lại một từ đã có ghi đè `entry` và `origin`, giữ `added_at` và `sent_at` (từ vừa nạp lại không bị gửi sớm). Riêng `context`: nếu bản mới không có mà bản cũ có thì giữ bản cũ, để nạp từ API sau khi nạp từ sách không làm mất câu trong sách.
+- **`vocab_upsert(origin, words)`** ghi vào gói `english` với `enrich_status` `done`. Khoá là `word` viết thường và bỏ khoảng trắng hai đầu, nên nạp lại không tạo bản trùng; trong một lô, lần xuất hiện cuối thắng. Nạp lại một từ đã có ghi đè `entry` và `origin`, giữ `added_at` và `sent_at` (từ vừa nạp lại không bị gửi sớm). Riêng `context`: nếu bản mới không có mà bản cũ có thì giữ bản cũ, để nạp từ API sau khi nạp từ sách không làm mất câu trong sách. Khoá `translations` trong body gửi lên không được lưu, và khi `entry` đã lưu thật sự đổi thì bản dịch của từ về `pending` (hai quy tắc của trigger ở trên), nên không còn bản dịch `done` lệch với bản gốc. Thân hàm không nhắc tới `sent_at`, vì plan web app sẽ xoá cột đó. Plan pipeline sau này chuyển `os-widget ingest` sang pipeline và bỏ hàm này.
 - **Gửi theo chu kỳ bằng Cron Trigger của Worker** `*/5 * * * *` (một trigger, khai báo trong `crates/worker/wrangler.toml`). Mỗi lần chạy, Worker chỉ gọi `POST /rest/v1/rpc/vocab_tick` và ghi một dòng log `vocab.tick status=<status>` (không ghi từ). Mọi logic nằm trong hàm SQL `vocab_tick()`, chạy trong một transaction:
   1. Lấy khoá advisory, nên hai lần chạy chồng nhau không gửi trùng.
   2. Đọc các khoá `vocab_*` của `settings`. `vocab_enabled` là `false` thì trả `disabled`.
   3. Chưa tới hạn thì trả `not_due`. Tới hạn khi `now() >= vocab_last_sent_at + vocab_interval_minutes - 1 phút`; phút trừ đi bù cho độ lệch giữa các lần chạy cron.
-  4. Chọn ngẫu nhiên một từ chưa gửi (`sent_at` rỗng). Không còn từ nào: bảng rỗng thì trả `empty`; `vocab_when_exhausted` là `"stop"` thì trả `exhausted`; `"rotate"` thì xoá `sent_at` của mọi từ rồi chọn lại, trừ từ vừa gửi gần nhất (khi bảng có hơn một từ).
-  5. Tạo một mục `items`: `kind` `vocab`, `source` `vocab-cron`, `priority` theo `vocab_priority`, `title` là từ, `summary` là `(<pos>) ` cộng 140 ký tự đầu của nghĩa đầu, `body` là `entry`, `dedupe_key` `vocab:<word>:<phút UTC>`, `expires_at` theo `vocab_item_ttl_seconds`. Trigger có sẵn trên `items` ghi `item.created`, nên client nhận mục `vocab` như mọi mục khác. Khoá `dedupe_key` đã có thì trả `duplicate`.
+  4. Chọn ngẫu nhiên một từ chưa gửi (`sent_at` rỗng) trong các từ `enrich_status` `done` của gói `published`; gói nháp và từ chưa làm giàu không bao giờ được gửi. Không còn từ nào: không có từ gửi được thì trả `empty`; `vocab_when_exhausted` là `"stop"` thì trả `exhausted`; `"rotate"` thì xoá `sent_at` của mọi từ trong gói `published` rồi chọn lại, trừ từ vừa gửi gần nhất (khi có hơn một từ). Có nhiều gói `published` thì một từ là cặp (gói, từ), nên cùng một từ ở gói khác vẫn được chọn.
+  5. Tạo một mục `items`: `kind` `vocab`, `source` `vocab-cron`, `priority` theo `vocab_priority`, `title` là từ, `summary` là `(<pos>) ` cộng 140 ký tự đầu của nghĩa đầu, `body` là `pack_word_body(pack_id, word)`, `dedupe_key` `vocab:<word>:<phút UTC>`, `expires_at` theo `vocab_item_ttl_seconds`. Trigger có sẵn trên `items` ghi `item.created`, nên client nhận mục `vocab` như mọi mục khác. Khoá `dedupe_key` đã có thì trả `duplicate`.
   6. Ghi `sent_at` của từ và `vocab_last_sent_at`, trả `sent` kèm `word`, `item_id`, `rotated`.
 
   Đổi chu kỳ, mức ưu tiên hay cách xử lý khi hết từ vì vậy là sửa một dòng `settings`, có hiệu lực ở lần chạy cron kế tiếp, không phải deploy lại. Đã kiểm trên live: chu kỳ 5 phút cho các thẻ cách nhau 300–301 giây, 15 phút cho 899 giây; bộ 62 từ quay vòng hai lần trong một đêm, không gửi lại ngay từ vừa gửi và không có mục rỗng ([nghiệm thu server](../plans/261124-1415-m4-vocab/reports/acceptance-server.md)).

@@ -1,9 +1,10 @@
 import AppKit
 import OSWidgetKit
 import SwiftUI
+import WidgetKit
 
-/// The settings window, with a "Kết nối" tab for the server connection and a "Nhắc nhở" tab for the
-/// reminders defined on this Mac. Unlike the popup it activates the app, because the user opened it on
+/// The settings window, with a "Kết nối" tab for the server connection, a "Nhắc nhở" tab for the
+/// reminders defined on this Mac and a "Từ vựng" tab for the language vocab meanings are shown in. Unlike the popup it activates the app, because the user opened it on
 /// purpose.
 @MainActor
 final class SettingsWindowController {
@@ -62,8 +63,12 @@ final class SettingsWindowController {
         let reminders = NSTabViewItem(viewController: makeRemindersContent())
         reminders.label = "Nhắc nhở"
         reminders.image = NSImage(systemSymbolName: "bell", accessibilityDescription: nil)
+        let vocab = NSTabViewItem(viewController: Self.hosting(VocabSettingsView()))
+        vocab.label = "Từ vựng"
+        vocab.image = NSImage(systemSymbolName: "character.book.closed", accessibilityDescription: nil)
         tabs.addTabViewItem(connection)
         tabs.addTabViewItem(reminders)
+        tabs.addTabViewItem(vocab)
         connectionTab = connection
 
         let window = NSWindow(contentViewController: tabs)
@@ -150,5 +155,29 @@ struct SettingsView: View {
         .textFieldStyle(.roundedBorder)
         .padding(20)
         .frame(width: 460)
+    }
+}
+
+/// The language of vocab meanings. It applies at once to the list, the popup, the detail window and the
+/// widgets; an item without a translation into it keeps its English meanings and English labels.
+struct VocabSettingsView: View {
+    @AppStorage(VocabLanguage.defaultsKey, store: VocabLanguage.defaults)
+    private var language: VocabLanguage = .default
+
+    var body: some View {
+        Form {
+            Picker("Ngôn ngữ dịch", selection: $language) {
+                ForEach(VocabLanguage.allCases) { language in
+                    Text(verbatim: language.name).tag(language)
+                }
+            }
+            Text("Nghĩa, ví dụ và tên các mục (Nghĩa, Ngữ cảnh, Đồng nghĩa…) dùng ngôn ngữ này. Từ chưa có bản dịch sang ngôn ngữ này hiện bản gốc tiếng Anh.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(20)
+        .frame(width: 460)
+        .onChange(of: language) { WidgetCenter.shared.reloadAllTimelines() }
     }
 }

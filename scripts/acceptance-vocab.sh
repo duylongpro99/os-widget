@@ -23,8 +23,11 @@
 #                    no-duplicate check relies on the CLI's stored count)
 #   VOCAB_WHEN_EXHAUSTED  the decided vocab_when_exhausted value (default rotate)
 #
-# Words stored by criteria 2 and 3 are real words and stay; their origin starts
-# with "acceptance". Prints PASS or FAIL per criterion and exits 1 if any failed.
+# Words that criteria 2 and 3 add to the English pack (origin starting with
+# "acceptance", created during this run) are deleted when the script ends, also
+# when stopped early, so test words never stay in the published pack; a word
+# that existed before the run is never deleted. Prints PASS or FAIL per
+# criterion and exits 1 if any failed.
 # Tokens and the database password are never printed: curl reads tokens from
 # header files only this user can read, and psql gets the connection through
 # its environment, never on the command line.
@@ -57,8 +60,24 @@ chmod 700 "$tmp"
 failures=0
 restore_sql=""
 started_local_db=""
+run_started=""
 
 cleanup() {
+  if [[ -n "$run_started" ]]; then
+    # added_at is kept when a word is ingested again, so only words this run created match.
+    local removed
+    if removed=$(sql "with gone as (
+                        delete from public.pack_words as w
+                        using public.language_packs as p
+                        where p.id = w.pack_id and p.slug = 'english'
+                          and w.origin like 'acceptance%' and w.added_at >= '$run_started'
+                        returning 1)
+                      select count(*) from gone"); then
+      echo "removed: $removed test words from the English pack"
+    else
+      echo "REMOVE FAILED: delete the English pack words with an acceptance origin added since $run_started" >&2
+    fi
+  fi
   if [[ -n "$restore_sql" ]]; then
     if sql "$restore_sql" >/dev/null; then
       echo "restored: vocab_interval_minutes"
@@ -97,6 +116,15 @@ have_db() { [[ ${#pg_env[@]} -gt 0 ]]; }
 
 # sql QUERY: runs QUERY on the project and prints unaligned, tuples-only rows.
 sql() { env "${pg_env[@]}" psql -X -q -At -v ON_ERROR_STOP=1 -c "$1"; }
+
+# The words of the English pack, the pack every ingest writes into.
+english_words="public.pack_words as w join public.language_packs as p on p.id = w.pack_id and p.slug = 'english'"
+
+if (wants 2 || wants 3) && have_db; then
+  run_started=$(sql "select now()") || { echo "cannot read the database time" >&2; exit 2; }
+elif wants 2 || wants 3; then
+  echo "note: without SUPABASE_DB_URL the words ingested by this run stay in the English pack" >&2
+fi
 
 # ingest ARGS...: runs `os-widget ingest ARGS` against the Worker; stdout lands
 # in $tmp/ingest-out and stderr in $tmp/ingest-err.
@@ -151,12 +179,12 @@ if wants 2; then
   ok=y
   if ingest words "$tmp/words.txt" --origin acceptance-words; then first=$(cat "$tmp/ingest-out"); else first="error: $(cat "$tmp/ingest-err")"; fi
   [[ "$first" == "stored 3, skipped 1" ]] || ok=n
-  if have_db; then before=$(sql "select count(*) from public.vocab_words") || before="?"; fi
+  if have_db; then before=$(sql "select count(*) from $english_words") || before="?"; fi
   if ingest words "$tmp/words.txt" --origin acceptance-words; then second=$(cat "$tmp/ingest-out"); else second="error: $(cat "$tmp/ingest-err")"; fi
   [[ "$second" == "stored 3, skipped 1" ]] || ok=n
   if have_db; then
-    after=$(sql "select count(*) from public.vocab_words") || after="?"
-    listed=$(sql "select count(*) from public.vocab_words where word in ($word_list)") || listed="?"
+    after=$(sql "select count(*) from $english_words") || after="?"
+    listed=$(sql "select count(*) from $english_words where w.word in ($word_list)") || listed="?"
     [[ "$before" != "?" && "$before" == "$after" && "$listed" == 3 ]] || ok=n
     notes+=("rows $before before the second run, $after after; $listed of the four words stored")
   else
@@ -183,8 +211,8 @@ if wants 3; then
     for q in $'‘' $'’'; do flat=${flat//$q/\'}; done
     for q in $'“' $'”'; do flat=${flat//$q/\"}; done
     printf '%s\n' "$flat" >"$tmp/book-flat"
-    sql "select coalesce(jsonb_agg(jsonb_build_object('word', word, 'context', entry ->> 'context')), '[]')
-         from public.vocab_words where origin = 'acceptance-book'" >"$tmp/book-rows"
+    sql "select coalesce(jsonb_agg(jsonb_build_object('word', w.word, 'context', w.entry ->> 'context')), '[]')
+         from $english_words where w.origin = 'acceptance-book'" >"$tmp/book-rows"
     total=$(jq 'length' "$tmp/book-rows")
     bad=()
     while IFS=$'\t' read -r word context; do
