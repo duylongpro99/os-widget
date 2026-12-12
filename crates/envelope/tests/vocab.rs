@@ -1,4 +1,4 @@
-//! Behaviour of the standalone `vocab` body validation shared by the Worker and the ingest command.
+//! Behaviour of the standalone `vocab` body validation, for bodies stored outside an envelope.
 
 use envelope::{EnvelopeError, Kind, VocabBody, check_vocab, parse_vocab};
 use serde_json::{Value, json};
