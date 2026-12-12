@@ -12,7 +12,7 @@ mod vocab;
 pub use generic::{Block, Field, GenericBody};
 pub use parse::{EnvelopeError, parse};
 pub use vocab::{
-    Meaning, TranslatedMeaning, VocabBody, VocabTranslation, check_vocab, parse_vocab,
+    Kind, Meaning, TranslatedMeaning, VocabBody, VocabTranslation, check_vocab, parse_vocab,
 };
 
 use serde::{Deserialize, Serialize};
