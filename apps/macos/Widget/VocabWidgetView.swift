@@ -17,13 +17,15 @@ struct VocabWidgetView: View {
 struct VocabWidgetContent: View {
     let entry: ItemsEntry
     let size: WidgetSize
+    @AppStorage(VocabLanguage.defaultsKey, store: VocabLanguage.defaults)
+    private var chosenLanguage: VocabLanguage = .default
 
     var body: some View {
         let isSmall = size == .small
         VStack(alignment: .leading, spacing: isSmall ? 4 : 8) {
             AuroraHeader(title: "Từ của giờ này", pose: SparrowMood.vocabPose(for: entry.snapshot)) {
-                if !isSmall, let vocab = vocab {
-                    CountPill(text: Text(verbatim: vocab.content.pos))
+                if !isSmall, let vocab = vocab, let tag = vocab.content.localized(to: chosenLanguage).tag {
+                    CountPill(text: Text(verbatim: tag))
                 }
             }
             if let vocab {
@@ -59,18 +61,15 @@ private struct VocabBody: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: vocab.word)
                 .font(.system(size: isSmall ? 24 : 30, weight: isRead ? .semibold : .bold, design: .rounded))
-                .lineLimit(1)
+                // A phrase or idiom can run long: wrap to two lines, shrinking a little, then cut.
+                .lineLimit(2)
                 .minimumScaleFactor(0.5)
-            Group {
-                if isSmall {
-                    Text(verbatim: "\(vocab.ipa) · \(vocab.pos)")
-                } else {
-                    Text(verbatim: vocab.ipa)
-                }
+            if let line = vocab.pronunciationLine(withTag: isSmall) {
+                Text(verbatim: line)
+                    .font(.system(size: 13))
+                    .opacity(0.7)
+                    .lineLimit(1)
             }
-            .font(.system(size: 13))
-            .opacity(0.7)
-            .lineLimit(1)
             if let meaning = vocab.meanings.first?.definition {
                 Text(verbatim: meaning)
                     .font(.system(size: 13))

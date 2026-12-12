@@ -49,9 +49,14 @@ public struct ItemDetailContent: View {
 
     /// The item's summary. A vocab summary repeats the first English meaning, so a translated vocab item
     /// shows its part of speech and the translation's gloss in its place.
-    private var summary: String {
-        if case .vocab(let vocab) = item.content, let gloss = vocab.localized(to: vocabLanguage).gloss {
-            return "(\(vocab.pos)) \(gloss)"
+    private var summary: String { Self.summary(of: item, language: vocabLanguage) }
+
+    nonisolated static func summary(of item: Item, language: VocabLanguage) -> String {
+        if case .vocab(let vocab) = item.content {
+            let localized = vocab.localized(to: language)
+            if let gloss = localized.gloss {
+                return localized.tag.map { "(\($0)) \(gloss)" } ?? gloss
+            }
         }
         return item.summary
     }

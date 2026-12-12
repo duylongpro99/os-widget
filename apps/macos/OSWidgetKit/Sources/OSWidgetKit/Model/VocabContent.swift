@@ -1,10 +1,10 @@
 import Foundation
 
-/// The body of a `vocab` item (architecture §3.2): one word with its meanings.
+/// The body of a `vocab` item (architecture §3.2): one word, phrase, idiom or collocation with its meanings.
 ///
 /// Decoding is lenient where the server is strict: an optional field of the wrong type is dropped and the
-/// rest still decodes. A missing or blank required field (`word`, `ipa`, `pos`, or no meaning with a
-/// `definition`) makes the body undecodable, so the item shows with the fallback card.
+/// rest still decodes. A missing or blank required field (`word`, `ipa` and `pos` for a word, or no meaning
+/// with a `definition`) makes the body undecodable, so the item shows with the fallback card.
 public struct VocabContent: Sendable, Hashable {
     public struct Meaning: Sendable, Hashable {
         public var definition: String
@@ -31,10 +31,18 @@ public struct VocabContent: Sendable, Hashable {
         }
     }
 
+    /// What the item is. A body without `kind`, or with a kind this app does not know, is a word.
+    public enum Kind: String, Sendable, Hashable, CaseIterable {
+        case word, phrase, idiom, collocation
+    }
+
+    /// The item's text; for a phrase, idiom or collocation it holds several words.
     public var word: String
-    public var ipa: String
-    /// Part of speech, for example `noun`.
-    public var pos: String
+    public var kind: Kind
+    /// Pronunciation; always present for a word, optional otherwise.
+    public var ipa: String?
+    /// Part of speech, for example `noun`; always present for a word, optional otherwise.
+    public var pos: String?
     /// Pronunciation audio as sent. It is checked with `URLPolicy` before it is loaded.
     public var audioURL: String?
     /// At least one meaning.
@@ -53,8 +61,9 @@ public struct VocabContent: Sendable, Hashable {
 
     public init(
         word: String,
-        ipa: String,
-        pos: String,
+        kind: Kind = .word,
+        ipa: String?,
+        pos: String?,
         audioURL: String? = nil,
         meanings: [Meaning],
         context: String? = nil,
@@ -63,6 +72,7 @@ public struct VocabContent: Sendable, Hashable {
         translations: [String: Translation] = [:]
     ) {
         self.word = word
+        self.kind = kind
         self.ipa = ipa
         self.pos = pos
         self.audioURL = audioURL
@@ -89,13 +99,27 @@ public struct VocabContent: Sendable, Hashable {
         return copy
     }
 
+    /// The tag shown where the part of speech goes: the part of speech when there is one, else the kind's
+    /// name in the language the meanings are shown in. `nil` only for a word without a part of speech,
+    /// which cannot be decoded from a body.
+    public var tag: String? {
+        pos ?? language.labels.name(of: kind)
+    }
+
+    /// "ipa · tag", with only the parts the item has, or `nil` when it has neither. A widget that shows the
+    /// tag elsewhere asks for the pronunciation alone.
+    public func pronunciationLine(withTag: Bool) -> String? {
+        let parts = [ipa, withTag ? tag : nil].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     /// The content of `body`, or `nil` when a required field is missing or blank.
     public init?(json body: JSONValue?) {
-        guard let body,
-              let word = Self.nonBlank(body["word"]),
-              let ipa = Self.nonBlank(body["ipa"]),
-              let pos = Self.nonBlank(body["pos"])
-        else { return nil }
+        guard let body, let word = Self.nonBlank(body["word"]) else { return nil }
+        let kind = Self.nonBlank(body["kind"]).flatMap(Kind.init(rawValue:)) ?? .word
+        let ipa = Self.nonBlank(body["ipa"])
+        let pos = Self.nonBlank(body["pos"])
+        if kind == .word, ipa == nil || pos == nil { return nil }
         let meanings = (body["meanings"]?.arrayValue ?? []).compactMap { meaning -> Meaning? in
             Self.meaning(meaning)
         }
@@ -111,6 +135,7 @@ public struct VocabContent: Sendable, Hashable {
         }
         self.init(
             word: word,
+            kind: kind,
             ipa: ipa,
             pos: pos,
             audioURL: Self.nonBlank(body["audio_url"]),
