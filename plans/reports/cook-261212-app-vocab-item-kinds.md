@@ -15,10 +15,11 @@ Nhánh `app-vocab-item-kinds` (từ main b0d1ee5). Thẻ idiom, phrase và collo
 - `swift test` (qua heavy-run): 519 test, 46 suite, đều qua (trước đó 502/45). 17 test mới trong `VocabItemKindTests`: idiom không `ipa`/`pos` decode được; word thiếu `ipa` hoặc `pos` vẫn `nil`; kind lạ thành word; body không có `kind` là word; `null` và chuỗi trống coi như thiếu; nhãn theo ngôn ngữ; dòng chi tiết; render popup, từng cỡ hàng compact và nội dung chi tiết với tiêu đề 200 ký tự.
 - Build Debug `xcodebuild ... build`: BUILD SUCCEEDED (app và widget). Không mở app nào; tiến trình `OSWidget` đang chạy là bản đã cài trong /Applications, không phải của phiên này.
 - Ảnh render offscreen nằm trong `plans/reports/cook-app-vocab-item-kinds-renders/`:
-  - popup: `popup-idiom.png`, `popup-long.png`, `popup-short.png`
-  - hàng compact: `compact-{small,medium,large}-{idiom,long}.png`
+  - popup: `popup-idiom.png`, `popup-long.png`
+  - hàng compact: `compact-small-long.png`
   - chi tiết: `detail-content-long.png`
-  - widget từ vựng: `widget-{idiom,long}-{small,medium,large}.png`
+  - widget từ vựng: `widget-idiom-medium.png`, `widget-long-small.png`
+  - Khi review, thư mục được rút gọn còn các ảnh trên (idiom và tiêu đề dài); `popup-idiom.png` và `popup-long.png` được render lại từ commit cuối, vì bản cũ là ảnh của một lần thử trước, cắt tiêu đề ở giữa. Các ảnh còn lại dựng lại được bằng `OSWIDGET_RENDER_DIR`, trừ ảnh widget.
 - Ảnh test được ghi khi đặt `OSWIDGET_RENDER_DIR`. Ảnh widget do một package SwiftPM tạm ngoài repo (liên kết tới `Widget/*.swift`) dựng ra, vì view widget nằm trong target extension nên test của package không với tới; package đó không được commit.
 
 ## Giới hạn
