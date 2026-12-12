@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "App rendering of item kinds"
-status: pending
+status: completed
 priority: P1
 effort: "6h"
 dependencies: [1]
@@ -25,11 +25,11 @@ The macOS app shows phrase, idiom and collocation cards: no IPA line when there 
 
 ## Tasks & Steps
 
-1. [ ] `VocabContent`: `kind` (unknown value → `word`), `ipa: String?`, `pos: String?`; required only for `word`, mirroring the envelope.
-2. [ ] Views: hide the IPA row when `nil`; label = `pos` if present, else the kind name (`cụm từ`, `thành ngữ`, `kết hợp từ` or the app's existing label language); detail line `"(label) gloss"`.
-3. [ ] Titles: check the longest fixture (200 characters) in each widget size and the popup; set line limits so nothing overflows.
-4. [ ] Tests: decode an idiom without `ipa`/`pos`; a word without `ipa` still returns `nil`; snapshots for an idiom card in each widget size.
-5. [ ] Build and run the app; screenshot an idiom card with the Vietnamese setting.
+1. [x] `VocabContent`: `kind` (unknown value → `word`), `ipa: String?`, `pos: String?`; required only for `word`, mirroring the envelope.
+2. [x] Views: hide the IPA row when `nil`; label = `pos` if present, else the kind name (`cụm từ`, `thành ngữ`, `kết hợp từ` or the app's existing label language); detail line `"(label) gloss"`.
+3. [x] Titles: check the longest fixture (200 characters) in each widget size and the popup; set line limits so nothing overflows.
+4. [x] Tests: decode an idiom without `ipa`/`pos`; a word without `ipa` still returns `nil`; snapshots for an idiom card in each widget size.
+5. [x] Build and run the app; screenshot an idiom card with the Vietnamese setting. (The app was built, not launched; the on-device screenshot moved to the live acceptance phase, and offscreen renders are in `plans/reports/cook-app-vocab-item-kinds-renders/`.)
 
 ## Verification
 
