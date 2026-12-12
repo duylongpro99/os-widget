@@ -57,8 +57,12 @@ impl Answer {
 
 /// Calls the Postgres function `name` and returns the answer whatever its status,
 /// with the body left as text, so it can be passed on without being decoded.
-pub async fn rpc_answer(env: &Env, name: &str, args: String) -> Result<Answer> {
-    let mut resp = request(env, Method::Post, &format!("rpc/{name}"), Some(args), None).await?;
+///
+/// `args` is any fetch body holding the JSON arguments, such as a string or a
+/// `Blob` assembled around bytes that never entered Wasm.
+pub async fn rpc_answer(env: &Env, name: &str, args: impl Into<JsValue>) -> Result<Answer> {
+    let path = format!("rpc/{name}");
+    let mut resp = request(env, Method::Post, &path, Some(args.into()), None).await?;
     let status = resp.status_code();
     let body = resp.text().await?;
     Ok(Answer { status, body })
@@ -71,6 +75,7 @@ async fn send(
     body: Option<String>,
     prefer: Option<&str>,
 ) -> Result<worker::Response> {
+    let body = body.map(|b| JsValue::from_str(&b));
     let mut resp = request(env, method, path, body, prefer).await?;
     let status = resp.status_code();
     if !(200..300).contains(&status) {
@@ -85,7 +90,7 @@ async fn request(
     env: &Env,
     method: Method,
     path: &str,
-    body: Option<String>,
+    body: Option<JsValue>,
     prefer: Option<&str>,
 ) -> Result<worker::Response> {
     let base = env.var("SUPABASE_URL")?.to_string();
@@ -105,7 +110,7 @@ async fn request(
     let mut init = RequestInit::new();
     init.with_method(method)
         .with_headers(headers)
-        .with_body(body.map(|b| JsValue::from_str(&b)));
+        .with_body(body);
     let url = format!("{}/rest/v1/{path}", base.trim_end_matches('/'));
     Fetch::Request(Request::new_with_init(&url, &init)?)
         .send()

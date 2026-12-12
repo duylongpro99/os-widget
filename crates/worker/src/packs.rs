@@ -3,11 +3,14 @@
 //! The SQL functions `pack_list`, `pack_create`, `pack_info`, `pack_update` and
 //! `pack_import` do the work and the validation. An import file is forwarded to
 //! `pack_import` as it came, without being decoded here: a file of 2,000 items
-//! would not fit the CPU budget of one invocation if the Worker parsed it.
+//! would not fit the CPU budget of one invocation if the Worker parsed it. Its
+//! bytes stay on the JavaScript side and are not even copied into Wasm.
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use worker::{Env, Request, Response, Result};
+use worker::wasm_bindgen::JsValue;
+use worker::wasm_bindgen_futures::JsFuture;
+use worker::{Env, Request, Response, Result, js_sys, web_sys};
 
 use crate::supabase::{self, Answer};
 use crate::{error, json_response};
@@ -101,7 +104,7 @@ pub async fn update(mut req: Request, env: &Env, slug: &str) -> Result<Response>
 /// `POST /packs/{slug}/import?dry_run=true|false`: forwards the file to
 /// `pack_import`. 200 with the counts, 422 with every error, 404 for an unknown
 /// pack, 413 for a body over [`MAX_IMPORT_BYTES`], 400 for a body that is not JSON.
-pub async fn import(mut req: Request, env: &Env, slug: &str) -> Result<Response> {
+pub async fn import(req: Request, env: &Env, slug: &str) -> Result<Response> {
     let url = req.url()?;
     let Some(dry_run) = dry_run(
         url.query_pairs()
@@ -114,13 +117,15 @@ pub async fn import(mut req: Request, env: &Env, slug: &str) -> Result<Response>
     if declared_too_large(req.headers().get("Content-Length")?.as_deref()) {
         return error(413, "file too large");
     }
-    let file = req.text().await?;
-    if file.len() as u64 > MAX_IMPORT_BYTES {
+    let file = js_sys::ArrayBuffer::from(JsFuture::from(req.inner().array_buffer()?).await?);
+    if u64::from(file.byte_length()) > MAX_IMPORT_BYTES {
         return error(413, "file too large");
     }
 
-    let answer =
-        supabase::rpc_answer(env, "pack_import", import_args(slug, dry_run, &file)).await?;
+    let (head, tail) = import_args_around(slug, dry_run);
+    let parts = js_sys::Array::of3(&JsValue::from_str(head), &file, &JsValue::from_str(&tail));
+    let args = web_sys::Blob::new_with_buffer_source_sequence(&parts)?;
+    let answer = supabase::rpc_answer(env, "pack_import", args).await?;
     if !answer.is_success() {
         return match answer.error_code().as_deref() {
             // PostgREST refuses a body that is not JSON before calling the function.
@@ -160,22 +165,17 @@ fn declared_too_large(content_length: Option<&str>) -> bool {
         .is_some_and(|n| n > MAX_IMPORT_BYTES)
 }
 
-/// The arguments of `pack_import`, assembled around the raw file text so the
-/// file is never decoded in the Worker.
+/// The JSON text that goes before and after the raw file to make the arguments
+/// of `pack_import`, so the file is never decoded in the Worker.
 ///
 /// The file comes first: if a malformed body smuggles in `p_slug` or
 /// `p_dry_run` keys, the ones written after it are the ones that count.
-fn import_args(slug: &str, dry_run: bool, file: &str) -> String {
-    let slug = Value::String(slug.to_owned()).to_string();
-    let mut args = String::with_capacity(file.len() + slug.len() + 48);
-    args.push_str("{\"p_file\":");
-    args.push_str(file);
-    args.push_str(",\"p_slug\":");
-    args.push_str(&slug);
-    args.push_str(",\"p_dry_run\":");
-    args.push_str(if dry_run { "true" } else { "false" });
-    args.push('}');
-    args
+fn import_args_around(slug: &str, dry_run: bool) -> (&'static str, String) {
+    let slug = Value::String(slug.to_owned());
+    (
+        "{\"p_file\":",
+        format!(",\"p_slug\":{slug},\"p_dry_run\":{dry_run}}}"),
+    )
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -246,6 +246,11 @@ fn raw_json(status: u16, body: String) -> Result<Response> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn import_args(slug: &str, dry_run: bool, file: &str) -> String {
+        let (head, tail) = import_args_around(slug, dry_run);
+        format!("{head}{file}{tail}")
+    }
 
     #[test]
     fn slugs_follow_the_table_check() {
