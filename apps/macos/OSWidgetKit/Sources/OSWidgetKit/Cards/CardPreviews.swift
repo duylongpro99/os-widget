@@ -78,6 +78,27 @@ enum CardPreviewSamples {
         ]),
         createdAt: created, readAt: Date()
     )
+
+    /// An idiom: no `ipa` or `pos`, so the card names its kind where the part of speech goes.
+    static let idiom = Item(
+        id: "preview-idiom", kind: "vocab", source: "pack",
+        title: "break the ice", summary: "(idiom) to make people feel more relaxed",
+        body: .object([
+            "word": .string("break the ice"),
+            "kind": .string("idiom"),
+            "meanings": .array([
+                .object(["definition": .string("To make people feel more relaxed in a new situation."), "examples": .array([.string("A quick game helped break the ice.")])]),
+            ]),
+            "context": .string("He told a joke to break the ice."),
+            "translations": .object(["vi": .object([
+                "gloss": .string("phá vỡ sự ngại ngùng"),
+                "meanings": .array([
+                    .object(["definition": .string("Làm mọi người bớt ngại ngùng trong tình huống mới."), "examples": .array([.string("Một trò chơi nhanh đã giúp phá vỡ sự ngại ngùng.")])]),
+                ]),
+            ])]),
+        ]),
+        createdAt: created
+    )
 }
 
 #Preview("Notification") { CardView(item: CardPreviewSamples.notification) }
@@ -88,6 +109,8 @@ enum CardPreviewSamples {
 #Preview("Vocab, audio, dark") { CardView(item: CardPreviewSamples.vocab).preferredColorScheme(.dark) }
 #Preview("Vocab, speech, long") { CardView(item: CardPreviewSamples.vocabLong) }
 #Preview("Vocab, speech, long, dark") { CardView(item: CardPreviewSamples.vocabLong).preferredColorScheme(.dark) }
+#Preview("Idiom") { CardView(item: CardPreviewSamples.idiom) }
+#Preview("Idiom, dark") { CardView(item: CardPreviewSamples.idiom).preferredColorScheme(.dark) }
 #Preview("Fallback") { CardView(item: CardPreviewSamples.fallback) }
 #Preview("Fallback, dark") { CardView(item: CardPreviewSamples.fallback).preferredColorScheme(.dark) }
 #endif
