@@ -1,10 +1,10 @@
 //! `os-widget`: command-line publisher for agents and cron jobs.
 //!
 //! `publish` validates an envelope with `envelope::parse` before sending it to
-//! `POST /items`, so a malformed envelope never reaches the network. `ingest`
-//! fills the vocabulary from outside sources.
+//! `POST /items`, so a malformed envelope never reaches the network. `pack`
+//! manages language packs and imports their items from `.json` or `.xlsx` files.
 
-mod ingest;
+mod pack;
 
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
@@ -42,108 +42,11 @@ enum Command {
     /// OS_WIDGET_PUBLISH_TOKEN; the token is never accepted as a flag.
     Publish(PublishArgs),
 
-    /// Fill the vocabulary from an outside source.
-    Ingest(IngestArgs),
-}
-
-#[derive(Debug, Args)]
-struct IngestArgs {
-    #[command(subcommand)]
-    command: IngestCommand,
-}
-
-#[derive(Debug, Subcommand)]
-enum IngestCommand {
-    /// Look words up in the Free Dictionary API and send them to `POST /vocab/words`.
+    /// Manage language packs and import their items.
     ///
-    /// Reads one word per line from PATH, or from stdin when PATH is `-`. Words the
-    /// API cannot complete (no IPA, no definition) are skipped and reported. The
-    /// server URL comes from OS_WIDGET_SERVER (or --server) and the token from
+    /// The server URL comes from OS_WIDGET_SERVER (or --server) and the token from
     /// OS_WIDGET_PUBLISH_TOKEN; the token is never accepted as a flag.
-    Words(WordsArgs),
-
-    /// Pick words from a plain-text book and send them, with the sentence each
-    /// appears in, to `POST /vocab/words`.
-    ///
-    /// PATH is a UTF-8 `.txt` book (a Project Gutenberg text is trimmed to its
-    /// body), or `-` for stdin. Words are chosen by the book itself: not function
-    /// words, not among its most common words, at least twice in the text and at
-    /// least once in lower case. The Free Dictionary API completes each word;
-    /// words it cannot complete are skipped and reported. The server URL comes
-    /// from OS_WIDGET_SERVER (or --server) and the token from
-    /// OS_WIDGET_PUBLISH_TOKEN; the token is never accepted as a flag.
-    Book(BookArgs),
-}
-
-#[derive(Debug, Args)]
-struct BookArgs {
-    /// UTF-8 text file of the book, or `-` for stdin.
-    #[arg(value_name = "PATH")]
-    path: String,
-
-    /// Name of the book, stored with each word.
-    #[arg(long)]
-    origin: String,
-
-    /// Most words to take from the book.
-    #[arg(long, default_value_t = 50)]
-    max: usize,
-
-    /// Shortest word, in letters.
-    #[arg(long, value_name = "LETTERS", default_value_t = 5)]
-    min_length: usize,
-
-    /// Base URL of the dictionary API; the word is appended to it.
-    #[arg(long, value_name = "URL", default_value = ingest::dictionary::DEFAULT_URL)]
-    dictionary_url: String,
-
-    /// Server URL; overrides OS_WIDGET_SERVER.
-    #[arg(long, value_name = "URL")]
-    server: Option<String>,
-
-    /// Print the chosen words with their context sentences, without calling the
-    /// dictionary or the server.
-    #[arg(long)]
-    dry_run: bool,
-
-    /// With --dry-run, also look the words up and print the bodies that would be
-    /// sent, still without calling the server.
-    #[arg(long, requires = "dry_run")]
-    lookup: bool,
-
-    /// Keep each word's audio URL without first checking that it loads as audio
-    /// (for tests, or when the network is slow).
-    #[arg(long)]
-    keep_audio_unchecked: bool,
-}
-
-#[derive(Debug, Args)]
-struct WordsArgs {
-    /// File with one word per line, or `-` for stdin.
-    #[arg(value_name = "PATH")]
-    path: String,
-
-    /// Source name stored with each word.
-    #[arg(long, default_value = ingest::DEFAULT_ORIGIN)]
-    origin: String,
-
-    /// Base URL of the dictionary API; the word is appended to it.
-    #[arg(long, value_name = "URL", default_value = ingest::dictionary::DEFAULT_URL)]
-    dictionary_url: String,
-
-    /// Server URL; overrides OS_WIDGET_SERVER.
-    #[arg(long, value_name = "URL")]
-    server: Option<String>,
-
-    /// Look the words up and print the bodies that would be sent, without
-    /// calling the server or needing a token.
-    #[arg(long)]
-    dry_run: bool,
-
-    /// Keep each word's audio URL without first checking that it loads as audio
-    /// (for tests, or when the network is slow).
-    #[arg(long)]
-    keep_audio_unchecked: bool,
+    Pack(pack::PackArgs),
 }
 
 #[derive(Debug, Args)]
@@ -264,12 +167,7 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     let report = match cli.command {
         Command::Publish(args) => publish(args),
-        Command::Ingest(IngestArgs {
-            command: IngestCommand::Words(args),
-        }) => ingest::words(args),
-        Command::Ingest(IngestArgs {
-            command: IngestCommand::Book(args),
-        }) => ingest::book(args),
+        Command::Pack(args) => pack::run(args),
     };
     if let Some(out) = &report.stdout {
         println!("{out}");
@@ -487,7 +385,7 @@ mod tests {
         let argv = ["os-widget", "publish"].iter().chain(extra);
         Cli::try_parse_from(argv).map(|cli| match cli.command {
             Command::Publish(args) => args,
-            Command::Ingest(_) => unreachable!("publish was asked for"),
+            Command::Pack(_) => unreachable!("publish was asked for"),
         })
     }
 
@@ -731,121 +629,16 @@ mod tests {
         assert!(no_token.contains("OS_WIDGET_PUBLISH_TOKEN"), "{no_token}");
     }
 
-    fn parse_words(extra: &[&str]) -> Result<WordsArgs, clap::Error> {
-        let argv = ["os-widget", "ingest", "words"].iter().chain(extra);
-        Cli::try_parse_from(argv).map(|cli| match cli.command {
-            Command::Ingest(IngestArgs {
-                command: IngestCommand::Words(args),
-            }) => args,
-            Command::Ingest(_) | Command::Publish(_) => unreachable!("ingest words was asked for"),
-        })
-    }
-
     #[test]
-    fn ingest_words_defaults_to_the_public_dictionary() {
-        let args = parse_words(&["list.txt"]).unwrap();
-        assert_eq!(args.path, "list.txt");
-        assert_eq!(args.origin, "dictionaryapi.dev");
-        assert_eq!(
-            args.dictionary_url,
-            "https://api.dictionaryapi.dev/api/v2/entries/en"
-        );
-        assert_eq!(args.server, None);
-        assert!(!args.dry_run);
-        assert!(!args.keep_audio_unchecked);
-    }
+    fn the_retired_ingest_command_is_unknown_and_not_in_help() {
+        let err = Cli::try_parse_from(["os-widget", "ingest", "words", "x.txt"]).unwrap_err();
+        assert_eq!(err.kind(), clap::error::ErrorKind::InvalidSubcommand);
 
-    #[test]
-    fn ingest_words_takes_stdin_and_every_flag() {
-        let args = parse_words(&[
-            "-",
-            "--origin",
-            "my-list",
-            "--dictionary-url",
-            "http://localhost:9/en",
-            "--server",
-            "https://s.example",
-            "--dry-run",
-            "--keep-audio-unchecked",
-        ])
-        .unwrap();
-        assert!(args.keep_audio_unchecked);
-        assert_eq!(args.path, "-");
-        assert_eq!(args.origin, "my-list");
-        assert_eq!(args.dictionary_url, "http://localhost:9/en");
-        assert_eq!(args.server.as_deref(), Some("https://s.example"));
-        assert!(args.dry_run);
-    }
-
-    #[test]
-    fn ingest_words_needs_a_path_and_has_no_token_flag() {
-        assert!(parse_words(&[]).is_err());
-        assert!(parse_words(&["list.txt", "--token", "secret"]).is_err());
-    }
-
-    fn parse_book(extra: &[&str]) -> Result<BookArgs, clap::Error> {
-        let argv = ["os-widget", "ingest", "book"].iter().chain(extra);
-        Cli::try_parse_from(argv).map(|cli| match cli.command {
-            Command::Ingest(IngestArgs {
-                command: IngestCommand::Book(args),
-            }) => args,
-            Command::Ingest(_) | Command::Publish(_) => unreachable!("ingest book was asked for"),
-        })
-    }
-
-    #[test]
-    fn ingest_book_defaults_to_fifty_words_of_five_letters() {
-        let args = parse_book(&["book.txt", "--origin", "Pride and Prejudice"]).unwrap();
-        assert_eq!(args.path, "book.txt");
-        assert_eq!(args.origin, "Pride and Prejudice");
-        assert_eq!((args.max, args.min_length), (50, 5));
-        assert_eq!(
-            args.dictionary_url,
-            "https://api.dictionaryapi.dev/api/v2/entries/en"
-        );
-        assert_eq!(args.server, None);
-        assert!(!args.dry_run && !args.lookup);
-        assert!(!args.keep_audio_unchecked);
-    }
-
-    #[test]
-    fn ingest_book_takes_every_flag() {
-        let args = parse_book(&[
-            "-",
-            "--origin",
-            "b",
-            "--max",
-            "10",
-            "--min-length",
-            "7",
-            "--dictionary-url",
-            "http://localhost:9/en",
-            "--server",
-            "https://s.example",
-            "--dry-run",
-            "--lookup",
-            "--keep-audio-unchecked",
-        ])
-        .unwrap();
-        assert!(args.keep_audio_unchecked);
-        assert_eq!(args.path, "-");
-        assert_eq!((args.max, args.min_length), (10, 7));
-        assert_eq!(args.dictionary_url, "http://localhost:9/en");
-        assert_eq!(args.server.as_deref(), Some("https://s.example"));
-        assert!(args.dry_run && args.lookup);
-    }
-
-    #[test]
-    fn ingest_book_needs_a_path_and_an_origin_and_has_no_token_flag() {
-        assert!(parse_book(&[]).is_err());
-        assert!(parse_book(&["book.txt"]).is_err());
-        assert!(parse_book(&["book.txt", "--origin", "b", "--token", "secret"]).is_err());
-    }
-
-    #[test]
-    fn lookup_only_makes_sense_with_a_dry_run() {
-        assert!(parse_book(&["book.txt", "--origin", "b", "--lookup"]).is_err());
-        assert!(parse_book(&["book.txt", "--origin", "b", "--lookup", "--dry-run"]).is_ok());
+        let help = Cli::try_parse_from(["os-widget", "--help"]).unwrap_err();
+        assert_eq!(help.kind(), clap::error::ErrorKind::DisplayHelp);
+        let help = help.to_string();
+        assert!(help.contains("publish") && help.contains("pack"), "{help}");
+        assert!(!help.contains("ingest"), "{help}");
     }
 
     #[test]
