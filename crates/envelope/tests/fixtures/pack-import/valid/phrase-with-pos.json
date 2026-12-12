@@ -1,0 +1,33 @@
+{
+  "format": "os-widget/pack-import@1",
+  "pack": "english",
+  "source_lang": "en",
+  "target_lang": "vi",
+  "origin": "Fixture list",
+  "items": [
+    {
+      "text": "give up",
+      "kind": "phrase",
+      "pos": "verb",
+      "meanings": [
+        {
+          "definition": "to stop trying to do something",
+          "examples": [
+            "Don't give up now."
+          ]
+        }
+      ],
+      "translation": {
+        "gloss": "từ bỏ",
+        "meanings": [
+          {
+            "definition": "thôi không cố làm điều gì nữa",
+            "examples": [
+              "Đừng từ bỏ lúc này."
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

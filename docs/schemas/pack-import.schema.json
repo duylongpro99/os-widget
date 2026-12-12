@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "os-widget pack import file",
+  "description": "One file of pre-translated items for one language pack and one source to target direction. The rules a schema cannot express are checked by the server: the pack exists, source_lang equals the pack's source_lang, target_lang is one of the pack's target_langs, lower(btrim(text)) is unique in the file, translation.meanings has as many meanings as meanings, and each translated meaning has as many examples as its source meaning. See docs/pack-import-format.md.",
+  "type": "object",
+  "required": ["format", "pack", "source_lang", "target_lang", "origin", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "Optional link to this schema, for editors.",
+      "type": "string"
+    },
+    "format": {
+      "const": "os-widget/pack-import@1"
+    },
+    "pack": {
+      "description": "Slug of an existing pack.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+    },
+    "source_lang": {
+      "description": "Must equal the pack's source_lang (checked by the server).",
+      "$ref": "#/$defs/language"
+    },
+    "target_lang": {
+      "description": "Must be one of the pack's target_langs (checked by the server).",
+      "$ref": "#/$defs/language"
+    },
+    "origin": {
+      "description": "Book, course or list the items come from.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S"
+    },
+    "items": {
+      "description": "lower(btrim(text)) must be unique in the file (checked by the server).",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2000,
+      "items": { "$ref": "#/$defs/item" }
+    }
+  },
+  "$defs": {
+    "language": {
+      "type": "string",
+      "pattern": "^[a-z]{2,3}$"
+    },
+    "nonBlank": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "oneLine": {
+      "type": "string",
+      "pattern": "^[^\\n\\r]*\\S[^\\n\\r]*$"
+    },
+    "nonBlankList": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/nonBlank" }
+    },
+    "meaning": {
+      "type": "object",
+      "required": ["definition"],
+      "additionalProperties": false,
+      "properties": {
+        "definition": { "$ref": "#/$defs/nonBlank" },
+        "examples": { "$ref": "#/$defs/nonBlankList" }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": ["text", "kind", "meanings", "translation"],
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "description": "The item as shown on the card; stored as entry.word, keyed by lower(btrim(text)).",
+          "$ref": "#/$defs/oneLine",
+          "maxLength": 200
+        },
+        "kind": {
+          "enum": ["word", "phrase", "idiom", "collocation"]
+        },
+        "ipa": {
+          "description": "Required when kind is word; optional otherwise.",
+          "oneOf": [{ "$ref": "#/$defs/nonBlank" }, { "type": "null" }]
+        },
+        "pos": {
+          "description": "Part of speech. Required when kind is word; optional otherwise (a phrasal verb may give one).",
+          "oneOf": [{ "$ref": "#/$defs/nonBlank" }, { "type": "null" }]
+        },
+        "audio_url": {
+          "oneOf": [{ "type": "string", "pattern": "^https://" }, { "type": "null" }]
+        },
+        "context": {
+          "type": ["string", "null"]
+        },
+        "synonyms": { "$ref": "#/$defs/nonBlankList" },
+        "antonyms": { "$ref": "#/$defs/nonBlankList" },
+        "meanings": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/meaning" }
+        },
+        "translation": {
+          "description": "The item in target_lang. meanings must have as many meanings as the item, each with as many examples as its source meaning (checked by the server).",
+          "type": "object",
+          "required": ["gloss", "meanings"],
+          "additionalProperties": false,
+          "properties": {
+            "gloss": { "$ref": "#/$defs/oneLine" },
+            "meanings": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/meaning" }
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": { "kind": { "const": "word" } },
+        "required": ["kind"]
+      },
+      "then": {
+        "required": ["ipa", "pos"],
+        "properties": {
+          "ipa": { "type": "string" },
+          "pos": { "type": "string" }
+        }
+      }
+    }
+  }
+}

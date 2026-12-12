@@ -1,0 +1,39 @@
+{
+  "_expect": "items[0].kind",
+  "format": "os-widget/pack-import@1",
+  "pack": "english",
+  "source_lang": "en",
+  "target_lang": "vi",
+  "origin": "Fixture list",
+  "items": [
+    {
+      "text": "break the ice",
+      "kind": "proverb",
+      "ipa": null,
+      "pos": null,
+      "audio_url": null,
+      "context": "He told a joke to break the ice.",
+      "synonyms": [],
+      "antonyms": [],
+      "meanings": [
+        {
+          "definition": "to make people feel more relaxed",
+          "examples": [
+            "A game will break the ice."
+          ]
+        }
+      ],
+      "translation": {
+        "gloss": "phá vỡ sự ngại ngùng",
+        "meanings": [
+          {
+            "definition": "làm mọi người bớt ngại ngùng",
+            "examples": [
+              "Một trò chơi sẽ phá vỡ sự ngại ngùng."
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

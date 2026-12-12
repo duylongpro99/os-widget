@@ -1,0 +1,52 @@
+{
+  "_expect": "items[0].pos",
+  "format": "os-widget/pack-import@1",
+  "pack": "english",
+  "source_lang": "en",
+  "target_lang": "vi",
+  "origin": "Fixture list",
+  "items": [
+    {
+      "text": "serendipity",
+      "kind": "word",
+      "ipa": "/ˌser.ənˈdɪp.ə.ti/",
+      "pos": null,
+      "audio_url": "https://example.com/audio/serendipity.mp3",
+      "context": "Their meeting was pure serendipity.",
+      "synonyms": [
+        "chance",
+        "fluke"
+      ],
+      "antonyms": [
+        "misfortune"
+      ],
+      "meanings": [
+        {
+          "definition": "the luck of finding good things by chance",
+          "examples": [
+            "It was serendipity that we met."
+          ]
+        },
+        {
+          "definition": "an instance of such luck",
+          "examples": []
+        }
+      ],
+      "translation": {
+        "gloss": "sự tình cờ may mắn",
+        "meanings": [
+          {
+            "definition": "sự may mắn tìm thấy điều tốt một cách tình cờ",
+            "examples": [
+              "Chúng tôi gặp nhau thật tình cờ may mắn."
+            ]
+          },
+          {
+            "definition": "một lần may mắn như thế",
+            "examples": []
+          }
+        ]
+      }
+    }
+  ]
+}
