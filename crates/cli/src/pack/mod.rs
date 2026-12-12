@@ -629,7 +629,11 @@ fn import_report(answer: &Answer, prepared: &Prepared, slug: &str) -> Report {
     let json = answer.json();
     match answer.status {
         200 => match json {
-            Some(result) if result.get("added").is_some() => Report::ok(summary(&result)),
+            Some(result) if result.get("added").is_some() => Report {
+                stdout: Some(summary(&result)),
+                stderr: reset_warning(&result),
+                code: 0,
+            },
             _ => unexpected(answer),
         },
         422 => {
@@ -669,6 +673,32 @@ fn import_report(answer: &Answer, prepared: &Prepared, slug: &str) -> Report {
         ),
         status => error_report("import file", status, &answer.body),
     }
+}
+
+/// A warning when the import sends translations into other languages back to
+/// pending: the source part of their items differs from what the pack holds,
+/// which a file for a second target language easily causes by accident.
+fn reset_warning(result: &Value) -> Option<String> {
+    let reset = count(result, &["other_langs_reset"]);
+    if reset == 0 {
+        return None;
+    }
+    let (verb, s) = match (result.get("dry_run").and_then(Value::as_bool), reset) {
+        (Some(true), 1) => ("would go", ""),
+        (Some(true), _) => ("would go", "s"),
+        (_, 1) => ("went", ""),
+        _ => ("went", "s"),
+    };
+    Some(format!(
+        "warning: {reset} translation{s} into other languages {verb} back to pending, because \
+         the source part of {} differs from the pack. A file for another target language must \
+         repeat the source columns exactly; import those languages again to restore them.",
+        if reset == 1 {
+            "its item"
+        } else {
+            "their items"
+        }
+    ))
 }
 
 fn summary(result: &Value) -> String {

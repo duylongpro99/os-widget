@@ -403,6 +403,33 @@ fn a_json_import_sends_the_file_as_it_is_to_the_pack_of_its_header() {
     );
     assert_eq!(request.content_type.as_deref(), Some("application/json"));
     assert_eq!(request.body, std::fs::read_to_string(&path).unwrap());
+    assert_eq!(
+        report.stderr.as_deref(),
+        Some(
+            "warning: 1 translation into other languages would go back to pending, because the \
+             source part of its item differs from the pack. A file for another target language \
+             must repeat the source columns exactly; import those languages again to restore them."
+        )
+    );
+}
+
+#[test]
+fn an_import_warns_only_when_other_languages_are_reset() {
+    let path = fixture_path("valid/word.json");
+    let none = json!({ "added": 1, "updated": 0, "unchanged": 0, "other_langs_reset": 0, "dry_run": false });
+    let report = run_on(&answering(200, none), &["import", path.to_str().unwrap()]);
+    assert_eq!((report.code, report.stderr), (0, None));
+
+    let three = json!({ "added": 0, "updated": 3, "unchanged": 0, "other_langs_reset": 3, "dry_run": false });
+    let report = run_on(&answering(200, three), &["import", path.to_str().unwrap()]);
+    assert_eq!(report.code, 0);
+    assert!(
+        report.stderr.as_deref().is_some_and(|e| e.starts_with(
+            "warning: 3 translations into other languages went back to pending, because the \
+             source part of their items differs"
+        )),
+        "{report:?}"
+    );
 }
 
 #[test]
