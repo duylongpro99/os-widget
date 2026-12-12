@@ -1,11 +1,11 @@
--- Tests for the language pack tables, pack_word_body, pack_counts, and the
--- pack rules of vocab_upsert and vocab_tick. The behaviour vocab sending had
+-- Tests for the language pack tables and their triggers, pack_word_body,
+-- pack_counts, and the pack rules of vocab_tick. The behaviour vocab sending had
 -- before packs is covered by vocab_tick.test.sql. Runs with `supabase test db`.
 
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(51);
+select plan(49);
 
 -- Helpers ---------------------------------------------------------------
 
@@ -188,22 +188,27 @@ select ok(not public.pack_word_body(pg_temp.english(), 'apple') ? 'translations'
 select is(public.pack_word_body(pg_temp.english(), 'unknown'), null::jsonb,
   'an unknown word has no body');
 
--- vocab_upsert --------------------------------------------------------------
+-- pack_words triggers -------------------------------------------------------
+
+create function pg_temp.upsert_word(w text, e jsonb) returns void
+language sql as $$
+  insert into public.pack_words (pack_id, word, entry, origin, enrich_status)
+  values (pg_temp.english(), w, e, 'test', 'done')
+  on conflict (pack_id, word) do update set entry = excluded.entry
+$$;
 
 select pg_temp.reset_state();
-select public.vocab_upsert('test', jsonb_build_array(
-  pg_temp.entry('pear') || '{"translations": {"vi": {"gloss": "lê", "meanings": []}}}'));
+select pg_temp.upsert_word('pear',
+  pg_temp.entry('pear') || '{"translations": {"vi": {"gloss": "lê", "meanings": []}}}');
 select ok(not (select entry from public.pack_words where word = 'pear') ? 'translations',
-  'upsert never stores a translations key');
-select is((select pack_id from public.pack_words where word = 'pear'), pg_temp.english(),
-  'upsert writes into the English pack');
+  'an insert never stores a translations key');
 
 select pg_temp.add_translation(pg_temp.english(), 'pear', 'vi', 'done');
 update public.pack_word_translations
   set reviewed_fields = '{gloss, meanings[0].definition, meanings[0].examples[1], meanings[1].definition, nonsense}';
 
-select public.vocab_upsert('again', jsonb_build_array(
-  pg_temp.entry('pear') || '{"translations": {"vi": {"gloss": "khác", "meanings": []}}}'));
+select pg_temp.upsert_word('pear',
+  pg_temp.entry('pear') || '{"translations": {"vi": {"gloss": "khác", "meanings": []}}}');
 select results_eq(
   $$ select status, reviewed_fields from public.pack_word_translations $$,
   $$ values ('done'::text, '{gloss, meanings[0].definition, meanings[0].examples[1], meanings[1].definition, nonsense}'::text[]) $$,
@@ -211,8 +216,8 @@ select results_eq(
 );
 
 -- The new entry has one meaning with one example.
-select public.vocab_upsert('test', jsonb_build_array(
-  pg_temp.entry('pear') || '{"meanings": [{"definition": "a fruit", "examples": ["A ripe pear."]}]}'));
+select pg_temp.upsert_word('pear',
+  pg_temp.entry('pear') || '{"meanings": [{"definition": "a fruit", "examples": ["A ripe pear."]}]}');
 select results_eq(
   $$ select status, reviewed_fields from public.pack_word_translations $$,
   $$ values ('pending'::text, '{gloss, meanings[0].definition}'::text[]) $$,
@@ -221,15 +226,7 @@ select results_eq(
 select is((select gloss from public.pack_word_translations), 'bản dịch của pear',
   'a translation sent back to pending keeps its text until it is redone');
 
-select pg_temp.add_word(pg_temp.english(), 'plum', 'pending');
-select public.vocab_upsert('test', jsonb_build_array(pg_temp.entry('plum')));
-select results_eq(
-  $$ select enrich_status, entry from public.pack_words where word = 'plum' $$,
-  $$ values ('done'::text, pg_temp.entry('plum')) $$,
-  'upserting a word that waits for enrichment stores its entry as done'
-);
-
--- The same rules hold for a writer that is not vocab_upsert.
+-- The same rules hold for a plain insert and update.
 select pg_temp.reset_state();
 insert into public.pack_words (pack_id, word, entry, origin, enrich_status)
 values (pg_temp.english(), 'fig',
