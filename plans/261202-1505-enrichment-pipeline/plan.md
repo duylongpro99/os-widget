@@ -1,101 +1,80 @@
 ---
-title: "Enrichment and translation pipeline"
-description: "A separate pipeline Worker that enriches pack words (Free Dictionary or Open English WordNet) and pre-translates gloss, definitions and examples by rotating three free MT tiers without ever billing, driven by an admin CLI and later by web admin pages."
+title: "Pack import from Excel or JSON"
+description: "The owner imports Excel or JSON files of pre-translated items (words, phrases, idioms, collocations) into a language pack whose source and target languages are explicit, through one validated input schema, from the CLI and later the web."
 status: pending
 priority: P1
-effort: 84h
+effort: 48h
 branch: main
-tags: [feature, backend, database, cli, pipeline]
-blockedBy: [261202-1450-language-pack-schema]
+tags: [feature, backend, database, cli, macos]
+blockedBy: []
 blocks: []
 created: 2026-12-02
 ---
 
-# Enrichment and translation pipeline
+# Pack import from Excel or JSON
 
 ## Overview
 
-Plan 2b of 3. Accepted contract: [brainstorm](../reports/brainstorm-261202-1525-multi-user-language-packs.md) (criteria 6, 7, 7a, 7b, 9, and the end-to-end check of 8). Data contract: [schema plan](../261202-1450-language-pack-schema/plan.md). Facts: [scout](../reports/scout-261202-2146-multi-user-baseline.md), [provider research](../reports/researcher-261202-2146-translation-providers.md). This plan owns writes to `language_packs`, `pack_words` (`entry`, `enrich_status`, `enrich_error`, `origin`) and `pack_word_translations`, and may add columns to those three tables in its own migrations.
+Plan 2b of 3 of the multi-user work. **Revised 2026-12-12 by owner decision:** the enrichment and machine-translation pipeline (Free Dictionary and WordNet enrichment, Azure/Google/DeepL rotation, quota, separate pipeline Worker, CSV review) is dropped. The owner now prepares the content and its translations, and imports them as one file per source→target direction. Data contract: [schema plan](../261202-1450-language-pack-schema/plan.md) (completed, migration `20261203000000_language_packs.sql` live). Format contract: [input schema](./phase-01-input-schema-and-item-kinds.md#input-schema).
 
 ## Outcome
 
-The admin creates a pack, adds words from a file or a book, enriches them (Free Dictionary in a Worker, or WordNet offline in the CLI), translates them to Vietnamese, reviews translations by CSV and publishes, all from `os-widget pack …`; later the same from web admin pages (CSV import stays in the CLI). No step calls an LLM, no provider ever bills, and a Vietnamese card shows in the installed app.
+The owner creates a pack that names its source language and target languages, fills a template (`.xlsx` or `.json`) with words, phrases, idioms or collocations together with their translation, runs `os-widget pack import <file> --dry-run` to see every error with its row and column, then imports for real. Re-importing the same file changes nothing. The cards show in the installed app with the item kind instead of a missing IPA. Later the same import runs from a web admin page.
 
-## Decisions (owner, not re-opened)
+## Decisions (owner, 2026-12-12)
 
-- No LLM. Translations are pre-computed into the pack dataset, never at send or display time. Targets per pack; Vietnamese first. Gloss, every definition and every example are translated.
-- Three free tiers rotate: Azure Translator F0 (primary; gloss source via Dictionary Lookup + `includeAlignment`), Google Translation Basic v2 (API key; **operator sets a per-day character quota** so it can never bill), DeepL API Free.
-- **DeepL kept by owner decision despite the risk** (re-confirmed 2026-12-02): its terms (§8.1.1 f) forbid building bilingual dictionaries, the free plan may store submitted text (§3.3.2), and Vietnamese runs on models DeepL markets as LLM-based. Every provider is enabled or disabled by one row in `translation_quota` (no deploy), so DeepL can be dropped instantly.
-- Never charge: own per-provider monthly counter, reserved before each call (Azure `X-metered-usage` reconciles), stop at 95% of the free quota; Azure 403001, DeepL 456, Google daily-limit 403 mark the provider exhausted until its period resets; 429 retries next run; all exhausted → job `waiting_quota`, resumes by itself.
-- One provider translates a whole word; the provider is stored per translation. Context-based gloss; the method is chosen by the phase 1 spike (owner grades 20 words by eye).
-- Sources: Free Dictionary API (CC BY-SA, enriched in the Worker) and Open English WordNet (CC BY 4.0, enriched offline by the CLI, top 3 senses by a stated rule); **both stay** (owner, 2026-12-02: "Hỗ trợ cả hai"). Source chosen per pack, stored per word; licences on `language_packs.sources` and shown (criterion 9). The existing words keep Free Dictionary.
-- Review by CSV, one row per field; import writes only changed rows, marks them in `reviewed_fields`; re-translation never overwrites reviewed fields; any malformed row rejects the whole file with line numbers.
-- <!-- Updated: Red Team 2026-12-02 - web CSV scope --> **Web admin (owner, validation):** CSV **export** is offered on the web (download); **import stays CLI-only** (one parser). The provider enable/disable toggle is on the web.
-- Separate Worker `os-widget-pipeline` (crate `crates/pipeline-worker`, own Cron Trigger, 2 of 5 used) talking only to Supabase (service role) and providers; jobs in `pipeline_jobs`, quota in `translation_quota`; batches sized for 10 ms CPU and 50 subrequests; idempotent per word and language; "run next batch now" call. Admin token `PIPELINE_ADMIN_TOKEN`.
-- <!-- Updated: Red Team 2026-12-02 - single writer, DRY reasons --> **Planner:** the pure Free Dictionary mapping and the audio acceptance rule move into the approved crate `crates/enrich`, shared by the CLI and the pipeline Worker. The ~70-line PostgREST helper is duplicated from `crates/worker/src/supabase.rs` because `crates/worker` is owned by the web-app plan running in parallel. The Worker never parses bulk data (CSV export built in SQL and streamed; the CLI parses CSV and SQL validates it in one transaction). **One writer into packs:** phase 5 re-targets `os-widget ingest words|book` at the pipeline (default a draft pack); phase 8 retires `POST /vocab/words` and `vocab_upsert`; until then the docs say the publish token writes into the English pack.
+- **Direction is explicit.** A pack has `source_lang` and `target_langs`. Every file declares `source_lang` and one `target_lang` in its header; the import is rejected when `source_lang` differs from the pack's or `target_lang` is not one of the pack's targets. One file holds one direction; a second target is a second file.
+- **The file carries the translations.** No enrichment source, no translation provider, no LLM, no quota. Translations are stored with `provider = null`.
+- **Items have a `kind`:** `word`, `phrase`, `idiom` or `collocation`. `ipa` and `pos` are required only for `word`. The envelope, the macOS app and the web card change in this plan.
+- **Import from the CLI first** (`os-widget pack import`); a web upload page comes last, after the web-app plan.
+- Planner: **one validator.** SQL `pack_import` is the authoritative check (the CLI and the web only convert Excel to the JSON shape and show the errors SQL returns), so the rules are written once. The main Worker forwards the file to SQL without parsing it (10 ms CPU limit). The envelope's `check_vocab` gets the same `kind` rule so `POST /items` accepts the new cards; a shared fixture list keeps the two in step.
+- Planner: **all or nothing.** One malformed item rejects the whole file; items absent from the file are left alone; an item whose source part changed resets that item's other languages to `pending` (existing trigger) and the report counts them.
 
 ## Phases
 
 | # | Phase | Status | Depends on |
 |---|-------|--------|------------|
-| 1 | [Gloss spike and provider accounts](./phase-01-gloss-spike-and-provider-accounts.md) | Pending | none (starts now) |
-| 2 | [Pipeline schema migration](./phase-02-pipeline-schema-migration.md) | Pending | schema plan done |
-| 3 | [Pipeline Worker and Free Dictionary enrichment](./phase-03-pipeline-worker-and-enrichment.md) | Pending | 2 |
-| 4 | [Translation providers and quota rotation](./phase-04-translation-providers-and-rotation.md) | Pending | 1, 3 |
-| 5 | [Admin CLI and WordNet enrichment](./phase-05-admin-cli-and-wordnet.md) | Pending | 3 |
-| 6 | [CSV review export and import](./phase-06-csv-review.md) | Pending | 4, 5 |
-| 7 | [Live acceptance and docs](./phase-07-live-acceptance-and-docs.md) | Pending | 6 |
-| 8 | [Web admin pages and end-to-end check](./phase-08-web-admin-and-end-to-end.md) | Pending | 7 + web-app plan done |
+| 1 | [Input schema and item kinds](./phase-01-input-schema-and-item-kinds.md) | Pending | none |
+| 2 | [Import SQL migration](./phase-02-import-sql-migration.md) | Pending | 1 |
+| 3 | [Worker pack routes](./phase-03-worker-pack-routes.md) | Pending | 2 |
+| 4 | [CLI pack commands and Excel reader](./phase-04-cli-pack-commands.md) | Pending | 3 |
+| 5 | [App rendering of item kinds](./phase-05-app-item-kinds.md) | Pending | 1 |
+| 6 | [Live acceptance and docs](./phase-06-live-acceptance-and-docs.md) | Pending | 4, 5 |
+| 7 | [Web import page](./phase-07-web-import-page.md) | Pending | 6 + web-app plan done |
 
-Phases 4 and 5 own disjoint files (`crates/pipeline-worker/src/translate/**` vs `crates/cli/**`, `scripts/acceptance-vocab.sh`) and run in parallel. Only phase 8 waits for the multi-user web app plan (`261202-1503-multi-user-web-app`).
+Phase 5 owns `apps/macos/**` only and runs in parallel with phases 2 to 4.
 
 ## Cross-plan dependencies
 
-- From the schema plan: the three pack tables, `pack_word_body` (with optional `provider` per language), the English pack seed, `envelope` translation types, <!-- Updated: Red Team 2026-12-02 - shared counts --> the shared `pack_counts(pack_id)` (used by `pipeline_status` and the web admin page), and `vocab_upsert` stripping `translations` and resetting that word's translation rows to `pending` when `entry` changes.
-- To the web-app plan: reads `language_packs.sources` for licences and shows "Dịch bởi Google" when `provider` is `google`; never alters pack tables; keeps only unit tests and one smoke card for AC8 (the full UI matrix is phase 8 here).
-- <!-- Updated: Red Team 2026-12-02 - migration order --> Migrations: before every live push, merge `main`, require `supabase migration list --linked` to show no remote-only versions, and never push another plan's migration; when the web app's `20261204*` went live first, rehearse that live order locally. Rollback is per-migration down scripts touching only this plan's objects (`supabase/rollback/`); a full dump restore is the last resort.
-- Docs: the "migrations and backup" section of `docs/setup-guide.md` belongs to the schema plan; this plan links to it.
-- File ownership: `crates/pipeline-worker/**`, `crates/enrich/**`, `crates/cli/**`, `scripts/acceptance-vocab.sh` (ingest checks only; the web-app plan edits its settings-based criteria 4 and 5 in parallel, so whichever plan merges second rebases on the other), migrations `20261205000001_pipeline.sql`, `20261205000002_translation_review.sql`, `20261205000003_retire_vocab_upsert.sql`, `supabase/rollback/2026120500000*`, `supabase/tests/pipeline*.test.sql`, the workspace `members` line; own sections in `docs/architecture.md` and `docs/setup-guide.md`. `crates/worker/**`, `web/**` and `supabase/tests/vocab_tick.test.sql` (its `vocab_upsert` cases) only in phase 8.
+- Schema plan (done): reuses `language_packs`, `pack_words`, `pack_word_translations`, `pack_counts`, `pack_word_body` and the two `pack_words` triggers unchanged.
+- Web-app plan (`261202-1503-multi-user-web-app`, pending): its card view must accept the optional `ipa`/`pos` and show `kind` (phase 7 here does it if that plan merged first; otherwise its author takes the envelope rule from `docs/architecture.md`). Its "Dịch bởi Google" line becomes dead but harmless; its "Extension points for the pipeline plan" now host the import page.
+- File ownership: `crates/envelope/src/vocab.rs`, `docs/schemas/pack-import.schema.json`, `crates/envelope/tests/fixtures/pack-import/**`, migration `20261213000000_pack_import.sql`, `supabase/rollback/20261213000000_pack_import.down.sql`, `supabase/tests/pack_import.test.sql`, `crates/worker/src/packs.rs` plus its route lines in `crates/worker/src/lib.rs`, `crates/cli/src/pack/**`, `apps/macos/**` vocab views, own sections in `docs/architecture.md` and `docs/setup-guide.md`, `docs/pack-import-format.md`.
 
 ## Extension trace
 
-- **Second target language (ja):** stable: tables, jobs, quota, CSV format, API, CLI. Changes: `target_langs` gets `ja`, `pack translate --lang ja`; spike-style gloss check for ja; Azure alignment index unit must be re-tested if a non-BMP script appears. Each extra language divides monthly capacity (~4,700 words/month across Azure + Google).
-- **Second source language:** stable: job model, translation step, CSV, quota. Changes: a new enrich source value and adapter (Worker or CLI), `source_lang` on the pack, provider `from=` parameter taken from the pack, book extraction stop-words per language.
+- **Second target (ja):** stable: file format, SQL, routes, CLI. Changes: `pack targets english vi,ja`, then import a `target_lang: "ja"` file. Proven in phase 6 by importing a two-item `ja` file into a test pack.
+- **Second source language:** stable: everything; a pack with `source_lang: "ja"` takes files declaring `ja`. No code change.
 
 ## Non-goals
 
-Selling packs or payments; LLM anywhere; translating at send/display time; non-English source data in this round; CSV import on the web; per-user sending or app rendering of translations (web-app plan); Tatoeba examples.
+Any enrichment lookup or machine translation; LLM; quota; CSV review; exporting a pack back to a file; deleting items through import; changing `os-widget ingest` or `POST /vocab/words`; per-user sending (web-app plan); payments.
 
 ## Success Criteria
 
-- [ ] C6 (CLI in phase 7, web in phase 8): create pack, add words, enrich, translate to vi; status shows pending/done/failed with reasons; re-runs create no duplicates and re-translate nothing.
-- [ ] C7: every translated word has vi gloss, all definitions and all examples; provider stored; no LLM call in code.
-- [ ] C7a: threshold or limit error switches provider without losing words; all exhausted → `waiting_quota` → resumes; counters visible.
-- [ ] C7b: CSV round trip updates only changed rows as reviewed; re-translate keeps them; a malformed file writes nothing and names line numbers.
-- [ ] C9: pack status (CLI) and pack page (web) list sources and providers with licences.
-- [ ] C8 end-to-end: with `translation_lang` vi, a card shows Vietnamese in popup and widget (full matrix in phase 8).
-- [ ] `cargo test --workspace` and `supabase test db` pass; no provider invoice line ever appears; no Worker invocation ends `exceededCpu`.
+- [ ] C1: a pack shows its `source_lang → target_langs` in `pack status` and on the web page; a file whose direction does not match is rejected before any write.
+- [ ] C2: `docs/schemas/pack-import.schema.json` and `docs/pack-import-format.md` define the format; `pack template` writes a valid `.xlsx` and `.json` with one word, one idiom and one collocation.
+- [ ] C3: importing a valid file adds every item with its translation; re-importing it reports 0 added, 0 updated; an edited item is updated alone.
+- [ ] C4: a file with one bad item writes nothing and names every bad item by row and column (Excel) or JSON path.
+- [ ] C5: an idiom without IPA or POS shows in popup, widget and detail view with its kind label and Vietnamese translation.
+- [ ] C6: the web page imports the same files with the same report (phase 7).
+- [ ] `cargo test --workspace`, `supabase test db` and the app tests pass; no Worker invocation ends `exceededCpu`.
 
-## Red Team Review
+## Revision history
 
-Session 2026-12-02. All accepted findings applied (owner approved).
-
-| # | Finding | Severity | Disposition | Applied to |
-|---|---|---|---|---|
-| 1 | Two writers into `pack_words` (ingest → `vocab_upsert`), stale translations, private book text in the shared pack | High | Accepted | plan, phases 2, 5, 7, 8; schema plan (`vocab_upsert`) |
-| 2 | Race between translate apply and a changed word; missing translation rows during an active job | High | Accepted | phases 2, 4 |
-| 3 | Migration ordering across parallel worktrees | High | Accepted | plan, phases 3, 6, 8 |
-| 4 | Full-dump rollback would erase the other plan's data and reset quota | High | Accepted | plan, phases 2, 3, 6, 7, 8 |
-| 5 | CPU gate below the measured baseline | High | Accepted | phases 3, 4, 5 |
-| 6 | Subrequest budget ignored reserve/adjust RPCs | Medium | Accepted | phases 3, 4 |
-| 7 | Claim and quota concurrency | Medium | Accepted | phases 2, 4 |
-| 8 | Duplicate `context` storage | Medium | Accepted | phases 2, 5 |
-| 9 | Admin proxy path, tests and secret rotation | Medium | Accepted | phase 8 |
-| 10 | CSV formula injection | Medium | Accepted | phase 6 |
-| 11 | DRY: private helpers, audio rule, stated duplication reason | Medium | Accepted | plan, phases 3, 5 |
-| 12 | Status counts duplicated | Medium | Accepted | plan, phase 2 |
-| 13 | Duplicate docs and acceptance ownership | Medium | Accepted | plan, phases 7, 8 |
+- 2026-12-02: first version (enrichment, three-provider translation rotation, CSV review, 8 phases, 84h) with red-team review. Superseded; see git history of this folder.
+- 2026-12-12: owner replaced it with file import (this version).
 
 ## Unresolved questions
 
-1. Azure F0 and DeepL period reset day (calendar month or signup anniversary): recorded by the operator in phase 1.
+1. `os-widget ingest words|book` and `POST /vocab/words` still write into the `english` pack through Free Dictionary. Re-ingesting a word that was imported overwrites its entry and sends its translations back to `pending`. Keep them, or retire them here so import is the only writer?
+2. Is an export command (pack → `.xlsx`/`.json` in the same format) wanted, so existing items can be edited and re-imported? It is a non-goal for now.
