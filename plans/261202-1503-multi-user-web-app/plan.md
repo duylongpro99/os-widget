@@ -101,6 +101,16 @@ because both edit `APIClient.swift` and `StoreFile.swift`.
   forwarding over a service binding after the same check.
 - Pages: add `web/admin-pipeline.html` + `web/assets/admin-pipeline.js`; reuse `web/assets/session.js`
   (`signedIn()`, `api(path, init)` with Bearer) and the nav in `web/admin.html`.
+- Pack import page (follow-up, owner 2026-12-12): `/api/admin/packs*` behind the same check, calling the
+  pack import plan's `crates/worker/src/packs.rs` handlers, plus `web/admin-packs.html`. See
+  [Follow-ups](#follow-ups).
+
+## Follow-ups
+
+- After this plan is done: the pack import web page, moved here from phase 7 of the
+  [pack import plan](../261202-1505-enrichment-pipeline/plan.md) by owner decision on 2026-12-12. Goal, files,
+  steps and risks: [followup-pack-import-web-page.md](./followup-pack-import-web-page.md). Not a phase of this
+  plan; it starts once this plan and the pack import plan's phases 1 to 6 are done.
 
 ## Non-goals
 
