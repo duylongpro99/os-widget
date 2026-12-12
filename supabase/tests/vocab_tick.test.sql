@@ -1,4 +1,4 @@
--- Tests for the vocab store: vocab_upsert, vocab_tick and their permissions.
+-- Tests for the vocab store: vocab_tick and its permissions.
 -- The words live in the English language pack (pack_words); pack-specific
 -- rules are in language_packs.test.sql. Runs with `supabase test db`. Everything happens in one transaction, so
 -- now() is fixed; time passing is simulated by moving vocab_last_sent_at back.
@@ -6,7 +6,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(69);
+select plan(53);
 
 -- Helpers ---------------------------------------------------------------
 
@@ -55,7 +55,9 @@ $$;
 
 create function pg_temp.add_words(variadic ws text[]) returns void
 language sql as $$
-  select public.vocab_upsert('test', jsonb_agg(pg_temp.entry(w))) from unnest(ws) as w;
+  insert into public.pack_words (pack_id, word, entry, origin, enrich_status)
+  select (select id from public.language_packs where slug = 'english'), w, pg_temp.entry(w), 'test', 'done'
+  from unnest(ws) as w;
 $$;
 
 create temp table r (name text primary key, result jsonb);
@@ -264,52 +266,8 @@ select results_eq(
   'priority and ttl come from settings'
 );
 
--- vocab_upsert ------------------------------------------------------------
+-- pack_words --------------------------------------------------------------
 
-select pg_temp.reset_state();
-select is(
-  public.vocab_upsert('Pride and Prejudice', jsonb_build_array(pg_temp.entry('Civil', 'He was civil to her.'))),
-  1, 'upsert returns the number of words written'
-);
-select is((select word from public.pack_words), 'civil', 'the key is the lower-cased word');
-update public.pack_words
-  set added_at = '2026-01-01T00:00:00Z', sent_at = '2026-01-02T00:00:00Z';
-
-select is(
-  public.vocab_upsert('dictionaryapi.dev',
-    jsonb_build_array(pg_temp.entry('civil') || '{"ipa": "/ˈsɪv.əl/"}')),
-  1, 'upserting the same word again writes one word'
-);
-select is((select count(*) from public.pack_words), 1::bigint, 'upserting a word again keeps one row');
-select is((select entry ->> 'ipa' from public.pack_words), '/ˈsɪv.əl/', 'the new entry replaces the old one');
-select is((select origin from public.pack_words), 'dictionaryapi.dev', 'the new origin replaces the old one');
-select is((select entry ->> 'context' from public.pack_words), 'He was civil to her.',
-  'a new entry without context keeps the stored context');
-select is((select added_at from public.pack_words), '2026-01-01T00:00:00Z'::timestamptz,
-  'upserting again keeps added_at');
-select is((select sent_at from public.pack_words), '2026-01-02T00:00:00Z'::timestamptz,
-  'upserting again keeps sent_at');
-
-select public.vocab_upsert('test', jsonb_build_array(pg_temp.entry('civil', '   ')));
-select is((select entry ->> 'context' from public.pack_words), 'He was civil to her.',
-  'a blank new context also keeps the stored context');
-select public.vocab_upsert('test', jsonb_build_array(pg_temp.entry('civil', 'A civil war.')));
-select is((select entry ->> 'context' from public.pack_words), 'A civil war.',
-  'a new non-blank context replaces the stored one');
-
-select is(
-  public.vocab_upsert('test', jsonb_build_array(
-    pg_temp.entry('Moot', 'first'), pg_temp.entry(' moot ', 'second'), pg_temp.entry('quay'))),
-  2, 'a word repeated within one batch counts once'
-);
-select is((select entry ->> 'context' from public.pack_words where word = 'moot'), 'second',
-  'within one batch the last occurrence of a word wins');
-
-select throws_ok(
-  $$ select public.vocab_upsert('test', '{"word": "x"}') $$,
-  '22023', 'p_words must be a JSON array',
-  'upsert rejects a body that is not an array'
-);
 select throws_ok(
   $$ insert into public.pack_words (pack_id, word, entry, origin)
      values ((select id from public.language_packs where slug = 'english'), 'Mixed', '{}', 'test') $$,
@@ -325,11 +283,6 @@ select ok(
   'anon and authenticated cannot execute vocab_tick'
 );
 select ok(
-  not has_function_privilege('anon', 'public.vocab_upsert(text, jsonb)', 'execute')
-  and not has_function_privilege('authenticated', 'public.vocab_upsert(text, jsonb)', 'execute'),
-  'anon and authenticated cannot execute vocab_upsert'
-);
-select ok(
   not has_table_privilege('anon', 'public.pack_words', 'select, insert, update, delete')
   and not has_table_privilege('authenticated', 'public.pack_words', 'select, insert, update, delete'),
   'anon and authenticated have no privilege on pack_words'
@@ -340,14 +293,12 @@ select ok(
   'anon and authenticated have no privilege on settings'
 );
 select ok(
-  has_function_privilege('service_role', 'public.vocab_tick()', 'execute')
-  and has_function_privilege('service_role', 'public.vocab_upsert(text, jsonb)', 'execute'),
-  'the service role can execute both functions'
+  has_function_privilege('service_role', 'public.vocab_tick()', 'execute'),
+  'the service role can execute vocab_tick'
 );
 
 set local role anon;
 select throws_ok($$ select public.vocab_tick() $$, '42501', null, 'anon is refused vocab_tick');
-select throws_ok($$ select public.vocab_upsert('x', '[]') $$, '42501', null, 'anon is refused vocab_upsert');
 select throws_ok($$ select count(*) from public.pack_words $$, '42501', null, 'anon cannot read pack_words');
 select throws_ok($$ select count(*) from public.settings $$, '42501', null, 'anon cannot read settings');
 reset role;
