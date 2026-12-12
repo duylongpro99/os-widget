@@ -51,8 +51,11 @@ private struct VocabBody: View {
     let vocab: VocabContent
     let isRead: Bool
     let isSmall: Bool
+    @AppStorage(VocabLanguage.defaultsKey, store: VocabLanguage.defaults)
+    private var chosenLanguage: VocabLanguage = .default
 
     var body: some View {
+        let vocab = vocab.localized(to: chosenLanguage)
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: vocab.word)
                 .font(.system(size: isSmall ? 24 : 30, weight: isRead ? .semibold : .bold, design: .rounded))
