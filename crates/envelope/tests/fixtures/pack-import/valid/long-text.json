@@ -1,0 +1,26 @@
+{
+  "format": "os-widget/pack-import@1",
+  "pack": "english",
+  "source_lang": "en",
+  "target_lang": "vi",
+  "origin": "Fixture list",
+  "items": [
+    {
+      "text": "as far as I can tell from everything that has been said and written about it over the years, the long and winding road to mastering a second language is paved with small daily habits and plenty of tea",
+      "kind": "phrase",
+      "meanings": [
+        {
+          "definition": "a deliberately long phrase that fills the 200 character limit"
+        }
+      ],
+      "translation": {
+        "gloss": "một cụm từ dài đúng giới hạn 200 ký tự",
+        "meanings": [
+          {
+            "definition": "một cụm từ cố ý dài tới giới hạn"
+          }
+        ]
+      }
+    }
+  ]
+}

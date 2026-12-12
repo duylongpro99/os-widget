@@ -1,0 +1,105 @@
+{
+  "format": "os-widget/pack-import@1",
+  "pack": "english",
+  "source_lang": "en",
+  "target_lang": "vi",
+  "origin": "Oxford Collocations, chapter 3",
+  "items": [
+    {
+      "text": "serendipity",
+      "kind": "word",
+      "ipa": "/ˌser.ənˈdɪp.ə.ti/",
+      "pos": "noun",
+      "audio_url": "https://example.com/audio/serendipity.mp3",
+      "context": "Their meeting was pure serendipity.",
+      "synonyms": [
+        "chance",
+        "fluke"
+      ],
+      "antonyms": [
+        "misfortune"
+      ],
+      "meanings": [
+        {
+          "definition": "the luck of finding good things by chance",
+          "examples": [
+            "It was serendipity that we met."
+          ]
+        },
+        {
+          "definition": "an instance of such luck",
+          "examples": []
+        }
+      ],
+      "translation": {
+        "gloss": "sự tình cờ may mắn",
+        "meanings": [
+          {
+            "definition": "sự may mắn tìm thấy điều tốt một cách tình cờ",
+            "examples": [
+              "Chúng tôi gặp nhau thật tình cờ may mắn."
+            ]
+          },
+          {
+            "definition": "một lần may mắn như thế",
+            "examples": []
+          }
+        ]
+      }
+    },
+    {
+      "text": "break the ice",
+      "kind": "idiom",
+      "ipa": null,
+      "pos": null,
+      "audio_url": null,
+      "context": "He told a joke to break the ice.",
+      "synonyms": [],
+      "antonyms": [],
+      "meanings": [
+        {
+          "definition": "to make people feel more relaxed",
+          "examples": [
+            "A game will break the ice."
+          ]
+        }
+      ],
+      "translation": {
+        "gloss": "phá vỡ sự ngại ngùng",
+        "meanings": [
+          {
+            "definition": "làm mọi người bớt ngại ngùng",
+            "examples": [
+              "Một trò chơi sẽ phá vỡ sự ngại ngùng."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "text": "heavy rain",
+      "kind": "collocation",
+      "meanings": [
+        {
+          "definition": "rain that falls in large amounts",
+          "examples": [
+            "Heavy rain caused flooding.",
+            "We drove through heavy rain."
+          ]
+        }
+      ],
+      "translation": {
+        "gloss": "mưa to",
+        "meanings": [
+          {
+            "definition": "mưa rơi với lượng lớn",
+            "examples": [
+              "Mưa to gây ngập lụt.",
+              "Chúng tôi lái xe qua cơn mưa to."
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

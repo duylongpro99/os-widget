@@ -1,0 +1,9 @@
+{
+  "_expect": "items",
+  "format": "os-widget/pack-import@1",
+  "pack": "english",
+  "source_lang": "en",
+  "target_lang": "vi",
+  "origin": "Fixture list",
+  "items": []
+}

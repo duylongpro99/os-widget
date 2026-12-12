@@ -7,7 +7,7 @@
 use std::fmt;
 use std::time::{Duration, Instant};
 
-use envelope::{Meaning, VocabBody};
+use envelope::{Kind, Meaning, VocabBody};
 use serde_json::Value;
 
 pub const DEFAULT_URL: &str = "https://api.dictionaryapi.dev/api/v2/entries/en";
@@ -93,12 +93,15 @@ pub fn map_entry(word: &str, json: &Value) -> Result<VocabBody, SkipReason> {
 
     let body = VocabBody {
         word: word.to_owned(),
-        ipa,
-        pos: chosen
-            .get("partOfSpeech")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned(),
+        kind: Kind::Word,
+        ipa: Some(ipa),
+        pos: Some(
+            chosen
+                .get("partOfSpeech")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+        ),
         audio_url: first_audio(entries),
         meanings,
         context: None,
@@ -395,8 +398,8 @@ mod tests {
     fn serendipity_maps_every_field_the_api_has() {
         let body = mapped("serendipity");
         assert_eq!(body.word, "serendipity");
-        assert_eq!(body.ipa, "/ˌsɛ.ɹən.ˈdɪ.pɪ.ti/");
-        assert_eq!(body.pos, "noun");
+        assert_eq!(body.ipa.as_deref(), Some("/ˌsɛ.ɹən.ˈdɪ.pɪ.ti/"));
+        assert_eq!(body.pos.as_deref(), Some("noun"));
         assert_eq!(
             body.audio_url.as_deref(),
             Some("https://api.dictionaryapi.dev/media/pronunciations/en/serendipity-us.mp3")
@@ -411,7 +414,7 @@ mod tests {
     #[test]
     fn candid_takes_the_part_of_speech_with_most_definitions() {
         let body = mapped("candid");
-        assert_eq!(body.pos, "adjective");
+        assert_eq!(body.pos.as_deref(), Some("adjective"));
         assert_eq!(body.meanings.len(), 3);
         // The three adjective definitions, not the single noun one.
         let noun_definition = fixture("candid")[0]["meanings"][0]["definitions"][0]["definition"]
@@ -438,7 +441,7 @@ mod tests {
     #[test]
     fn wandered_keeps_examples_and_synonyms() {
         let body = mapped("wandered");
-        assert_eq!(body.pos, "verb");
+        assert_eq!(body.pos.as_deref(), Some("verb"));
         assert_eq!(body.meanings.len(), 3);
         assert_eq!(body.meanings[0].examples, vec!["to wander over the fields"]);
         assert_eq!(
@@ -468,7 +471,7 @@ mod tests {
             "phonetics": [{"text": "/b/"}],
             "meanings": [{"partOfSpeech": "noun", "definitions": [{"definition": "d"}]}]
         }));
-        assert_eq!(map_entry("w", &json).unwrap().ipa, "/a/");
+        assert_eq!(map_entry("w", &json).unwrap().ipa.as_deref(), Some("/a/"));
     }
 
     #[test]
@@ -478,7 +481,7 @@ mod tests {
             "phonetics": [{"text": ""}, {"text": "/b/"}, {"text": "/c/"}],
             "meanings": [{"partOfSpeech": "noun", "definitions": [{"definition": "d"}]}]
         }));
-        assert_eq!(map_entry("w", &json).unwrap().ipa, "/b/");
+        assert_eq!(map_entry("w", &json).unwrap().ipa.as_deref(), Some("/b/"));
     }
 
     #[test]
@@ -487,7 +490,7 @@ mod tests {
             {"phonetics": [], "meanings": [{"partOfSpeech": "noun", "definitions": [{"definition": "d"}]}]},
             {"phonetic": "/z/", "phonetics": [], "meanings": []}
         ]);
-        assert_eq!(map_entry("w", &json).unwrap().ipa, "/z/");
+        assert_eq!(map_entry("w", &json).unwrap().ipa.as_deref(), Some("/z/"));
     }
 
     #[test]
@@ -499,7 +502,7 @@ mod tests {
                 {"partOfSpeech": "verb", "definitions": [{"definition": "v1"}, {"definition": "v2"}]}
             ]
         }));
-        assert_eq!(map_entry("w", &json).unwrap().pos, "noun");
+        assert_eq!(map_entry("w", &json).unwrap().pos.as_deref(), Some("noun"));
     }
 
     #[test]
