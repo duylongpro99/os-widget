@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Worker pack routes"
-status: pending
+status: completed
 priority: P1
 effort: "5.5h"
 dependencies: [2]
@@ -42,12 +42,12 @@ Import: reject `Content-Length` over 5 MB (413) before reading; build the RPC bo
 
 ## Tasks & Steps
 
-1. [ ] Routes and handlers; unknown slug → 404.
-2. [ ] Unit tests: role checks (client 403, none 401), slug validation, body assembly with a body containing `}` and unicode, 413.
-3. [ ] Remove `POST /vocab/words`: delete the route arm, `Route::PostVocabWords`, its role and handler call; delete the POST part of `vocab.rs` and its tests; keep `vocab::tick` and its tests. Tests in `lib.rs`: `route(&Method::Post, "/vocab/words")` is `Err(404)` (replaces the old 405 loop and the `Ok(Route::PostVocabWords)` assertion); the publish-role test lists `PostItems` and the pack routes only. `cargo build -p worker` shows no dead code warning.
-4. [ ] Local run against `supabase start` with a fixture file; measure CPU of a 2,000-item import with `wrangler dev` and record it.
-5. [ ] Against `wrangler dev --test-scheduled`: `POST /vocab/words` with the publish token answers 404; the scheduled handler still runs (`curl "http://localhost:8787/__scheduled?cron=*/5+*+*+*+*"` logs one `vocab.tick status=…` line).
-6. [ ] `cargo test --workspace`; `git grep -n 'vocab/words\|vocab_upsert' -- crates/worker crates/envelope` finds only the 404 test.
+1. [x] Routes and handlers; unknown slug → 404.
+2. [x] Unit tests: role checks (client 403, none 401), slug validation, body assembly with a body containing `}` and unicode, 413.
+3. [x] Remove `POST /vocab/words`: delete the route arm, `Route::PostVocabWords`, its role and handler call; delete the POST part of `vocab.rs` and its tests; keep `vocab::tick` and its tests. Tests in `lib.rs`: `route(&Method::Post, "/vocab/words")` is `Err(404)` (replaces the old 405 loop and the `Ok(Route::PostVocabWords)` assertion); the publish-role test lists `PostItems` and the pack routes only. `cargo build -p worker` shows no dead code warning.
+4. [x] Local run against `supabase start` with a fixture file; measure CPU of a 2,000-item import with `wrangler dev` and record it. Done: upper bound 9–10 ms per request locally (workerd process CPU over 20 dry runs of a 2,000-item, 1.47 MB file); the live figure is read from `cpuTime` in `wrangler tail` in the live acceptance phase.
+5. [x] Against `wrangler dev --test-scheduled`: `POST /vocab/words` with the publish token answers 404; the scheduled handler still runs (`curl "http://localhost:8787/__scheduled?cron=*/5+*+*+*+*"` logs one `vocab.tick status=…` line).
+6. [x] `cargo test --workspace`; `git grep -n 'vocab/words\|vocab_upsert' -- crates/worker crates/envelope` finds only the 404 test.
 
 ## Risk Assessment
 
