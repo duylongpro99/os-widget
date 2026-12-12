@@ -10,7 +10,8 @@
 # Every valid fixture must import all its items into the pack "english" as
 # added. Every invalid fixture must be rejected, with errors at exactly the
 # path its "_expect" key names (the key is removed before the import).
-# crates/envelope/tests/pgtap_fixtures.rs fails when a fixture has no case.
+# crates/envelope/tests/pgtap_fixtures.rs fails when a fixture has no case or
+# its case embeds an older version of the file.
 # Needs jq.
 
 set -euo pipefail
