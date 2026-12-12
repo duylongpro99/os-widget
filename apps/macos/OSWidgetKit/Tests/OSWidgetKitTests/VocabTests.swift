@@ -28,6 +28,58 @@ struct VocabTests {
         return body
     }
 
+    // MARK: Translations
+
+    private static func translated(_ translations: [String: JSONValue]) throws -> VocabContent {
+        var body = full
+        body["translations"] = .object(translations)
+        guard case .vocab(let vocab) = content(body) else { throw CancellationError() }
+        return vocab
+    }
+
+    private static let vietnamese: JSONValue = .object([
+        "gloss": .string("sự tình cờ may mắn"),
+        "meanings": .array([
+            .object(["definition": .string("tình cờ tìm ra điều hay"), "examples": .array([.string("thật là tình cờ")])]),
+            .object(["definition": .string("một tai nạn vui vẻ")]),
+        ]),
+        "provider": .string("google"),
+    ])
+
+    @Test func aTranslationReplacesTheMeaningsAndTheLabelsFollowIt() throws {
+        let vocab = try Self.translated(["vi": Self.vietnamese]).localized(to: .vietnamese)
+        #expect(vocab.language == .vietnamese)
+        #expect(vocab.gloss == "sự tình cờ may mắn")
+        #expect(vocab.meanings.map(\.definition) == ["tình cờ tìm ra điều hay", "một tai nạn vui vẻ"])
+        #expect(vocab.meanings.first?.examples == ["thật là tình cờ"])
+        #expect(vocab.language.labels.synonyms == "Đồng nghĩa")
+        #expect(VocabLanguage.attribution(provider: vocab.translationProvider) == "Translated by Google")
+    }
+
+    @Test func englishKeepsTheSourceMeaningsAndEnglishLabels() throws {
+        let vocab = try Self.translated(["vi": Self.vietnamese]).localized(to: .english)
+        #expect(vocab.language == .english)
+        #expect(vocab.meanings.first?.definition == "finding good things by chance")
+        #expect(vocab.language.labels.meanings == "Meanings")
+        #expect(vocab.translationProvider == nil)
+        #expect(vocab.gloss == nil)
+    }
+
+    @Test func withoutATranslationTheItemStaysInEnglishThroughout() throws {
+        let vocab = try Self.translated([:]).localized(to: .vietnamese)
+        #expect(vocab.language == .english)
+        #expect(vocab.meanings.first?.definition == "finding good things by chance")
+        #expect(vocab.language.labels.context == "Context")
+    }
+
+    @Test func aTranslationWithoutGlossOrMeaningsIsIgnored() throws {
+        let vocab = try Self.translated([
+            "vi": .object(["gloss": .string(" "), "meanings": .array([.object(["definition": .string("x")])])]),
+            "fr": .object(["gloss": .string("hasard"), "meanings": .array([])]),
+        ])
+        #expect(vocab.translations.isEmpty)
+    }
+
     // MARK: Decoding
 
     @Test func fixtureVocabDecodesWithItsFields() throws {

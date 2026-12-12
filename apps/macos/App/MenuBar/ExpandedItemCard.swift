@@ -40,8 +40,10 @@ struct ExpandedItemCard: View {
                 content
             }
             .contentShape(Rectangle())
-            .onTapGesture(count: 2) {
-                guard !linkJustOpened else { return }
+            // A double-tap gesture would hold back every button in the band (collapse, pronounce) until
+            // the double-click interval ran out, so a single tap reads the click count instead.
+            .onTapGesture {
+                guard NSApp.currentEvent?.clickCount == 2, !linkJustOpened else { return }
                 openInWindow()
             }
             footer

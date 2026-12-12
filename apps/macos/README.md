@@ -52,6 +52,10 @@ xcodebuild -project OSWidget.xcodeproj -scheme OSWidget -configuration Debug \
 - **List and window.** The newest item is always expanded (capped at 320 pt, "Xem tiếp trong cửa sổ
   lớn" for the rest); other items expand in place. The ⤢ button or a double-click opens the detail
   window, which steps between items with ↑/↓, closes on Esc and remembers its frame.
+- **Vocab language.** Settings › "Từ vựng" picks the language of vocab meanings (English or Tiếng Việt),
+  stored in the App Group's defaults so the widgets follow it. An item with a translation into that
+  language shows its translated meanings and gloss; one without keeps its English meanings. The section
+  labels always follow the language the meanings are shown in.
 - **Deep links.** `whatsup://item/<id>` opens the list with that item expanded. The widget uses it for taps.
 
 Design and decisions: [architecture](../../docs/architecture.md#giao-diện-whats-up) and the
