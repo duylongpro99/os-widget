@@ -6,6 +6,7 @@ File có hai dạng tương đương: JSON (`.json`) và Excel (`.xlsx`). File E
 
 - JSON Schema cho trình soạn thảo: [`schemas/pack-import.schema.json`](schemas/pack-import.schema.json) (draft 2020-12).
 - Ví dụ hợp lệ và không hợp lệ dùng chung cho mọi bộ kiểm tra: [`crates/envelope/tests/fixtures/pack-import/`](../crates/envelope/tests/fixtures/pack-import/README.md).
+- Cách tạo gói, lấy mẫu, thử và nhập bằng `os-widget pack`: [hướng dẫn cài đặt §7](setup-guide.md#7-nhập-gói-từ-file); nơi file đi qua Worker và SQL: [architecture §4.4](architecture.md#44-bộ-từ-vựng).
 
 Nhập là "tất cả hoặc không có gì": chỉ cần một mục sai là cả file bị từ chối, và báo lỗi nêu mọi mục sai. Mục có trong bộ từ nhưng không có trong file thì được giữ nguyên.
 

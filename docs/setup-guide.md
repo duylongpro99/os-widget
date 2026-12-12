@@ -98,7 +98,7 @@ Worker có hai token tách riêng, đặt làm secret `PUBLISH_TOKEN` và `CLIEN
 
 | Token | Gọi được | Ai giữ |
 |---|---|---|
-| Token publish (`PUBLISH_TOKEN`) | `POST /items`, `POST /vocab/words` | Bên gửi: CLI, workflow, cron |
+| Token publish (`PUBLISH_TOKEN`) | `POST /items`, các route `/packs` (quản lý và nhập gói) | Bên gửi: CLI, workflow, cron; chủ gói khi nhập file |
 | Token client (`CLIENT_TOKEN`) | `GET /items`, `GET /events`, `PATCH` và `DELETE /items/{id}` | App trên Mac của bạn |
 
 Lộ token publish không cho phép đọc nội dung. Dùng sai loại cho endpoint thì Worker trả 403; thiếu hoặc sai token thì 401.
@@ -196,7 +196,7 @@ Hai bên gửi thật đã chạy, xem cách nối (không chép cấu hình) tr
 
 - **Nhóm agent blog**: workflow `notify-os-widget.yml` trong repo blog, bắn khi GitHub App mở PR bài mới, `source` `cris-blog`, `dedupe_key` `blog:<slug>:pr`. Xem [báo cáo bên gửi blog](../plans/261127-2230-m5-hoan-thien/reports/producer-blog.md), kèm lần kiểm với PR thật.
 - **Hermes**: một cron job `no_agent` của chính Hermes chạy `~/.hermes/scripts/os-widget-publish.sh`, đọc kết quả mỗi lần chạy của job đã chọn rồi gọi `os-widget publish` với `source` `hermes`. Xem [báo cáo Hermes và bộ sinh từ vựng](../plans/261127-2230-m5-hoan-thien/reports/producer-hermes-vocab.md).
-- **Bộ sinh từ vựng** không phải bên gửi ngoài: Cron Trigger của Worker `*/5 * * * *` gọi hàm SQL `vocab_tick`, mỗi `vocab_interval_minutes` gửi một thẻ `vocab-cron`. Nạp từ bằng `os-widget ingest words` và `os-widget ingest book` ([architecture §4.4](architecture.md#44-bộ-từ-vựng)).
+- **Bộ sinh từ vựng** không phải bên gửi ngoài: Cron Trigger của Worker `*/5 * * * *` gọi hàm SQL `vocab_tick`, mỗi `vocab_interval_minutes` gửi một thẻ `vocab-cron`. Mục vào gói chỉ bằng một đường: nhập file đã dịch sẵn bằng `os-widget pack import` (mục 7, [architecture §4.4](architecture.md#44-bộ-từ-vựng)).
 
 ## 5. Thêm một loại nội dung mới
 
@@ -239,3 +239,28 @@ psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -1 -f supabase/rollback/2026120300000
 ```
 
 Script gỡ cũng xoá phiên bản đó khỏi `supabase_migrations.schema_migrations`, nên lần `db push` sau áp lại được. Đầu mỗi script ghi rõ dữ liệu nào bị mất khi gỡ. Sau khi gỡ, deploy lại commit Worker trước đó nếu bản mới cần schema mới. Khôi phục cả bản dump ở bước 2 là cách cuối cùng: nó xoá luôn mọi thay đổi các plan khác đã đưa lên sau bản dump.
+
+## 7. Nhập gói từ file
+
+Nhập file là cách duy nhất đưa mục (từ, cụm từ, thành ngữ, kết hợp từ) vào một gói ngôn ngữ; lệnh nạp từ từ sách và từ điển cùng route nạp lô từ cũ đã bị gỡ. Chủ gói tự chuẩn bị nội dung và bản dịch theo [định dạng file nhập](pack-import-format.md) (`.xlsx` hoặc `.json`, mỗi file một chiều dịch). Các lệnh dưới đây là `os-widget pack …`, cần `OS_WIDGET_SERVER` và `OS_WIDGET_PUBLISH_TOKEN` như ở mục 2 (đọc token từ Keychain ngay trong lệnh, không in ra); cài CLI như ở mục 4.
+
+1. **Tạo gói** (gói mới là bản nháp, bộ gửi không đọc):
+
+   ```sh
+   os-widget pack create my-pack --name "My pack" --source en --target vi \
+     --source-note "Tên nguồn|https://…|giấy phép"   # tuỳ chọn, lặp được
+   os-widget pack status my-pack                     # direction: en → vi, số mục, số bản dịch theo ngôn ngữ
+   os-widget pack list                               # mọi gói, chiều dịch, trạng thái, số mục
+   ```
+
+2. **Lấy mẫu**: `os-widget pack template my-pack.xlsx --pack my-pack` (hoặc `.json`) viết một file có sẵn phần đầu của gói và một từ, một thành ngữ, một kết hợp từ làm ví dụ. Với Excel, mọi ô đã định dạng Text; giữ nguyên tiêu đề cột và tên sheet.
+3. **Thử trước**: `os-widget pack import my-pack.xlsx --dry-run` kiểm cả file trên server và in số mục sẽ thêm, sửa, giữ nguyên, không ghi gì.
+4. **Nhập thật**: `os-widget pack import my-pack.xlsx` in `added N, updated N, unchanged N, other-language translations reset N`. File chọn gói theo khoá `pack` ở phần đầu của nó, không theo cờ.
+5. **Nhập lại** cùng file là an toàn: mọi mục báo `unchanged`. Sửa một ô rồi nhập lại thì chỉ mục đó là `updated`. Mục có trong gói mà không có trong file được giữ nguyên; nhập không xoá mục.
+6. **Cho người dùng thấy**: `os-widget pack publish my-pack` (bộ gửi theo chu kỳ bắt đầu chọn mục của gói); `os-widget pack unpublish my-pack` đưa về nháp.
+
+**Lỗi.** Nhập là tất cả hoặc không có gì: một mục sai là cả file bị từ chối, không ghi gì, lệnh thoát với mã 2 và in mọi lỗi, mỗi dòng một lỗi. Với Excel, lỗi chỉ ô, ví dụ `items!R9 (gloss): is required` hay `pack!R4 (target_lang): …`; với JSON, lỗi chỉ đường dẫn, ví dụ `items[3].translation.meanings[0].examples: …`. Lỗi bố cục sheet (thiếu sheet, sai tiêu đề, ô kiểu số hoặc ngày) được CLI báo trước khi gửi. File có `source_lang` khác gói hoặc `target_lang` không thuộc gói bị từ chối, ví dụ `target_lang: must be one of the target languages of the pack: vi`. Server nêu tối đa 200 lỗi và đếm phần còn lại. File tối đa 2.000 mục và 5 MB. Sai token: 401; token client thay vì token publish: 403.
+
+**Thêm ngôn ngữ đích.** `os-widget pack targets my-pack vi,ja`, rồi nhập một file thứ hai có `target_lang` là `ja`. File đó phải lặp lại **y nguyên** phần nguồn của từng mục (mọi cột từ `text` đến `antonyms` và `definition`, `examples`): một mục có phần nguồn khác bản trong gói thì được ghi đè bằng bản mới, và bản dịch các ngôn ngữ khác của mục đó về `pending` (bộ gửi bỏ qua bản dịch `pending`). Khi điều đó xảy ra, lệnh in số ở `other-language translations reset` và một dòng `warning:`; sửa bằng cách nhập lại file của các ngôn ngữ đó. Cách dễ nhất là sao file gốc rồi chỉ sửa các cột `gloss`, `definition_translated`, `examples_translated` và `target_lang`.
+
+**Gỡ một gói thử.** Không có lệnh xoá gói: `os-widget pack unpublish <slug>`, rồi chạy `delete from public.language_packs where slug = '<slug>';` bằng `supabase db query --linked` (project đã link ở mục 6) hoặc `psql "$SUPABASE_DB_URL"`. Mục và bản dịch của gói bị xoá theo (cascade); thẻ đã gửi từ gói còn trong danh sách tới hết `ttl`.
