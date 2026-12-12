@@ -17,6 +17,26 @@ use serde_json::{Map, Value, json};
 /// Rules the schema cannot express that `check_vocab` enforces on every item.
 const CHECKED_BY_ENVELOPE: &[&str] = &["translated-examples-count", "translated-meanings-count"];
 
+/// Item rules the schema catches that `check_vocab` holds too, so a card posted
+/// to `POST /items` obeys the same rule as an imported item. The other item rules
+/// are file-only: `kind` may be left out of a body (it then means `word`), and the
+/// envelope sets no length cap on `word`, no non-blank rule on synonyms or
+/// examples, and ignores unknown keys.
+const ALSO_CHECKED_BY_ENVELOPE: &[&str] = &[
+    "audio-url-not-https",
+    "definition-blank",
+    "gloss-blank",
+    "gloss-multi-line",
+    "ipa-blank",
+    "kind-unknown",
+    "meanings-empty",
+    "text-blank",
+    "text-multi-line",
+    "translated-definition-blank",
+    "word-with-null-pos",
+    "word-without-ipa",
+];
+
 /// Rules that need the pack or the whole file: only the server checks them.
 const CHECKED_BY_SERVER_ONLY: &[&str] = &[
     "pack-unknown",
@@ -187,6 +207,13 @@ fn each_invalid_fixture_fails_on_its_expected_field() {
                 schema.iter().all(|path| path == expect),
                 "{name}: expected only {expect}, got {schema:?}"
             );
+            if ALSO_CHECKED_BY_ENVELOPE.contains(&name.as_str()) {
+                assert_eq!(
+                    envelope_error(&file).as_deref(),
+                    Some(expect),
+                    "{name}: check_vocab should reject it on the same field"
+                );
+            }
         }
     }
 }
@@ -208,7 +235,11 @@ fn rule_lists_name_existing_fixtures() {
         .into_iter()
         .map(|(name, _)| name)
         .collect();
-    for name in CHECKED_BY_ENVELOPE.iter().chain(CHECKED_BY_SERVER_ONLY) {
+    for name in CHECKED_BY_ENVELOPE
+        .iter()
+        .chain(ALSO_CHECKED_BY_ENVELOPE)
+        .chain(CHECKED_BY_SERVER_ONLY)
+    {
         assert!(names.iter().any(|n| n == name), "no invalid fixture {name}");
     }
 }

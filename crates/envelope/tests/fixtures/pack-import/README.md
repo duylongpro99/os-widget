@@ -29,7 +29,9 @@ Each file breaks one rule. Its `"_expect"` key names the field the error must
 point at, in the server's notation; strip the key before validating. The
 "Caught by" column says which check rejects it: the schema, `check_vocab` (rules
 across fields of one item), or only the server (rules that need the pack or the
-whole file).
+whole file). Item rules that `check_vocab` holds as well (such as a word
+without `ipa`) are also run through it, on the same field; the list is
+`ALSO_CHECKED_BY_ENVELOPE` in `crates/envelope/tests/pack_import.rs`.
 
 | File | `_expect` | Rule | Caught by |
 |---|---|---|---|
