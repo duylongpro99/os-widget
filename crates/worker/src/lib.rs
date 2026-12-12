@@ -1,11 +1,12 @@
-//! HTTP API of os-widget: stores published envelopes in Supabase through PostgREST
-//! and serves items and the ordered event log.
+//! HTTP API of os-widget: stores published envelopes in Supabase through PostgREST,
+//! serves items and the ordered event log, and manages and imports language packs.
 //!
 //! Every response body is JSON; errors are `{"error": "<code>"}`.
 
 mod auth;
 mod events;
 mod items;
+mod packs;
 mod supabase;
 mod vocab;
 
@@ -59,6 +60,11 @@ async fn handle(req: Request, env: &Env) -> Result<Response> {
         Route::GetEvents => events::list(req, env).await,
         Route::PatchItem(id) => items::patch(req, env, id).await,
         Route::DeleteItem(id) => items::delete(env, id).await,
+        Route::ListPacks => packs::list(env).await,
+        Route::CreatePack => packs::create(req, env).await,
+        Route::GetPack(slug) => packs::info(env, slug).await,
+        Route::UpdatePack(slug) => packs::update(req, env, slug).await,
+        Route::ImportPack(slug) => packs::import(req, env, slug).await,
     }
 }
 
@@ -70,22 +76,36 @@ enum Route<'a> {
     GetEvents,
     PatchItem(&'a str),
     DeleteItem(&'a str),
+    ListPacks,
+    CreatePack,
+    GetPack(&'a str),
+    UpdatePack(&'a str),
+    ImportPack(&'a str),
 }
 
 impl Route<'_> {
-    /// The token an endpoint requires: publishing needs the publish token, all else the client token.
+    /// The token an endpoint requires: publishing and packs need the publish token,
+    /// all else the client token.
     fn role(&self) -> Role {
         match self {
-            Route::PostItems | Route::PostVocabWords => Role::Publish,
-            _ => Role::Client,
+            Route::PostItems
+            | Route::PostVocabWords
+            | Route::ListPacks
+            | Route::CreatePack
+            | Route::GetPack(_)
+            | Route::UpdatePack(_)
+            | Route::ImportPack(_) => Role::Publish,
+            Route::GetItems | Route::GetEvents | Route::PatchItem(_) | Route::DeleteItem(_) => {
+                Role::Client
+            }
         }
     }
 }
 
 /// Maps a request to its endpoint, or to the 404 or 405 status to answer.
 ///
-/// An item id that is not a UUID cannot name an item, so it is 404 and never
-/// reaches a PostgREST filter.
+/// An item id that is not a UUID cannot name an item, and a pack slug that fails
+/// the slug check cannot name a pack, so both are 404 and never reach PostgREST.
 fn route<'a>(method: &Method, path: &'a str) -> std::result::Result<Route<'a>, u16> {
     match path {
         "/items" => match method {
@@ -97,10 +117,16 @@ fn route<'a>(method: &Method, path: &'a str) -> std::result::Result<Route<'a>, u
             Method::Post => Ok(Route::PostVocabWords),
             _ => Err(405),
         },
+        "/packs" => match method {
+            Method::Get => Ok(Route::ListPacks),
+            Method::Post => Ok(Route::CreatePack),
+            _ => Err(405),
+        },
         "/events" => match method {
             Method::Get => Ok(Route::GetEvents),
             _ => Err(405),
         },
+        _ if path.starts_with("/packs/") => pack_route(method, &path["/packs/".len()..]),
         _ => {
             let id = path.strip_prefix("/items/").ok_or(404u16)?;
             if !items::is_uuid(id) {
@@ -112,6 +138,24 @@ fn route<'a>(method: &Method, path: &'a str) -> std::result::Result<Route<'a>, u
                 _ => Err(405),
             }
         }
+    }
+}
+
+/// Routes `/packs/{slug}` and `/packs/{slug}/import`; `rest` follows `/packs/`.
+fn pack_route<'a>(method: &Method, rest: &'a str) -> std::result::Result<Route<'a>, u16> {
+    let (slug, import) = match rest.split_once('/') {
+        None => (rest, false),
+        Some((slug, "import")) => (slug, true),
+        Some(_) => return Err(404),
+    };
+    if !packs::is_slug(slug) {
+        return Err(404);
+    }
+    match (method, import) {
+        (Method::Get, false) => Ok(Route::GetPack(slug)),
+        (Method::Patch, false) => Ok(Route::UpdatePack(slug)),
+        (Method::Post, true) => Ok(Route::ImportPack(slug)),
+        _ => Err(405),
     }
 }
 
@@ -149,15 +193,34 @@ mod tests {
             route(&Method::Post, "/vocab/words"),
             Ok(Route::PostVocabWords)
         );
+        assert_eq!(route(&Method::Get, "/packs"), Ok(Route::ListPacks));
+        assert_eq!(route(&Method::Post, "/packs"), Ok(Route::CreatePack));
+        assert_eq!(
+            route(&Method::Get, "/packs/english"),
+            Ok(Route::GetPack("english"))
+        );
+        assert_eq!(
+            route(&Method::Patch, "/packs/english"),
+            Ok(Route::UpdatePack("english"))
+        );
+        assert_eq!(
+            route(&Method::Post, "/packs/import-test/import"),
+            Ok(Route::ImportPack("import-test"))
+        );
         let path = format!("/items/{ID}");
         assert_eq!(route(&Method::Patch, &path), Ok(Route::PatchItem(ID)));
         assert_eq!(route(&Method::Delete, &path), Ok(Route::DeleteItem(ID)));
     }
 
     #[test]
-    fn only_publishing_needs_the_publish_token() {
+    fn only_publishing_and_packs_need_the_publish_token() {
         assert_eq!(Route::PostItems.role(), Role::Publish);
         assert_eq!(Route::PostVocabWords.role(), Role::Publish);
+        assert_eq!(Route::ListPacks.role(), Role::Publish);
+        assert_eq!(Route::CreatePack.role(), Role::Publish);
+        assert_eq!(Route::GetPack("english").role(), Role::Publish);
+        assert_eq!(Route::UpdatePack("english").role(), Role::Publish);
+        assert_eq!(Route::ImportPack("english").role(), Role::Publish);
         assert_eq!(Route::GetItems.role(), Role::Client);
         assert_eq!(Route::GetEvents.role(), Role::Client);
         assert_eq!(Route::PatchItem(ID).role(), Role::Client);
@@ -172,7 +235,26 @@ mod tests {
         assert_eq!(route(&Method::Get, "/events/1"), Err(404));
         assert_eq!(route(&Method::Post, "/vocab"), Err(404));
         assert_eq!(route(&Method::Post, "/vocab/words/"), Err(404));
+        assert_eq!(route(&Method::Get, "/packs/"), Err(404));
+        assert_eq!(route(&Method::Post, "/packs/english/import/"), Err(404));
+        assert_eq!(route(&Method::Post, "/packs/english/export"), Err(404));
+        assert_eq!(route(&Method::Get, "/packs/english/x/import"), Err(404));
         assert_eq!(route(&Method::Patch, &format!("/items/{ID}/x")), Err(404));
+    }
+
+    #[test]
+    fn invalid_pack_slugs_are_404() {
+        for path in [
+            "/packs/English",
+            "/packs/-x",
+            "/packs/a_b",
+            "/packs/a%20b/import",
+        ] {
+            assert_eq!(route(&Method::Get, path), Err(404), "{path}");
+            assert_eq!(route(&Method::Post, path), Err(404), "{path}");
+        }
+        let long = format!("/packs/{}/import", "a".repeat(64));
+        assert_eq!(route(&Method::Post, &long), Err(404));
     }
 
     #[test]
@@ -195,6 +277,10 @@ mod tests {
         for method in [Method::Get, Method::Put, Method::Delete, Method::Patch] {
             assert_eq!(route(&method, "/vocab/words"), Err(405));
         }
+        assert_eq!(route(&Method::Delete, "/packs"), Err(405));
+        assert_eq!(route(&Method::Post, "/packs/english"), Err(405));
+        assert_eq!(route(&Method::Delete, "/packs/english"), Err(405));
+        assert_eq!(route(&Method::Get, "/packs/english/import"), Err(405));
         assert_eq!(route(&Method::Get, &format!("/items/{ID}")), Err(405));
     }
 }
