@@ -177,6 +177,8 @@ private struct DetailPane: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(ThemeClock.self) private var themeClock
+    @AppStorage(VocabLanguage.defaultsKey, store: VocabLanguage.defaults)
+    private var vocabLanguage: VocabLanguage = .default
 
     private var stops: [PaletteColor] { themeClock.palette.stops(for: colorScheme) }
     private var ink: Color { Palette.ink(for: colorScheme).color }
@@ -220,13 +222,15 @@ private struct DetailPane: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: vocab.word)
                         .font(.system(size: 52, weight: .bold, design: .rounded))
+                        // A phrase or idiom can run long: shrink a little, then cut after four lines.
+                        .lineLimit(4)
+                        .minimumScaleFactor(0.5)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) {
                         iconButton("speaker.wave.2", label: "Phát âm") {
                             Pronouncer.shared.pronounce(word: vocab.word, audioURL: vocab.audioURL)
                         }
-                        Text(verbatim: vocab.ipa).font(.system(size: 17))
-                        Text(verbatim: "· \(vocab.pos)").font(.system(size: 17)).opacity(0.6)
+                        VocabPronunciation(vocab: vocab.localized(to: vocabLanguage), size: 17)
                     }
                 }
             } else {

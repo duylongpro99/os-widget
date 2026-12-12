@@ -61,12 +61,16 @@ struct CompactVocabView: View {
                     .fontWeight(item.isRead ? .regular : .bold)
                     .foregroundStyle(item.isRead ? .secondary : .primary)
                     .layoutPriority(1)
-                Text(verbatim: vocab.ipa)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Text(verbatim: vocab.pos)
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                if let ipa = vocab.ipa {
+                    Text(verbatim: ipa)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let tag = vocab.tag {
+                    Text(verbatim: tag)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
             }
             .lineLimit(1)
             if layout.definitionLines > 0, let definition = vocab.meanings.first?.definition {

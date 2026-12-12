@@ -65,7 +65,7 @@ public struct VocabCardView: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 word.fixedSize()
                 ipa.fixedSize()
-                pos
+                tag
                 Spacer(minLength: 4)
                 pronounceButton
             }
@@ -75,9 +75,11 @@ public struct VocabCardView: View {
                     Spacer(minLength: 4)
                     pronounceButton
                 }
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    ipa
-                    pos
+                if vocab.ipa != nil || vocab.tag != nil {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        ipa
+                        tag
+                    }
                 }
             }
         }
@@ -87,27 +89,34 @@ public struct VocabCardView: View {
         Text(verbatim: vocab.word)
             .font(.title3)
             .fontWeight(item.isRead ? .regular : .semibold)
-            .lineLimit(1)
-            .truncationMode(.middle)
+            // A phrase or idiom can run long: two lines, then cut at the end.
+            .lineLimit(2)
+            .truncationMode(.tail)
     }
 
-    private var ipa: some View {
-        Text(verbatim: vocab.ipa)
-            .font(.callout.monospaced())
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .truncationMode(.middle)
+    /// The pronunciation, or nothing for an item that has none.
+    @ViewBuilder private var ipa: some View {
+        if let ipa = vocab.ipa {
+            Text(verbatim: ipa)
+                .font(.callout.monospaced())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
     }
 
-    private var pos: some View {
-        Text(verbatim: vocab.pos)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .background(.quaternary, in: Capsule())
-            .fixedSize()
+    /// The part of speech, or the kind's name when there is none.
+    @ViewBuilder private var tag: some View {
+        if let tag = vocab.tag {
+            Text(verbatim: tag)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1)
+                .background(.quaternary, in: Capsule())
+                .fixedSize()
+        }
     }
 
     private var pronounceButton: some View {

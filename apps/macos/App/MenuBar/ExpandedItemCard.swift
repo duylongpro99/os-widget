@@ -25,6 +25,8 @@ struct ExpandedItemCard: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(ThemeClock.self) private var themeClock
+    @AppStorage(VocabLanguage.defaultsKey, store: VocabLanguage.defaults)
+    private var vocabLanguage: VocabLanguage = .default
     @State private var contentHeight: CGFloat = 0
     @State private var lastLinkOpenedAt: TimeInterval?
 
@@ -99,13 +101,13 @@ struct ExpandedItemCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: vocab.word)
                         .font(.system(size: 32, weight: .bold, design: .rounded))
-                        .lineLimit(2)
+                        .lineLimit(3)
+                        .minimumScaleFactor(0.6)
                     HStack(spacing: 8) {
                         iconButton("speaker.wave.2", label: "Phát âm") {
                             Pronouncer.shared.pronounce(word: vocab.word, audioURL: vocab.audioURL)
                         }
-                        Text(verbatim: vocab.ipa).font(.system(size: 15))
-                        Text(verbatim: "· \(vocab.pos)").font(.system(size: 15)).opacity(0.6)
+                        VocabPronunciation(vocab: vocab.localized(to: vocabLanguage), size: 15)
                     }
                 }
             } else {
