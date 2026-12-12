@@ -104,7 +104,7 @@ Sheet `items`: dòng đầu là tiêu đề, có đúng các cột sau theo th�
 - Ô chứa nhiều giá trị (`synonyms`, `antonyms`, `examples`, `examples_translated`) ghi mỗi giá trị một dòng trong ô (Alt+Enter, trên Mac là Option+Enter). Hai cột `examples` và `examples_translated` của cùng một dòng phải có cùng số dòng.
 - Ô trống nghĩa là không có giá trị. Dòng trống hoàn toàn được bỏ qua.
 - Mọi ô là văn bản. Ô chứa số hoặc ngày là lỗi (định dạng ô là Text trước khi gõ).
-- Lỗi của file Excel được báo theo ô, dạng `items!<dòng>:<cột>`, bằng cách đổi đường dẫn JSON về ô tương ứng. Ví dụ lỗi `items[0].translation.meanings[1].definition` của một mục bắt đầu ở dòng 5 thành `items!6:definition_translated`.
+- Lỗi của file Excel được báo theo ô, dạng `items!R<dòng> (<cột>)`, bằng cách đổi đường dẫn JSON về ô tương ứng. Ví dụ lỗi `items[0].translation.meanings[1].definition` của một mục bắt đầu ở dòng 5 thành `items!R6 (definition_translated)`. Lỗi ở phần đầu file chỉ vào dòng của khoá trong sheet `pack`, ví dụ `pack!R3 (source_lang)`.
 
 ## 4. Ví dụ đủ ba loại
 
