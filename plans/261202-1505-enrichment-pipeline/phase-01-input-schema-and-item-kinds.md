@@ -1,7 +1,7 @@
 ---
 phase: 1
 title: "Input schema and item kinds"
-status: pending
+status: completed
 priority: P1
 effort: "7h"
 dependencies: []
@@ -90,11 +90,11 @@ Excel (`.xlsx`) maps onto the same JSON:
 
 ## Tasks & Steps
 
-1. [ ] Write `docs/pack-import-format.md` and the JSON Schema from the tables above.
-2. [ ] Fixtures: valid word, idiom, collocation, phrase with `pos`; invalid one per rule in the table (including direction mismatch, duplicate key, count mismatch, unknown key, word without `ipa`).
-3. [ ] Envelope: add `Kind`; make `ipa`/`pos` optional; old bodies (no `kind`) decode as `word` and serialize byte-identically (test with a stored body from `pack_words`).
-4. [ ] Rust test: every fixture validates or fails against the JSON Schema as expected (`jsonschema` as dev-dependency of `envelope`); every item of every valid fixture, mapped to a `VocabBody` with its translation, passes `check_vocab`.
-5. [ ] `cargo test --workspace`.
+1. [x] Write `docs/pack-import-format.md` and the JSON Schema from the tables above.
+2. [x] Fixtures: valid word, idiom, collocation, phrase with `pos`; invalid one per rule in the table (including direction mismatch, duplicate key, count mismatch, unknown key, word without `ipa`).
+3. [x] Envelope: add `Kind`; make `ipa`/`pos` optional; old bodies (no `kind`) decode as `word` and serialize byte-identically (test with a stored body from `pack_words`).
+4. [x] Rust test: every fixture validates or fails against the JSON Schema as expected (`jsonschema` as dev-dependency of `envelope`); every item of every valid fixture, mapped to a `VocabBody` with its translation, passes `check_vocab`.
+5. [x] `cargo test --workspace`.
 
 ## Verification
 
