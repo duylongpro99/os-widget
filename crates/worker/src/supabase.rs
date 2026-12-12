@@ -34,11 +34,63 @@ pub async fn rpc<T: DeserializeOwned>(env: &Env, name: &str, args: String) -> Re
         .await
 }
 
+/// A PostgREST answer kept whole, for callers that map its errors themselves.
+pub struct Answer {
+    pub status: u16,
+    pub body: String,
+}
+
+impl Answer {
+    pub fn is_success(&self) -> bool {
+        (200..300).contains(&self.status)
+    }
+
+    /// The SQLSTATE or `PGRST…` code of an error answer, if its body has one.
+    pub fn error_code(&self) -> Option<String> {
+        #[derive(serde::Deserialize)]
+        struct ErrorBody {
+            code: Option<String>,
+        }
+        serde_json::from_str::<ErrorBody>(&self.body).ok()?.code
+    }
+}
+
+/// Calls the Postgres function `name` and returns the answer whatever its status,
+/// with the body left as text, so it can be passed on without being decoded.
+///
+/// `args` is any fetch body holding the JSON arguments, such as a string or a
+/// `Blob` assembled around bytes that never entered Wasm.
+pub async fn rpc_answer(env: &Env, name: &str, args: impl Into<JsValue>) -> Result<Answer> {
+    let path = format!("rpc/{name}");
+    let mut resp = request(env, Method::Post, &path, Some(args.into()), None).await?;
+    let status = resp.status_code();
+    let body = resp.text().await?;
+    Ok(Answer { status, body })
+}
+
 async fn send(
     env: &Env,
     method: Method,
     path: &str,
     body: Option<String>,
+    prefer: Option<&str>,
+) -> Result<worker::Response> {
+    let body = body.map(|b| JsValue::from_str(&b));
+    let mut resp = request(env, method, path, body, prefer).await?;
+    let status = resp.status_code();
+    if !(200..300).contains(&status) {
+        let text = resp.text().await.unwrap_or_default();
+        worker::console_error!("supabase {status}: {text}");
+        return Err(Error::RustError(UPSTREAM_FAILURE.into()));
+    }
+    Ok(resp)
+}
+
+async fn request(
+    env: &Env,
+    method: Method,
+    path: &str,
+    body: Option<JsValue>,
     prefer: Option<&str>,
 ) -> Result<worker::Response> {
     let base = env.var("SUPABASE_URL")?.to_string();
@@ -58,19 +110,11 @@ async fn send(
     let mut init = RequestInit::new();
     init.with_method(method)
         .with_headers(headers)
-        .with_body(body.map(|b| JsValue::from_str(&b)));
+        .with_body(body);
     let url = format!("{}/rest/v1/{path}", base.trim_end_matches('/'));
-    let mut resp = Fetch::Request(Request::new_with_init(&url, &init)?)
+    Fetch::Request(Request::new_with_init(&url, &init)?)
         .send()
-        .await?;
-
-    let status = resp.status_code();
-    if !(200..300).contains(&status) {
-        let text = resp.text().await.unwrap_or_default();
-        worker::console_error!("supabase {status}: {text}");
-        return Err(Error::RustError(UPSTREAM_FAILURE.into()));
-    }
-    Ok(resp)
+        .await
 }
 
 /// Percent-encodes a query value, keeping only RFC 3986 unreserved characters.
@@ -105,6 +149,24 @@ pub fn iso(ms: f64) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn answer(status: u16, body: &str) -> Answer {
+        Answer {
+            status,
+            body: body.to_owned(),
+        }
+    }
+
+    #[test]
+    fn answer_reads_the_postgrest_error_code() {
+        let raised =
+            r#"{"code":"P0002","details":null,"hint":null,"message":"no pack has the slug x"}"#;
+        assert_eq!(answer(400, raised).error_code().as_deref(), Some("P0002"));
+        assert_eq!(answer(400, "not json").error_code(), None);
+        assert_eq!(answer(200, "null").error_code(), None);
+        assert!(answer(204, "").is_success());
+        assert!(!answer(400, raised).is_success());
+    }
 
     #[test]
     fn encode_keeps_unreserved_characters() {

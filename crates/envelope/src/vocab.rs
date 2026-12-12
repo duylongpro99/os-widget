@@ -81,8 +81,8 @@ pub struct VocabTranslation {
 /// A source meaning translated: same shape as [`Meaning`].
 pub type TranslatedMeaning = Meaning;
 
-/// Decodes and validates a standalone `vocab` body, as sent to `POST /vocab/words`
-/// or built by the ingest command. Fields are named relative to the body, such as
+/// Decodes and validates a standalone `vocab` body, such as a stored
+/// `pack_words.entry`. Fields are named relative to the body, such as
 /// `ipa` or `meanings[1].definition`.
 pub fn parse_vocab(value: &serde_json::Value) -> Result<VocabBody, EnvelopeError> {
     let body: VocabBody = serde_path_to_error::deserialize(value).map_err(|e| path_error("", e))?;
