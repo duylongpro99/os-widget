@@ -1,0 +1,65 @@
+/* What's up web app: design tokens.
+   Source of truth for colours, spacing, radius, type and motion of the web app.
+   Copy this file unchanged to the top of web/assets/app.css (or load it first); never hard-code a value
+   that a token below already names. Guide: docs/web-design-system.md.
+
+   Theme switches: <html class="pal-<name>"> picks the palette of the current time slot,
+   <html class="dark"> picks the dark stops, <html class="rm"> marks Reduce Motion.
+*/
+/* =====================================================================
+   DESIGN TOKENS
+   Palette stops are copied from apps/macos/OSWidgetKit/Sources/OSWidgetKit/Theme/Palette.swift.
+   ===================================================================== */
+@property --a1 { syntax: '<color>'; inherits: true; initial-value: #b8d4c8; }
+@property --a2 { syntax: '<color>'; inherits: true; initial-value: #a9c1dc; }
+@property --a3 { syntax: '<color>'; inherits: true; initial-value: #c7bfe0; }
+:root {
+  /* spacing */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
+  /* radius */
+  --r-s: 8px; --r-m: 12px; --r-l: 18px; --r-xl: 24px; --r-pill: 999px;
+  /* type: system fonts only */
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
+  --font-round: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-xs: 12.5px; --fs-s: 14px; --fs-m: 16px; --fs-l: 19px; --fs-xl: 26px; --fs-xxl: clamp(28px, 5vw, 42px); --fs-word: clamp(34px, 6vw, 44px);
+  --lh: 1.5;
+  /* motion: durations */
+  --dur-instant: 120ms; --dur-xs: 150ms; --dur-s: 220ms; --dur-m: 320ms; --dur-l: 400ms;
+  --dur-count: 600ms; --dur-flight: 420ms; --dur-bird: 1200ms; --dur-palette: 2400ms;
+  /* motion: easing */
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in-out: cubic-bezier(.45, 0, .25, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --ease-bird: cubic-bezier(.34, 1.36, .64, 1);
+}
+.pal-mist     { --l1:#b8d4c8; --l2:#a9c1dc; --l3:#c7bfe0; --d1:#3d5a52; --d2:#3b5170; --d3:#4f4870; }
+.pal-matcha   { --l1:#d6e2bf; --l2:#a9c8a4; --l3:#7fae9f; --d1:#4a5a3c; --d2:#3c5c4a; --d3:#2f5752; }
+.pal-ocean    { --l1:#c3dde3; --l2:#9fc1d4; --l3:#8aa6c6; --d1:#2f5560; --d2:#2f4c66; --d3:#33456a; }
+.pal-dusty    { --l1:#efcfd2; --l2:#d6c3dd; --l3:#b4c3dc; --d1:#6a4a55; --d2:#574a66; --d3:#3f5068; }
+.pal-lavender { --l1:#e3d9ef; --l2:#c5c3e6; --l3:#a9b8dc; --d1:#4d4366; --d2:#424a6e; --d3:#384f6c; }
+html {
+  --a1: var(--l1); --a2: var(--l2); --a3: var(--l3);
+  --ink: #1f2430; --mute: #464b58; --base: #ffffff;
+  --surf: rgba(255,255,255,.86); --surf-2: rgba(255,255,255,.66); --surf-solid: #ffffff;
+  --line: rgba(31,36,48,.13); --line-strong: rgba(31,36,48,.28);
+  --hover: rgba(31,36,48,.06); --press: rgba(31,36,48,.11);
+  --focus: #1f2430; --focus-halo: rgba(255,255,255,.9);
+  --ok: #1f6b47; --ok-bg: #e3f3ea; --err: #a1202e; --err-bg: #fbe8ea; --warn: #8a4f00; --warn-bg: #fdf0dc;
+  --shadow-1: 0 1px 2px rgba(15,20,40,.06), 0 4px 14px rgba(15,20,40,.07);
+  --shadow-2: 0 12px 34px rgba(15,20,40,.16);
+  transition: --a1 var(--dur-palette) var(--ease-in-out), --a2 var(--dur-palette) var(--ease-in-out), --a3 var(--dur-palette) var(--ease-in-out);
+}
+html.dark {
+  --a1: var(--d1); --a2: var(--d2); --a3: var(--d3);
+  --ink: #eef0f4; --mute: #bcc1cc; --base: #10131a;
+  --surf: rgba(20,23,31,.86); --surf-2: rgba(20,23,31,.62); --surf-solid: #161a22;
+  --line: rgba(238,240,244,.13); --line-strong: rgba(238,240,244,.3);
+  --hover: rgba(238,240,244,.07); --press: rgba(238,240,244,.13);
+  --focus: #eef0f4; --focus-halo: rgba(0,0,0,.7);
+  --ok: #9fdcbc; --ok-bg: #173327; --err: #ffb4bb; --err-bg: #3b1a20; --warn: #f2c47b; --warn-bg: #3a2c12;
+  --shadow-1: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
+  --shadow-2: 0 12px 34px rgba(0,0,0,.45);
+  color-scheme: dark;
+}
+html:not(.dark) { color-scheme: light; }
