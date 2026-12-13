@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>What's up redesign</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday product review, playful but precise
+   IDEA a friend who pops out of the menu bar and says "What's up!"
+   PICTURE a live macOS desktop: menu bar icon, arrival animation, popup, widget
+   COLOUR white / near-black ground, ink, coral #ff5a4e brand, sky blue support
+   TYPE Fredoka 600 display + Inter
+   LAYOUT title row, full-width live stage, controls under it; then state matrix, research, rebrand, decisions */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1114);--ink:light-dark(#16161a,#f1f1f3);--mute:light-dark(#5b5d66,#a3a6b0);--line:light-dark(#e4e4ea,#2a2d34);--panel:light-dark(#f5f5f8,#181a1f);--coral:#ff5a4e;--coral-ink:light-dark(#d93a2f,#ff7a6f);--sky:light-dark(#2f6fd6,#7aa9f5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:Fredoka,Inter,sans-serif;font-weight:600;letter-spacing:-.01em;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(26px,3vw,34px);margin-bottom:14px}
+h3{font-size:20px}
+p{margin:.4em 0}
+a{color:var(--sky)}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 32px;align-items:end;margin-bottom:22px}
+.lede{color:var(--mute);max-width:62ch;margin-top:10px}
+.say{font-family:Fredoka,sans-serif;font-size:22px;color:var(--coral-ink);white-space:nowrap}
+/* stage */
+.stage{position:relative;height:500px;border-radius:18px;overflow:hidden;--gb:#ffffff;--tint:55%;--barink:#15161a;--cut:#f4c9bf;background:radial-gradient(60% 50% at 80% 85%,#ffd8a8 0,transparent 70%),radial-gradient(50% 60% at 10% 20%,#ffb3a6 0,transparent 70%),linear-gradient(165deg,#ff9f8a 0%,#ff7c6c 28%,#88b5e6 70%,#4c79c4 100%)}
+.stage[data-bar=dark]{--gb:#1e2128;--barink:#fff;--cut:#3b4256;background:radial-gradient(50% 40% at 75% 95%,#f08a62 0,transparent 70%),radial-gradient(40% 50% at 15% 15%,#2c4a7a 0,transparent 70%),linear-gradient(175deg,#0c1626 0%,#16304f 55%,#3d3550 85%,#9a5a4c 100%)}
+.bar{position:absolute;inset:0 0 auto;height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font:500 13px/1 Inter,sans-serif;color:var(--barink);background:color-mix(in srgb,var(--gb) 32%,transparent);backdrop-filter:blur(20px);z-index:4}
+.bar .bl{display:flex;gap:16px}.bar .bl b{font-weight:600}
+.bar .br{display:flex;gap:14px;align-items:center}
+.bar svg.sys{width:17px;height:17px}
+.mb{all:unset;cursor:pointer;display:grid;place-items:center;width:30px;height:24px;border-radius:6px;color:var(--barink)}
+.mb:hover,.mb:focus-visible{background:color-mix(in srgb,var(--barink) 14%,transparent)}
+.mb svg{width:19px;height:19px}
+.notch{position:absolute;left:50%;top:0;width:150px;height:30px;margin-left:-75px;background:#000;border-radius:0 0 12px 12px;z-index:5}
+.island{position:absolute;left:50%;top:0;z-index:6;height:30px;width:150px;margin-left:-75px;border-radius:0 0 14px 14px;background:#000;color:#fff;display:flex;align-items:center;gap:10px;padding:0 14px;overflow:hidden;opacity:0;transition:width .45s cubic-bezier(.3,1.4,.5,1),margin .45s cubic-bezier(.3,1.4,.5,1),height .45s cubic-bezier(.3,1.4,.5,1),border-radius .45s}
+.island svg{width:22px;height:22px;flex:none}.island b{font:600 17px Fredoka,sans-serif;white-space:nowrap}
+.stage[data-dir=c] .island{opacity:1}
+.stage[data-dir=c][data-phase=greet] .island,.stage[data-dir=c][data-phase=card] .island{width:250px;margin-left:-125px;height:44px;border-radius:0 0 22px 22px}
+.hello{position:absolute;right:58px;top:40px;z-index:6;background:var(--coral);color:#fff;font:600 22px Fredoka,sans-serif;padding:10px 18px;border-radius:20px 6px 20px 20px;transform-origin:100% 0;transform:scale(0);opacity:0;box-shadow:0 8px 20px rgba(120,30,20,.25)}
+.stage[data-dir=a][data-phase=greet] .hello{animation:hello .5s cubic-bezier(.3,1.6,.5,1) forwards}
+.stage[data-dir=a][data-phase=card] .hello{transform:scale(.6) translate(10px,-20px);opacity:0;transition:.3s}
+@keyframes hello{to{transform:scale(1);opacity:1}}
+.pop{position:absolute;right:46px;top:40px;width:330px;z-index:5;visibility:hidden}
+.stage[data-dir=c] .pop{right:auto;left:50%;margin-left:-165px;top:54px}
+.pin{border-radius:20px;background:color-mix(in srgb,var(--gb) var(--tint),transparent);backdrop-filter:blur(26px) saturate(1.7);-webkit-backdrop-filter:blur(26px) saturate(1.7);border:1px solid color-mix(in srgb,#fff 45%,transparent);box-shadow:0 12px 36px rgba(20,20,40,.22);color:var(--barink);overflow:hidden;transform-origin:85% 0;opacity:0;transform:translateY(-10px) scale(.94)}
+.stage[data-dir=c] .pin{transform-origin:50% 0}
+.stage[data-phase=card] .pop,.stage[data-dir=b][data-phase=greet] .pop{visibility:visible}
+.stage[data-phase=card] .pin,.stage[data-dir=b][data-phase=greet] .pin{opacity:1;transform:none;transition:opacity .25s,transform .45s cubic-bezier(.3,1.35,.5,1)}
+.ph{display:flex;align-items:center;gap:10px;padding:12px 14px 4px}
+.ph .av{width:30px;height:30px;border-radius:10px;background:var(--coral);color:#fff;display:grid;place-items:center;flex:none}
+.ph .av svg{width:20px;height:20px}
+.ph .g{font:600 17px Fredoka,sans-serif;flex:1}
+.ph .t{font-size:13px;opacity:.65;white-space:nowrap}
+.typing{display:none;gap:4px}.typing i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.4;animation:typing 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes typing{50%{opacity:1;transform:translateY(-3px)}}
+.stage[data-dir=b][data-phase=greet] .typing{display:flex}.stage[data-dir=b][data-phase=greet] .ph .g{display:none}
+.stage[data-dir=b][data-phase=greet] .card{opacity:0}
+.card{padding:4px 14px 14px;transition:opacity .3s}
+.card .src{font-size:13px;opacity:.7}
+.card .ti{font-weight:600;font-size:15px;margin:2px 0}
+.card .su{font-size:14px;opacity:.85}
+.card .w{font:600 26px Fredoka,sans-serif}.card .ipa{font-size:13px;opacity:.7}
+.card .ex{font-size:14px;font-style:italic;opacity:.85;margin-top:4px}
+.card .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.card .chips span{font-size:13px;padding:2px 9px;border-radius:99px;background:color-mix(in srgb,var(--barink) 9%,transparent)}
+.x{all:unset;cursor:pointer;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--barink) 10%,transparent);font-size:13px}
+.prog{height:3px;background:var(--coral);transform-origin:0 0;animation:prog 30s linear forwards}
+.pin:hover .prog{animation-play-state:paused}
+@keyframes prog{to{transform:scaleX(0)}}
+.wid{position:absolute;left:22px;bottom:22px;width:290px;border-radius:22px;padding:14px 16px;background:color-mix(in srgb,var(--gb) var(--tint),transparent);backdrop-filter:blur(22px) saturate(1.6);border:1px solid color-mix(in srgb,#fff 40%,transparent);color:var(--barink);font-size:13px}
+.wid h4{margin:0 0 8px;font:600 15px Fredoka,sans-serif;display:flex;gap:7px;align-items:center}.wid h4 svg{width:17px;height:17px}
+.wid li{display:flex;gap:8px;align-items:baseline;padding:4px 0;border-top:1px solid color-mix(in srgb,var(--barink) 10%,transparent)}
+.wid ul{list-style:none;margin:0;padding:0}.wid .d{width:7px;height:7px;border-radius:50%;background:var(--coral);flex:none;transform:translateY(-1px)}.wid .d.r{background:transparent;border:1px solid currentColor;opacity:.4}
+.wid .tt{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status{position:absolute;right:16px;bottom:16px;font-size:13px;color:var(--barink);background:color-mix(in srgb,var(--gb) 55%,transparent);backdrop-filter:blur(10px);padding:5px 10px;border-radius:99px}
+/* controls */
+.ctl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px 24px;align-items:center;margin-top:16px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:500 14px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg button:hover{border-color:var(--mute)}
+.seg.dir button[aria-pressed=true]{background:var(--coral);border-color:var(--coral);color:#fff}
+.tw{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mute);flex-wrap:wrap}
+input[type=range]{accent-color:var(--coral);width:140px}
+.dirnote{margin-top:12px;color:var(--mute);font-size:15px;max-width:80ch}.dirnote b{color:var(--ink)}
+/* matrix */
+.mx{display:grid;gap:14px}
+.row{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:16px}
+.row p{font-size:14px;color:var(--mute);margin:4px 0 0}
+.cells{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.cell{background:var(--panel);border-radius:12px;padding:10px 6px 8px;text-align:center;--cut:var(--panel);color:var(--ink)}
+.cell .big{width:56px;height:56px;display:block;margin:0 auto}
+.cell .sm{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:3px 7px;border-radius:6px;background:var(--bg);--cut:var(--bg)}
+.cell .sm svg{width:18px;height:18px}
+.cell span{display:block;font-size:13px;color:var(--mute);margin-top:4px;line-height:1.25}
+/* research etc */
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.note{border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.note h3{margin-bottom:6px}.note p{font-size:15px;color:var(--mute)}.note .so{font-size:13px;margin-top:8px}
+.note .tag{display:inline-block;font-size:13px;color:var(--coral-ink);font-weight:600;margin-bottom:4px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+ul.clean{padding-left:1.1em;margin:.4em 0}ul.clean li{margin:.3em 0}
+code{font-size:14px;background:var(--panel);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.ask{counter-reset:q;list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.ask li{border-left:3px solid var(--coral);padding:4px 0 4px 14px}
+.foot{color:var(--mute);font-size:13px}
+/* icon motion */
+.ico{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.ico .f{fill:currentColor;stroke:none}
+.ico .cut{stroke:var(--cut);stroke-width:2;fill:currentColor}
+.ico g,.ico path,.ico circle{transform-box:fill-box;transform-origin:center}
+.blink{animation:blink 4.5s infinite}
+@keyframes blink{0%,90%,100%{transform:scaleY(1)}94%{transform:scaleY(.1)}}
+.bounce{animation:bounce 1.8s infinite;transform-origin:50% 100%!important}
+@keyframes bounce{0%,55%,100%{transform:translateY(0)}12%{transform:translateY(-3px) scale(1.04,.96)}26%{transform:translateY(0) scale(1.05,.94)}38%{transform:translateY(-1.4px)}}
+.pop1{animation:pop1 1.8s infinite}
+@keyframes pop1{0%,8%{transform:scale(0)}22%{transform:scale(1.3)}32%,100%{transform:scale(1)}}
+.pulse{animation:pulse 2.6s infinite}
+@keyframes pulse{0%,60%,100%{transform:scale(1)}15%{transform:scale(1.3)}30%{transform:scale(1)}}
+.zz{animation:zz 2.8s infinite}
+@keyframes zz{0%{transform:translate(-2px,3px) scale(.5);opacity:0}30%{opacity:1}80%,100%{transform:translate(1px,-2px) scale(1);opacity:0}}
+.look{animation:look 3s infinite ease-in-out}
+@keyframes look{0%,100%{transform:translateX(0)}25%{transform:translateX(-1.6px)}65%{transform:translateX(1.6px)}}
+.march{stroke-dasharray:3 2.6;animation:march 1.4s linear infinite}
+@keyframes march{to{stroke-dashoffset:-11.2}}
+.shake{animation:shake 2.4s infinite}
+@keyframes shake{0%,40%,100%{transform:rotate(0)}6%{transform:rotate(-10deg)}14%{transform:rotate(9deg)}22%{transform:rotate(-6deg)}30%{transform:rotate(3deg)}}
+.draw{stroke-dasharray:70;animation:draw 2.6s infinite}
+@keyframes draw{0%{stroke-dashoffset:70}45%,100%{stroke-dashoffset:0}}
+.slash{stroke-dasharray:26;animation:slash 3s infinite}
+@keyframes slash{0%,10%{stroke-dashoffset:26}35%,100%{stroke-dashoffset:0}}
+.dt{animation:dt 1.2s infinite}.dt:nth-of-type(2){animation-delay:.15s}.dt:nth-of-type(3){animation-delay:.3s}
+@keyframes dt{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-1.6px);opacity:1}}
+.rise{animation:rise 2s infinite}
+@keyframes rise{0%,100%{transform:translateY(0)}18%,70%{transform:translateY(-3.5px)}}
+.sink{transform:translateY(4.5px)}
+.wave{animation:wave 1s infinite;transform-origin:0% 100%!important}
+@keyframes wave{0%,100%{transform:rotate(0)}50%{transform:rotate(-22deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:900px){.row{grid-template-columns:minmax(0,1fr)}.cells{grid-template-columns:repeat(3,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}.ctl{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.top{grid-template-columns:minmax(0,1fr)}.stage{height:470px}.bar .bl,.bar .sys{display:none}.pop{right:8px;width:calc(100% - 16px)}.stage[data-dir=c] .pop{left:8px;margin-left:0}.hello{right:30px}.wid{display:none}.cells{grid-template-columns:repeat(2,minmax(0,1fr))}.notch,.island{width:120px;margin-left:-60px}}
+</style>
+</head>
+<body>
+
+<section class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>What's up: bản demo giao diện mới</h1>
+      <p class="lede">OS Widget đổi tên thành <b>What's up</b>. Mỗi khi có tin mới, một người bạn nhỏ trên thanh menu ló ra chào bạn rồi mới đưa tin. Dưới đây là 3 hướng thiết kế chạy thật: chọn hướng, bấm từng trạng thái, hoặc bấm icon trên thanh menu để xem lại màn chào.</p>
+    </div>
+    <div class="say">“What's up!”</div>
+  </div>
+
+  <div class="stage" id="stage" data-dir="a" data-phase="idle" data-bar="light">
+    <div class="bar">
+      <span class="bl"><b>Finder</b><span>Tệp</span><span>Sửa</span><span>Xem</span></span>
+      <span class="br">
+        <svg class="sys ico" viewBox="0 0 24 24"><path d="M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.4a4 4 0 0 1 6 0"/><circle class="f" cx="12" cy="19.4" r="1.4"/></svg>
+        <svg class="sys ico" viewBox="0 0 28 24"><rect x="2" y="7" width="21" height="11" rx="3.2"/><rect class="f" x="4.5" y="9.5" width="13" height="6" rx="1.4"/><path d="M25.5 10.5v4"/></svg>
+        <button class="mb" id="mb" aria-label="What's up, bấm để xem lại màn chào"></button>
+        <span id="clock">Th 2 30 thg 11 09:41</span>
+      </span>
+    </div>
+    <div class="notch" id="notch" hidden></div>
+    <div class="island" id="island"><span id="isl-face"></span><b>What's up!</b></div>
+    <div class="hello">What's up!</div>
+    <div class="pop"><div class="pin" id="pin">
+      <div class="ph"><span class="av" id="av"></span><span class="g" id="greet"></span><span class="typing"><i></i><i></i><i></i></span><span class="t">vừa xong</span><button class="x" id="close" aria-label="Đóng">✕</button></div>
+      <div class="card" id="card"></div>
+      <div class="prog" id="prog"></div>
+    </div></div>
+    <div class="wid"><h4><span id="wid-ico"></span>What's up</h4><ul id="wlist"></ul></div>
+    <div class="status" id="status">Nội dung mẫu</div>
+  </div>
+
+  <div class="ctl">
+    <div class="seg dir" id="dirs" role="group" aria-label="Hướng thiết kế"></div>
+    <div class="seg" id="states" role="group" aria-label="Trạng thái"></div>
+    <div class="tw">
+      <label for="glass">Liquid Glass: trong</label><input id="glass" type="range" min="0" max="100" value="45"><span>phủ màu</span>
+      <div class="seg"><button id="bar" aria-pressed="false">Nền tối</button></div>
+    </div>
+  </div>
+  <p class="dirnote" id="dirnote"></p>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap">
+  <h2>Mỗi trạng thái một chuyển động</h2>
+  <p class="lede" style="margin:-4px 0 16px">Ô lớn phóng to để dễ duyệt, chip nhỏ bên dưới là cỡ thật 18pt trên thanh menu. Icon là ảnh template đơn sắc nên tự đổi màu theo thanh menu sáng hay tối. Trong app thật, chuyển động “tin mới” chỉ chạy 3 lần rồi dừng; các trạng thái khác chạy một nhịp khi đổi trạng thái, không lặp mãi.</p>
+  <div class="mx" id="mx"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Xu hướng 2026 và điều rút ra cho app</h2>
+  <div class="cols">
+    <div class="note"><span class="tag">macOS 27</span><h3>Liquid Glass có thanh trượt trong ↔ phủ màu</h3><p>Một thanh trượt điều khiển mọi bề mặt kính của hệ thống, kể cả widget. Popup và widget nên dùng chất liệu kính của hệ thống thay vì tự vẽ, để tự theo lựa chọn của người dùng (thử thanh trượt trong demo).</p><p class="so"><a href="https://9to5mac.com/2026/09/22/macos-27-gives-you-more-control-over-liquid-glass/">9to5Mac</a> · <a href="https://www.macrumors.com/2026/06/09/macos-golden-gate-liquid-glass/">MacRumors</a></p></div>
+    <div class="note"><span class="tag">Widget</span><h3>Widget đủ màu, mờ, hoặc tự đổi</h3><p>Widget desktop có thể bị làm mờ. Thẻ trong widget phải đọc được ở chế độ đơn sắc: chấm chưa đọc và từ vựng cần đánh dấu là phần được tô nhấn, phần còn lại lùi xuống.</p><p class="so"><a href="https://9to5mac.com/2026/06/09/macos-27-golden-gate-includes-these-changes-that-tahoe-critics-will-appreciate/">9to5Mac</a></p></div>
+    <div class="note"><span class="tag">Thanh menu</span><h3>Icon dùng tiết chế, có mục đích</h3><p>macOS 27 rút bớt icon trong menu và HIG khuyên dùng icon “sparingly and with purpose”. Vì vậy chuyển động chỉ xuất hiện khi trạng thái đổi, ngắn dưới 2 giây, và tắt khi bật Giảm chuyển động.</p><p class="so"><a href="https://www.cultofmac.com/news/liquid-glass-changes-ios-27-macos-27">Cult of Mac</a></p></div>
+    <div class="note"><span class="tag">SF Symbols 7</span><h3>Nét vẽ là ngôn ngữ chuyển động</h3><p>Draw On/Off và Variable Draw làm biểu tượng “tự vẽ ra”. Hướng B dùng đúng ngôn ngữ này; hướng A và C mượn nhịp bật nảy của nó cho nhân vật.</p><p class="so"><a href="https://developer.apple.com/sf-symbols">Apple SF Symbols</a> · <a href="https://developer.apple.com/videos/play/wwdc2025/337/">WWDC25 #337</a></p></div>
+    <div class="note"><span class="tag">Quan sát, không phải số liệu</span><h3>App bạn đồng hành và đảo ở tai thỏ</h3><p>Thú cưng trên thanh menu (kiểu RunCat) và app biến tai thỏ thành “đảo” (NotchNook, Alcove) đang phổ biến với người dùng Mac. Đây là gốc của hướng A (nhân vật) và hướng C (ló ra từ tai thỏ).</p></div>
+  </div>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap two">
+  <div>
+    <h2>Đổi tên thành What's up</h2>
+    <ul class="clean">
+      <li>Đổi tên hiển thị ở mọi chỗ người dùng thấy: tooltip và VoiceOver của icon, cửa sổ Cài đặt, tên widget trong thư viện widget, mục Login Items.</li>
+      <li>Giữ nguyên bundle id <code>local.oswidget.*</code>, khoá Keychain, App Group và tên module <code>OSWidgetKit</code>. Đổi những thứ này làm mất token đã lưu và dữ liệu chia sẻ với widget, mà người dùng không thấy khác gì.</li>
+      <li>Đổi tên repo, target và module là việc riêng, làm sau nếu bạn muốn.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Giọng của “người bạn”</h2>
+    <ul class="clean">
+      <li>Luôn mở bằng “What's up!”, theo sau là một câu ngắn tiếng Việt hợp loại tin: “Hermes có tin cho bạn”, “Từ mới giờ này nè”, “Blog vừa lên bài mới”.</li>
+      <li>Không phát âm thanh, không cướp focus, vẫn tự đóng sau 30 giây; thanh đếm ngược dưới popup dừng khi rê chuột vào (giữ đúng FR-6, FR-7).</li>
+      <li>Chế độ yên lặng: bạn nhỏ “đi ngủ”, tin vẫn vào danh sách và widget.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Cần bạn chốt</h2>
+  <ol class="ask">
+    <li><b>Hướng nào?</b> A Buddy (nhân vật rõ nhất), B Bubble (gần giao diện Apple nhất), C Peek (ló ra từ tai thỏ, chỉ đẹp trọn vẹn trên máy có tai thỏ; Mac mini dùng màn ngoài sẽ hiện từ giữa thanh menu). Có thể ghép, ví dụ icon của A với màn chào của C.</li>
+    <li><b>Câu chào</b> giữ tiếng Anh “What's up!” cố định, hay đổi ngẫu nhiên vài câu (“Yo!”, “Ê!”, “Hey!”)?</li>
+    <li><b>Độ “lắm chuyện”</b> của chuyển động: chỉ khi có tin mới, hay mọi trạng thái như demo?</li>
+    <li><b>Phạm vi lần này</b>: chỉ icon, màn chào và popup, hay làm luôn danh sách, widget và cửa sổ Cài đặt theo cùng phong cách?</li>
+  </ol>
+  <p class="foot" style="margin-top:18px">Nội dung tin trong demo là mẫu. Demo dựng bằng HTML để duyệt nhanh; bản thật dùng NSStatusItem với ảnh template, SwiftUI cho popup và chất liệu kính của hệ thống.</p>
+</div></section>
+
+<script>
+{
+let uid=0;
+const head='<rect x="2.5" y="6" width="15" height="14" rx="5"/>';
+const eyes='<ellipse class="f" cx="7.5" cy="13" rx="1.2" ry="1.7"/><ellipse class="f" cx="12.5" cy="13" rx="1.2" ry="1.7"/>';
+const bang='<path d="M21 1.6v3.4"/><circle class="f" cx="21" cy="7.4" r=".95"/>';
+const zz='<path class="zz" d="M18.6 2.4h3.2l-3.2 3.8h3.2"/>';
+const bub='M6 4h12a3.5 3.5 0 0 1 3.5 3.5v6.5a3.5 3.5 0 0 1-3.5 3.5h-6.5l-4.5 3.5v-3.5h-1a3.5 3.5 0 0 1-3.5-3.5v-6.5a3.5 3.5 0 0 1 3.5-3.5z';
+const ICONS={
+ a:{idle:()=>head+`<g class="blink">${eyes}</g>`,
+    new:()=>`<g class="bounce">${head}<circle class="f" cx="7.5" cy="12.4" r="1.8"/><circle class="f" cx="12.5" cy="12.4" r="1.8"/><ellipse class="f" cx="10" cy="16.4" rx="1.3" ry="1.1"/></g><g class="pop1">${bang}</g>`,
+    unread:()=>head+'<path d="M6 13.6q1.5-2 3 0M11 13.6q1.5-2 3 0"/><circle class="cut pulse" cx="19.5" cy="6" r="3"/>',
+    quiet:()=>head+'<path d="M6 13q1.5 1.6 3 0M11 13q1.5 1.6 3 0"/>'+zz,
+    offline:()=>`<rect class="march" x="2.5" y="6" width="15" height="14" rx="5"/><g class="look">${eyes}</g>`,
+    attention:()=>`<g class="shake">${head}<path d="M6.3 11.8l2.4 2.4M8.7 11.8l-2.4 2.4M11.3 11.8l2.4 2.4M13.7 11.8l-2.4 2.4"/></g>`+bang},
+ b:{idle:()=>`<path d="${bub}"/>`,
+    new:()=>`<path class="draw" d="${bub}"/><circle class="f dt" cx="8" cy="10.8" r="1.25"/><circle class="f dt" cx="12" cy="10.8" r="1.25"/><circle class="f dt" cx="16" cy="10.8" r="1.25"/>`,
+    unread:()=>`<path d="${bub}"/><path d="M6.5 9h7M6.5 12.5h4.5"/><circle class="cut pulse" cx="19.5" cy="5" r="3.2"/>`,
+    quiet:()=>`<path d="${bub}"/><path d="M3.5 3l17 18.5" style="stroke:var(--cut);stroke-width:4.5"/><path class="slash" d="M3.5 3l17 18.5"/>`,
+    offline:()=>`<path class="march" d="${bub}"/>`,
+    attention:()=>`<g class="shake"><path d="${bub}"/><path d="M12 7.4v4"/><circle class="f" cx="12" cy="14.3" r="1.05"/></g>`},
+ c:{_:(cls,inner,extra='')=>{const id='k'+(++uid);return `<defs><clipPath id="${id}"><rect x="-2" y="-4" width="28" height="24"/></clipPath></defs><g clip-path="url(#${id})"><g class="${cls}"><path d="M5 27v-7a7 7 0 0 1 14 0v7"/>${inner}</g></g><path d="M1.5 20h21"/><path d="M2.2 20a1.3 1.3 0 0 1 2.6 0M19.2 20a1.3 1.3 0 0 1 2.6 0"/>${extra}`},
+    idle(){return this._('',`<g class="blink"><circle class="f" cx="9.5" cy="16.4" r="1.1"/><circle class="f" cx="14.5" cy="16.4" r="1.1"/></g>`)},
+    new(){return this._('rise','<circle class="f" cx="9.5" cy="15.6" r="1.5"/><circle class="f" cx="14.5" cy="15.6" r="1.5"/><path class="wave" d="M19 16.5l3-3.2"/>',`<g class="pop1">${bang}</g>`)},
+    unread(){return this._('','<path d="M8.4 16.8q1.1-1.5 2.2 0M13.4 16.8q1.1-1.5 2.2 0"/>','<circle class="cut pulse" cx="20" cy="6" r="3"/>')},
+    quiet(){return this._('sink','<circle class="f" cx="9.5" cy="16.4" r="1.1"/><circle class="f" cx="14.5" cy="16.4" r="1.1"/>',zz)},
+    offline(){return this._('',`<g class="look"><circle class="f" cx="9.5" cy="16.4" r="1.1"/><circle class="f" cx="14.5" cy="16.4" r="1.1"/></g>`,'<path class="march" d="M6.5 4.5a8 8 0 0 1 11 0"/>')},
+    attention(){return this._('shake','<circle class="f" cx="9.5" cy="15.8" r="1.6"/><circle class="f" cx="14.5" cy="15.8" r="1.6"/>',bang)}}
+};
+const svg=(d,s,cls='')=>`<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[d][s]()}</svg>`;
+const DIRS=[
+ {k:'a',n:'A · Buddy',d:'Một khuôn mặt tròn có mắt, biết chớp, nảy lên, đi ngủ và nhìn quanh tìm mạng. <b>Thân thiện nhất</b>, đúng tinh thần “người bạn”. Màn chào: bong bóng “What\'s up!” bật ra từ icon rồi thu lại thành popup.'},
+ {k:'b',n:'B · Bubble',d:'Bong bóng chat tối giản theo ngôn ngữ nét vẽ của SF Symbols 7. <b>Gần Apple nhất</b>, ít rủi ro “trẻ con”. Màn chào: popup kính rơi xuống, ba chấm “đang gõ” rồi hiện lời chào và tin.'},
+ {k:'c',n:'C · Peek',d:'Bạn nhỏ núp sau mép thanh menu, chỉ ló đôi mắt; tin mới thì trồi lên vẫy tay. <b>Tinh nghịch, khác biệt nhất</b>. Màn chào: tai thỏ nở thành “đảo” đen có lời chào, popup trượt ra ngay dưới.'}];
+const STATES=[['idle','Bình thường'],['new','Tin mới tới'],['unread','Còn tin chưa đọc'],['quiet','Chế độ yên lặng'],['offline','Mất mạng'],['attention','Cần xử lý (token, cấu hình)']];
+const STATUS={idle:'Đã đồng bộ lúc 09:41',new:'1 tin mới',unread:'3 tin chưa đọc',quiet:'Yên lặng: không tự mở popup',offline:'Mất mạng, đang chờ có lại',attention:'Server từ chối token, mở Cài đặt'};
+const ITEMS=[
+ {g:'What\'s up! Hermes có tin cho bạn',h:`<div class="src">Hermes · Mac mini</div><div class="ti">Build bản 1.4 xong rồi</div><div class="su">12 test đều qua. Bấm để mở log build.</div>`,w:'Build bản 1.4 xong rồi'},
+ {g:'What\'s up! Từ mới giờ này nè',h:`<div class="w">serendipity</div><div class="ipa">/ˌser.ənˈdɪp.ə.ti/ · danh từ</div><div class="su">Sự tình cờ may mắn tìm ra điều hay.</div><div class="ex">“Finding that café was pure serendipity.”</div><div class="chips"><span>≈ chance</span><span>≈ fluke</span><span>≠ misfortune</span></div>`,w:'serendipity'},
+ {g:'What\'s up! Blog vừa lên bài mới',h:`<div class="src">Nhóm viết blog</div><div class="ti">5 bài học khi để agent chạy ban đêm</div><div class="su">Bài 1.800 chữ, đọc khoảng 7 phút.</div>`,w:'5 bài học khi để agent chạy ban đêm'}];
+const st=document.getElementById('stage'),$=id=>document.getElementById(id);
+let dir='a',state='unread',idx=0,timers=[];
+function wlist(){$('wlist').innerHTML=ITEMS.map((it,i)=>`<li><span class="d ${i===2?'r':''}"></span><span class="tt">${it.w}</span><span>${['09:41','09:00','08:12'][i]}</span></li>`).join('')}
+function renderIcon(){$('mb').innerHTML=svg(dir,state);$('wid-ico').innerHTML=svg(dir,'idle');$('av').innerHTML=svg(dir,'new');$('isl-face').innerHTML=svg('c','new');$('status').textContent=STATUS[state];
+ document.querySelectorAll('#states button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===state))}
+function clear(){timers.forEach(clearTimeout);timers=[];st.dataset.phase='idle'}
+function play(){clear();state='new';renderIcon();const it=ITEMS[idx++%ITEMS.length];$('greet').textContent=it.g;$('card').innerHTML=it.h;
+ const p=$('prog');p.style.animation='none';void p.offsetWidth;p.style.animation='';
+ timers.push(setTimeout(()=>{st.dataset.phase='greet'},dir==='b'?150:350));
+ timers.push(setTimeout(()=>{st.dataset.phase='card'},dir==='b'?1300:1500));
+ timers.push(setTimeout(()=>{if(st.dataset.phase==='card'){clear();state='unread';renderIcon()}},31500))}
+function setState(s){if(s==='new'){play();return}clear();state=s;renderIcon()}
+function setDir(k){dir=k;st.dataset.dir=k;$('notch').hidden=k!=='c';document.querySelectorAll('#dirs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));$('dirnote').innerHTML=DIRS.find(d=>d.k===k).d;
+ if(state==='new')play();else renderIcon()}
+$('dirs').innerHTML=DIRS.map(d=>`<button data-k="${d.k}">${d.n}</button>`).join('');
+$('states').innerHTML=STATES.map(([k,n])=>`<button data-s="${k}">${n}</button>`).join('');
+$('dirs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setDir(b.dataset.k)});
+$('states').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setState(b.dataset.s)});
+$('mb').addEventListener('click',play);
+$('close').addEventListener('click',()=>{clear();state='unread';renderIcon()});
+$('glass').addEventListener('input',e=>st.style.setProperty('--tint',(25+e.target.value*.7)+'%'));
+st.style.setProperty('--tint',(25+45*.7)+'%');
+$('bar').addEventListener('click',e=>{const on=st.dataset.bar!=='dark';st.dataset.bar=on?'dark':'light';e.target.setAttribute('aria-pressed',on)});
+$('mx').innerHTML=DIRS.map(d=>`<div class="row"><div><h3>${d.n}</h3><p>${d.d.split('.')[0]}.</p></div><div class="cells">${STATES.map(([k,n])=>`<div class="cell">${svg(d.k,k,'big')}<div class="sm">${svg(d.k,k)}</div><span>${n}</span></div>`).join('')}</div></div>`).join('');
+wlist();setDir('a');timers.push(setTimeout(play,700));
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,38 @@
+# Follow-ups — roadmap M3–M5
+
+Carried over from M2 (plans/261123-2105-m2-menu-bar-app-supervisor/follow-ups.md):
+- PRD §10.4 (offline + 3 items from another machine): run `scripts/acceptance-menu-bar.sh 4` when a second machine exists (M5).
+- M2 checklist items 10 (logout/login autostart) and 11 (overnight sleep catch-up): waiting on operator.
+- 2026-11-30: experiment A day-8 check; may change signing/StoreLocation branch.
+- Popup "+N" counts deleted items (PopupPolicy.merge): deferred.
+- M3 widget inbox: leftover .tmp- files from a widget killed mid-write are never cleaned (harmless, ignored by readers) (from m3-widget-p02-cook, 2026-11-24)
+- M3 widget inbox: no test catches dropping the temp-file rename in ActionInbox.submit (atomicity verified by reading code only) (from m3-widget-p02-review, 2026-11-24)
+- M3 widget: drain writes the store once per action (negligible) (from m3-widget-p02-review, 2026-11-24)
+- M3 widget: medium size fits exactly 3 rows; a two-line lead detail makes SwiftUI compress. Check on the real desktop in phase 6; cheap fix WidgetSize.medium.leadRowLines = 1 (from m3-widget-p04-review, 2026-11-24)
+- M3 widget: read-item dimming has no view test (data path tested in phase 2) (from m3-widget-p04-review, 2026-11-24)
+- M3 app: WidgetReloader has no unit test because the app target has no test target; logic is in the tested WidgetReloadPolicy (from m3-widget-p03-cook, 2026-11-24)
+- M3 phase 6: widget-reload-count.sh prints PASS on a window with zero requests; check requests > 0 before trusting the verdict (from m3-widget-p03-review, 2026-11-24)
+- M3 phase 6: each button press causes about one app reload request after the drain, counted in the 40/day threshold; record the number of presses during the 24 h count (from m3-widget-p05-cook, 2026-11-24)
+- M4: real-book dry-run of Pride and Prejudice not run if Gutenberg stays down; do it in the deploy/acceptance phase (from m4-vocab-p06-cook, 2026-11-24)
+- M3 phase 6: OSWidget.xcodeproj is generated and gitignored; run `xcodegen generate` in apps/macos before building on main (from m3-widget-p05-review, 2026-11-24)
+- M4 phase 10: check by hand that pressing the pronounce button in popup and list leaves the item unread and opens no browser, and that real audio and speech play (from m4-vocab-p08-review, 2026-11-24)
+- M4 widget: book context almost never shows in the large lead row (4 lines: definition 2, example 1, synonyms 1); raise WidgetSize.large.leadRowLines or reorder if the operator wants it (from m4-vocab-p09-cook, 2026-11-24)
+- M4 phase 7: measure the optimized Worker bundle size and run `wrangler dev --test-scheduled` before deploy; wrangler is not installed globally (from m4-vocab-p04-cook, 2026-11-24)
+- Each button press in the widget causes about 2 reloads (after the inbox drain, and again after the server sync). The day count against the ≤40/24 h limit must account for presses at about 2 reloads each. (16:12)
+- Vocab cron: 4/13 runs used more than 10 ms CPU (max 17 ms) but all finished ok on an empty table. Measure again in phase 7 part 2 when status=sent and POST /vocab/words run. (17:06)
+- Widget day count: exclude the acceptance-server test items 15:34:05–15:34:20 and the acceptance-widget test items when judging the ≤40 reloads/24 h limit. (17:06)
+- Release build with signing registers a second widget from derived data; the install steps must remove it (pluginkit). (17:26)
+- n_today resets to 1 on app relaunch; it is only a log hint, not a daily total. (17:26)
+- swift test writes to the same log subsystem and category; day logs must filter by process. (17:26)
+- Widget night polls run 15–18 min apart instead of the designed 5 min (likely App Nap or timer coalescing while asleep); check in M5 monitoring. (from m3-widget-p06-finish, 2026-11-26)
+- acceptance-vocab.sh: a long wait must use the wall clock, not `sleep N`, because macOS sleep stops the timer; the fix is on vocab-acceptance 0a26097, not yet run live. (from m4-vocab-p07-live-2, 2026-11-27)
+- roadmap Giai đoạn 2 "Kết quả" still lists "một đêm ngủ máy" as pending; the night of 2026-11-26 to 27 proved the catch-up after wake (widget log 08:56:13). Fold into the next docs edit of docs/roadmap.md (M4 phase 10). (from m3-widget-p06-review, 2026-11-27)
+- dictionaryapi.dev audio URLs return 403 now (curl) and AVPlayer fails them (-1100), so real vocab cards fall back to system speech (pronounce.fallback reason=load). Decide in M5 whether to proxy, re-host or drop audio_url. (from m4-vocab-p10, 2026-11-27)
+- Popup '+N' does not refresh on time-based expiry until the store changes (from m5-p02-cook, 2026-11-27)
+- M5 phase 7 brief must carry two notes from p01 review (report plans/261127-2230-m5-hoan-thien/reports/p01-review.md): the error streak is not reset on sleep, so the warning may flash right after wake; non-temporary errors (404, decode) also count as server unreachable.
+- Worker CPU: fetch p50 18.6 ms / p99 40.2 ms on 2026-11-27 vs 2-3 ms p50 on 2026-11-24 (architecture §8); exceededCpu 0. Watch in the daily readings; see p04-review for the unit check.
+- Phase 8: when the first real agent/post/<slug> PR opens in cris_blog, check the run (pull_request event, secret readable, title from frontmatter, popup.shown) and mark phase 8 Completed.
+- Reading the app log in zsh: use /usr/bin/log (zsh has a `log` builtin) and --info, since popup.shown is info level.
+- Phase 7 follow-up: app ignores Retry-After in HTTP-date form; Worker sends seconds only today. Revisit if the Worker ever sends a date. Real-app check of the breaker is in phase 6.
+- Settings window does not come to front when opened (operator 2026-11-30 11:09, phase 6 install). Code intends it: apps/macos/App/Settings/SettingsWindow.swift:5, show() calls NSApp.activate() then makeKeyAndOrderFront (lines 28-29). Untested guess: cooperative activation for a UIElement app on macOS 14+. Small fix, candidate for phase 11 or its own fix; recorded under "Quan sát" in reports/macbook-install.md.
+- Settings window stays open after Save (shows "Đã lưu.", SettingsModel.save() line 92): by design, no doc requires closing. Change only if the operator asks.

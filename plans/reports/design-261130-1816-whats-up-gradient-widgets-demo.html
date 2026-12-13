@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="vi" data-pal="mist">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's up gradient widgets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0f14);--ink:light-dark(#14151a,#f1f2f5);--mute:light-dark(#5b5d66,#a3a6b0);--line:light-dark(#e4e4ea,#262a33);--panel:light-dark(#f5f6f9,#151820)}
+:root[data-pal=mist]{--g1:#b8d4c8;--g2:#a9c1dc;--g3:#c7bfe0;--l1:#b8d4c8;--l2:#a9c1dc;--l3:#c7bfe0;--d1:#3d5a52;--d2:#3b5170;--d3:#4f4870;--ton:#1f2430;--aur-base:#ffffff;--aur-ink:#1f2430;--aur-p1:#fff;--aur-shade:rgba(255,255,255,0);--aur-fr:rgba(255,255,255,.45);--pk-ink:#1f2430}
+:root[data-pal=matcha]{--g1:#d6e2bf;--g2:#a9c8a4;--g3:#7fae9f;--l1:#d6e2bf;--l2:#a9c8a4;--l3:#7fae9f;--d1:#4a5a3c;--d2:#3c5c4a;--d3:#2f5752;--ton:#1f2430;--aur-base:#ffffff;--aur-ink:#1f2430;--aur-p1:#fff;--aur-shade:rgba(255,255,255,0);--aur-fr:rgba(255,255,255,.45);--pk-ink:#1f2430}
+:root[data-pal=lavender]{--g1:#e3d9ef;--g2:#c5c3e6;--g3:#a9b8dc;--l1:#e3d9ef;--l2:#c5c3e6;--l3:#a9b8dc;--d1:#4d4366;--d2:#424a6e;--d3:#384f6c;--ton:#1f2430;--aur-base:#ffffff;--aur-ink:#1f2430;--aur-p1:#fff;--aur-shade:rgba(255,255,255,0);--aur-fr:rgba(255,255,255,.45);--pk-ink:#1f2430}
+:root[data-pal=dusty]{--g1:#efcfd2;--g2:#d6c3dd;--g3:#b4c3dc;--l1:#efcfd2;--l2:#d6c3dd;--l3:#b4c3dc;--d1:#6a4a55;--d2:#574a66;--d3:#3f5068;--ton:#1f2430;--aur-base:#ffffff;--aur-ink:#1f2430;--aur-p1:#fff;--aur-shade:rgba(255,255,255,0);--aur-fr:rgba(255,255,255,.45);--pk-ink:#1f2430}
+:root[data-pal=ocean]{--g1:#c3dde3;--g2:#9fc1d4;--g3:#8aa6c6;--l1:#c3dde3;--l2:#9fc1d4;--l3:#8aa6c6;--d1:#2f5560;--d2:#2f4c66;--d3:#33456a;--ton:#1f2430;--aur-base:#ffffff;--aur-ink:#1f2430;--aur-p1:#fff;--aur-shade:rgba(255,255,255,0);--aur-fr:rgba(255,255,255,.45);--pk-ink:#1f2430}
+.stage.night .grad-t{background-image:linear-gradient(90deg,var(--l1),var(--l2),var(--l3))}
+.stage.night{--g1:var(--d1);--g2:var(--d2);--g3:var(--d3);--ton:#eef0f4;--aur-base:#0f1218;--aur-ink:#eef0f4;--aur-p1:#15171d;--aur-shade:rgba(0,0,0,.15);--aur-fr:rgba(255,255,255,.1);--pk-ink:#eef0f4}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:Fredoka,Inter,sans-serif;font-weight:600;letter-spacing:-.01em;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,4.6vw,48px)}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:19px}
+.lede{color:var(--mute);max-width:70ch;margin:10px 0 0}
+.grad-t{background:linear-gradient(90deg,var(--g1),var(--g2),var(--g3));-webkit-background-clip:text;background-clip:text;color:transparent}
+/* toolbar */
+.bar{position:sticky;top:0;z-index:9;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.bar b{font-size:14px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:500 14px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 12px 6px 8px;cursor:pointer;min-height:38px;display:inline-flex;align-items:center;gap:8px}
+.seg button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.seg button.plain{padding:6px 12px}
+.seg i{width:34px;height:18px;border-radius:99px}
+/* concept sections */
+.concept{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start;padding-block:26px;border-top:1px solid var(--line)}
+.concept:first-of-type{border-top:0}
+.concept .tag{display:inline-block;font-size:13px;font-weight:600;margin-bottom:6px}
+.concept p{color:var(--mute);font-size:15px;margin:6px 0}
+.concept ul{margin:8px 0 0;padding-left:1.1em;font-size:15px;color:var(--mute)}.concept li{margin:3px 0}
+.stage{border-radius:20px;padding:22px;display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;justify-content:center;
+ background:radial-gradient(50% 60% at 12% 10%,color-mix(in srgb,var(--g1) 45%,transparent) 0,transparent 70%),radial-gradient(55% 60% at 90% 95%,color-mix(in srgb,var(--g3) 40%,transparent) 0,transparent 70%),light-dark(#eef1f7,#10131b)}
+.stage.night{background:radial-gradient(50% 60% at 12% 10%,color-mix(in srgb,var(--g1) 30%,transparent) 0,transparent 70%),radial-gradient(55% 60% at 90% 95%,color-mix(in srgb,var(--g3) 35%,transparent) 0,transparent 70%),#0b0d13}
+.fitbox{position:relative}
+.fitbox>.w{transform-origin:0 0;position:absolute;left:0;top:0}
+.dim .w{filter:grayscale(1)}
+/* widget base */
+.w{border-radius:24px;overflow:hidden;position:relative;font:13px/1.3 -apple-system,BlinkMacSystemFont,Inter,sans-serif;display:flex;flex-direction:column;gap:8px;padding:14px;box-shadow:0 10px 28px rgba(15,20,40,.12)}
+.w.s{width:170px;height:170px}.w.m{width:364px;height:170px}.w.l{width:364px;height:382px}
+.rd{font-family:ui-rounded,"SF Pro Rounded",Fredoka,system-ui,sans-serif;font-weight:700;letter-spacing:-.015em}
+.clamp1,.clamp2,.clamp3{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}.clamp1{-webkit-line-clamp:1}.clamp2{-webkit-line-clamp:2}.clamp3{-webkit-line-clamp:3}
+.hd{display:flex;align-items:center;gap:7px;flex:none}.hd b{font-size:14px}.hd .n{margin-left:auto;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.pk{width:22px;height:22px;flex:none;overflow:visible}
+.ico{fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.meta{font-size:11px;opacity:.6;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:5px 11px;border-radius:99px;white-space:nowrap}
+.btns{display:flex;gap:6px;margin-top:auto;flex:none}
+/* A aurora */
+.w.aur{color:var(--aur-ink);background:radial-gradient(70% 80% at 0% 0%,var(--g1) 0,transparent 62%),radial-gradient(70% 90% at 100% 100%,var(--g3) 0,transparent 65%),radial-gradient(60% 60% at 85% 10%,var(--g2) 0,transparent 70%),color-mix(in srgb,var(--g2) 55%,var(--aur-base))}
+.w.aur::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,var(--aur-shade));pointer-events:none}
+.w.aur>*{position:relative;z-index:1}
+.w.aur .hd .n{background:rgba(255,255,255,.22)}
+.w.aur .src{font-size:11.5px;font-weight:600;opacity:.85}
+.w.aur .big{font-size:21px;line-height:1.12}
+.w.aur .su{opacity:.85}
+.w.aur .p1{background:var(--aur-ink);color:var(--aur-p1)}.w.aur .p2{background:rgba(255,255,255,.2)}
+.w.aur .fr{display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:12px;background:var(--aur-fr);backdrop-filter:blur(6px)}
+.w.aur .fr .t{flex:1;font-weight:600}.w.aur .fr i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}.w.aur .fr.rd0 i{background:transparent;box-shadow:inset 0 0 0 1px currentColor;opacity:.6}.w.aur .fr.rd0 .t{font-weight:400;opacity:.75}
+.w.aur .cnt{font-size:46px;line-height:.9}
+.w.aur .peekbig{position:absolute;right:-8px;bottom:-16px;width:92px;height:92px}
+/* B gradient tiles */
+.w.tiles{background:light-dark(#ffffff,#14161d);color:var(--ink);padding:10px}
+.night .w.tiles,.w.tiles.dk{background:#14161d;color:#f1f2f5}
+.bento{flex:1;display:grid;gap:8px;min-height:0}
+.tl{border-radius:16px;padding:10px 11px;display:flex;flex-direction:column;gap:4px;overflow:hidden;color:var(--ton);min-height:0}
+.tl>*{flex-shrink:0}
+.tl .src{font-size:11px;font-weight:600;opacity:.85}.tl .tt{font-weight:600;font-size:13px}.tl .big{font-size:18px;line-height:1.12}
+.g-hermes{background:linear-gradient(135deg,var(--g2),var(--g3))}.g-vocab{background:linear-gradient(135deg,var(--g1),var(--g2))}.g-blog{background:linear-gradient(135deg,var(--g3),var(--g1))}.g-cron{background:linear-gradient(200deg,var(--g1),var(--g3))}
+.tl.neutral{background:light-dark(#f1f3f7,#1e212a);color:inherit}
+.night .tl.neutral{background:#1e212a}
+.tl .num{font-size:34px;line-height:.95}
+.tl .p1{background:rgba(255,255,255,.92);color:#111}
+/* C chat */
+.w.chat{background:color-mix(in srgb,light-dark(#ffffff,#1b1e26) 82%,transparent);backdrop-filter:blur(24px);color:var(--ink);border:1px solid color-mix(in srgb,#fff 30%,transparent)}
+.night .w.chat{background:rgba(27,30,38,.82);color:#f1f2f5}
+.w.chat .hd .n{background:linear-gradient(90deg,var(--g1),var(--g3));color:var(--ton)}
+.msgs{flex:1;display:flex;flex-direction:column;gap:7px;min-height:0;overflow:hidden}
+.msg{display:flex;gap:8px;align-items:flex-end}
+.av{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 12px ui-rounded,Fredoka,sans-serif;color:var(--ton)}
+.bub{border-radius:16px 16px 16px 5px;padding:7px 11px;max-width:84%;background:light-dark(#eef0f4,#2a2e38)}
+.night .bub{background:#2a2e38}
+.bub.hot{background:linear-gradient(135deg,var(--g1),var(--g2) 55%,var(--g3));color:var(--ton)}
+.bub .who{font-size:11px;font-weight:600;opacity:.7}.bub .tt{font-weight:600}.bub.old .tt{font-weight:400;opacity:.7}
+.bub .word{font-size:20px;line-height:1.1}
+.chipx{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.9);color:#111}
+.w.m .bub.hot .clamp1{display:none}
+.foot{display:flex;justify-content:space-between;align-items:center;flex:none;font-size:11.5px;opacity:.7}
+/* D poster */
+.w.poster{background:radial-gradient(80% 70% at 100% 0%,color-mix(in srgb,var(--g3) 45%,transparent) 0,transparent 70%),radial-gradient(70% 70% at 0% 100%,color-mix(in srgb,var(--g1) 30%,transparent) 0,transparent 70%),#0c0e14;color:#f3f4f7}
+.w.poster .lbl{font-size:11.5px;font-weight:600;opacity:.65}
+.w.poster .word{font-size:40px;line-height:1;padding-bottom:2px}
+.w.poster .ipa{font-size:12.5px;opacity:.7}
+.w.poster .def{font-size:14px}
+.w.poster .ex{font-style:italic;opacity:.72;font-size:12.5px}
+.w.poster .syn{display:flex;gap:5px;flex-wrap:wrap}.w.poster .syn span{font-size:11.5px;padding:2px 8px;border-radius:99px;border:1px solid rgba(255,255,255,.25)}
+.w.poster .ln{display:flex;gap:9px;align-items:center;padding:6px 0;border-top:1px solid rgba(255,255,255,.1)}
+.w.poster .ln i{width:8px;height:8px;border-radius:50%;flex:none}.w.poster .ln .t{flex:1;font-weight:600}
+/* palettes + verdict */
+.pals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.pal{border:1px solid var(--line);border-radius:18px;overflow:hidden;cursor:pointer;background:none;color:inherit;font:inherit;text-align:left;padding:0}
+.pal[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.pal .sw{height:90px}.pal .t{padding:12px 14px}.pal p{margin:4px 0 0;font-size:14px;color:var(--mute)}
+.ask{list-style:none;padding:0;margin:0;display:grid;gap:10px}.ask li{border-left:3px solid var(--g2);padding:4px 0 4px 14px}
+.note{color:var(--mute);font-size:14px}
+@media(max-width:960px){.concept{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<div class="bar"><div class="wrap">
+  <b>Bảng màu</b><div class="seg" id="palbar"></div>
+  <b>Nền</b><div class="seg"><button class="plain" id="night" aria-pressed="false">Desktop tối</button><button class="plain" id="dim" aria-pressed="false">Widget mờ</button></div>
+</div></div>
+
+<section class="band"><div class="wrap">
+  <h1>What's up, bảng màu dịu mắt</h1>
+  <p class="lede">Bốn hướng nội dung widget, giờ dùng năm bảng màu gradient trầm, ít bão hoà, dịu mắt. Mỗi bảng có thêm bản tối riêng khi bật “Desktop tối”. Đổi bảng màu ở thanh trên cùng, mọi widget đổi theo. Gradient và MeshGradient đều vẽ được bằng SwiftUI có sẵn trong widget.</p>
+
+  <div id="concepts"></div>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap">
+  <h2 style="margin-bottom:14px">Năm bảng màu dịu mắt</h2>
+  <div class="pals" id="pals"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2 style="margin-bottom:12px">Đề xuất của tôi</h2>
+  <p style="max-width:75ch">Dùng bảng <b>Sương sớm</b>. Widget tin tức dùng hướng <b>C · Tin nhắn</b>: đúng tinh thần “What's up”, mỗi tin là một lời nhắn từ một người bạn, tin mới nhất nổi bật bằng bong bóng gradient. Từ vựng tách thành widget riêng theo hướng <b>D · Poster</b>. Widget cỡ nhỏ dùng hướng <b>A · Aurora</b> để đếm tin, có Peek ló lên từ mép dưới.</p>
+  <h2 style="margin:28px 0 12px">Cần bạn chốt</h2>
+  <ol class="ask">
+    <li>Hướng nào gần ý bạn nhất trong A, B, C, D? Có thể ghép như đề xuất ở trên.</li>
+    <li>Bảng màu nào: Sương sớm, Trà xanh, Oải hương, Hoàng hôn dịu hay Biển lặng?</li>
+    <li>Nếu vẫn chưa đúng ý: bạn có app hoặc ảnh tham khảo nào muốn widget giống không? Một ảnh chụp sẽ giúp tôi bắt đúng gu nhanh hơn nhiều.</li>
+  </ol>
+  <p class="note" style="margin-top:16px">Nội dung tin là mẫu. Khi widget ở chế độ mờ của macOS 27, gradient chuyển thành đơn sắc; bấm “Widget mờ” ở thanh trên để xem.</p>
+</div></section>
+
+<script>
+{
+const ITEMS=[
+ {k:'hermes',src:'Hermes',ini:'H',ti:'Build bản 1.4 xong rồi',su:'12 test đều qua, artifact ở ~/builds.',ago:'2 phút',read:false},
+ {k:'vocab',src:'Từ vựng',ini:'Từ',ti:'serendipity',su:'Sự tình cờ may mắn tìm ra điều hay.',ago:'43 phút',read:false,v:{ipa:'/ˌser.ənˈdɪp.ə.ti/',pos:'danh từ',def:'Sự tình cờ may mắn tìm ra điều hay.',ex:'Finding that café was pure serendipity.',syn:['chance','fluke','luck']}},
+ {k:'blog',src:'Blog',ini:'B',ti:'5 bài học khi để agent chạy ban đêm',su:'Bài 1.800 chữ, đọc khoảng 7 phút.',ago:'1 giờ',read:false},
+ {k:'cron',src:'Cron',ini:'C',ti:'Sao lưu Supabase xong',su:'214 MB, 3 bảng, mất 41 giây.',ago:'8 giờ',read:true},
+ {k:'hermes',src:'Hermes',ini:'H',ti:'Mac mini đã cập nhật macOS 27.2',su:'Mọi dịch vụ đã chạy lại.',ago:'hôm qua',read:true}];
+const N=ITEMS.filter(i=>!i.read).length;
+const PALS=[
+ ['mist','Sương sớm','#b8d4c8','#a9c1dc','#c7bfe0','Xanh lá xám sang xanh khói rồi tím nhạt, như buổi sáng có sương. Dịu nhất, hợp để widget nằm cả ngày trên desktop. Đề xuất.'],
+ ['matcha','Trà xanh','#d6e2bf','#a9c8a4','#7fae9f','Xanh trà sữa sang xanh rêu. Ấm, gần thiên nhiên, rất êm mắt.'],
+ ['lavender','Oải hương','#e3d9ef','#c5c3e6','#a9b8dc','Tím oải hương sang xanh phấn. Nhẹ nhàng, thư giãn.'],
+ ['dusty','Hoàng hôn dịu','#efcfd2','#d6c3dd','#b4c3dc','Hồng phấn sang tím khói rồi xanh xám. Mềm, có chút cảm xúc mà không chói.'],
+ ['ocean','Biển lặng','#c3dde3','#9fc1d4','#8aa6c6','Xanh nước biển nhạt sang xanh thép. Trầm, gọn, gần màu hệ thống nhất.']];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let gid=0;
+function peek(mode,cls='pk'){const id='pg'+(++gid),c='c'+gid;
+ const face=mode==='white'?'#fff':`url(#${id})`,ink=mode==='white'?'#1f2430':'var(--pk-ink)',line=mode==='white'?'rgba(255,255,255,.7)':'currentColor';
+ return `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--g1)"/><stop offset=".55" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g3)"/></linearGradient><clipPath id="${c}"><rect x="-2" y="-4" width="28" height="24"/></clipPath></defs><g clip-path="url(#${c})"><path d="M5 27v-7a7 7 0 0 1 14 0v7" fill="${face}" style="stroke:${ink}"/><path d="M8.4 16.8q1.1-1.5 2.2 0M13.4 16.8q1.1-1.5 2.2 0" style="stroke:${ink}"/></g><path d="M1.5 20h21" stroke="${line}" opacity=".5"/><path d="M2.2 20a1.3 1.3 0 0 1 2.6 0M19.2 20a1.3 1.3 0 0 1 2.6 0" fill="${face}" style="stroke:${ink}"/></svg>`}
+const hd=(mode)=>`<div class="hd">${peek(mode)}<b class="rd">What's up</b><span class="n">${N} mới</span></div>`;
+/* A */
+function aurora(size){const it=ITEMS[0];
+ if(size==='s')return `<div class="w s aur"><div class="hd"><b class="rd">What's up</b></div><div class="rd cnt">${N}</div><div style="font-size:12px;opacity:.85">tin mới đang chờ</div><div class="clamp2" style="font-weight:600;max-width:96px">${esc(it.ti)}</div>${peek('white','peekbig')}</div>`;
+ const heroH=`<div class="src">${esc(it.src)} · ${esc(it.ago)}</div><div class="rd big clamp2">${esc(it.ti)}</div><div class="su clamp${size==='m'?1:2}">${esc(it.su)}</div>`;
+ if(size==='m')return `<div class="w m aur">${hd('white')}${heroH}<div class="btns"><span class="pill p1">Đã đọc</span><span class="pill p2">Mở</span></div></div>`;
+ return `<div class="w l aur">${hd('white')}${heroH}<div class="btns" style="margin:4px 0 6px"><span class="pill p1">Đã đọc</span><span class="pill p2">Mở</span></div><div style="display:flex;flex-direction:column;gap:6px">${ITEMS.slice(1,5).map(i=>`<div class="fr ${i.read?'rd0':''}"><i></i><span class="t clamp1">${esc(i.ti)}</span><span class="meta">${esc(i.ago)}</span></div>`).join('')}</div></div>`}
+/* B */
+const tile=(it,big,st='')=>`<div class="tl g-${it.k}" style="${st}"><div class="src">${esc(it.src)} · ${esc(it.ago)}</div>${it.v?`<div class="rd" style="font-size:${big?24:19}px;line-height:1">${esc(it.ti)}</div><div style="font-size:11.5px;opacity:.85">${esc(it.v.ipa)}</div><div class="clamp2" style="font-size:12px">${esc(it.v.def)}</div>`:`<div class="${big?'rd big':'tt'} clamp${big?3:2}">${esc(it.ti)}</div>${big?`<div class="clamp2" style="opacity:.85;font-size:12px">${esc(it.su)}</div>`:''}`}${big?'<div class="btns"><span class="pill p1">Đã đọc</span></div>':''}</div>`;
+const count=(st='')=>`<div class="tl neutral" style="${st}">${peek('grad')}<div class="rd num grad-t">${N}</div><div style="font-size:12px;opacity:.65">tin mới</div></div>`;
+function tiles(size){const I=ITEMS;
+ if(size==='m')return `<div class="w m tiles"><div class="bento" style="grid-template-columns:1.35fr 1fr;grid-template-rows:1fr 1fr">${tile(I[0],true,'grid-row:span 2')}<div class="tl neutral" style="flex-direction:row;align-items:center;gap:8px">${peek('grad')}<div class="rd num grad-t" style="font-size:26px">${N}</div><div style="font-size:12px;opacity:.65">tin mới</div></div>${tile(I[2],false)}</div></div>`;
+ return `<div class="w l tiles"><div class="hd" style="padding:2px 4px 0">${peek('grad')}<b class="rd">What's up</b><span class="n grad-t" style="font-size:13px">${N} mới</span></div><div class="bento" style="grid-template-columns:1fr 1fr;grid-template-rows:1.3fr 1fr 1fr">${tile(I[0],true,'grid-column:span 2')}${tile(I[1],false,'grid-row:span 2')}${tile(I[2],false)}${tile(I[3],false)}</div></div>`}
+/* C */
+function msg(it,hot){const body=it.v?`<div class="who">${esc(it.src)}</div><div class="rd word ${hot?'':'grad-t'}">${esc(it.ti)}</div><div style="font-size:11.5px;opacity:.7">${esc(it.v.ipa)}</div>${hot?'':'<span class="chipx" style="background:linear-gradient(90deg,var(--g1),var(--g3));color:var(--ton)">Xem nghĩa</span>'}`
+ :`<div class="who">${esc(it.src)} · ${esc(it.ago)}</div><div class="tt clamp2">${esc(it.ti)}</div>${hot?`<div class="clamp1" style="opacity:.85;font-size:12px">${esc(it.su)}</div><span class="chipx">Đã đọc</span>`:''}`;
+ return `<div class="msg"><span class="av g-${it.k}">${esc(it.ini)}</span><div class="bub ${hot?'hot':''} ${it.read?'old':''}">${body}</div></div>`}
+function chat(size){const I=ITEMS;
+ if(size==='m')return `<div class="w m chat">${hd('grad')}<div class="msgs">${msg(I[0],true)}</div><div class="foot"><span>Còn ${N-1} tin mới: ${esc(I[1].src)}, ${esc(I[2].src)}</span><span class="pill" style="background:light-dark(#eef0f4,#2a2e38)">Xem tất cả</span></div></div>`;
+ return `<div class="w l chat">${hd('grad')}<div class="msgs">${msg(I[0],true)}${msg(I[1],false)}${msg(I[2],false)}${msg(I[3],false)}</div><div class="foot"><span>Peek đang canh tin cho bạn</span><span class="pill" style="background:light-dark(#eef0f4,#2a2e38);opacity:1">Đọc hết</span></div></div>`}
+/* D */
+function poster(size){const it=ITEMS[1],v=it.v;
+ const word=`<div class="lbl">Từ của giờ này · ${esc(v.pos)}</div><div class="rd word grad-t">${esc(it.ti)}</div><div class="ipa">${esc(v.ipa)}</div>`;
+ if(size==='m')return `<div class="w m poster">${word}<div class="def clamp2">${esc(v.def)}</div></div>`;
+ return `<div class="w l poster">${word}<div class="def">${esc(v.def)}</div><div class="ex">“${esc(v.ex)}”</div><div class="syn">${v.syn.map(s=>`<span>≈ ${esc(s)}</span>`).join('')}</div><div style="margin-top:auto">${[ITEMS[0],ITEMS[2],ITEMS[3]].map(i=>`<div class="ln"><i class="g-${i.k}"></i><span class="t clamp1">${esc(i.ti)}</span><span class="meta">${esc(i.ago)}</span></div>`).join('')}</div></div>`}
+const DIM={s:[170,170],m:[364,170],l:[364,382]};
+const CONCEPTS=[
+ {n:'A · Aurora',f:aurora,sizes:['s','m','l'],d:'Cả widget là một mảng màu chuyển sắc mềm như cực quang, chữ trắng. Tin mới nhất to và rõ; tin cũ nằm trên các dải kính mờ.',pro:['Đẹp nhất khi nhìn từ xa, giống widget Thời tiết, Nhạc của Apple','Peek mặt trắng nổi trên nền màu'],con:['Nền đậm nên chiếm nhiều chú ý trên desktop']},
+ {n:'B · Ô gradient',f:tiles,sizes:['m','l'],d:'Lưới bento trên nền trung tính, mỗi nguồn tin có một dải màu riêng lấy từ bảng màu. Nhìn là biết tin của ai.',pro:['Phân biệt nguồn tin nhanh nhất','Bố cục có nhịp, nhìn “có thiết kế”'],con:['Ít tin hơn danh sách']},
+ {n:'C · Tin nhắn',f:chat,sizes:['m','l'],d:'Mỗi tin là một lời nhắn từ một người bạn: avatar nguồn, bong bóng chat. Tin mới nhất là bong bóng gradient; từ vựng hiện chữ gradient với nút Xem nghĩa.',pro:['Đúng tinh thần “What\'s up” nhất','Đọc tự nhiên như đọc tin nhắn'],con:['Bong bóng tốn chỗ hơn dòng danh sách']},
+ {n:'D · Poster',f:poster,sizes:['m','l'],d:'Nền tối, một chữ thật to bằng gradient. Dành cho từ vựng, có thể là widget riêng “Từ của giờ này”; cỡ lớn thêm vài tin mới ở chân.',pro:['Từ vựng có sân khấu riêng, dễ nhớ','Rất nổi bật trên desktop'],con:['Hợp với một loại nội dung, không hợp làm widget tin chính']}];
+function render(){gid=0;const night=document.getElementById('night').getAttribute('aria-pressed')==='true',dim=document.getElementById('dim').getAttribute('aria-pressed')==='true';
+ document.getElementById('concepts').innerHTML=CONCEPTS.map(c=>`<div class="concept"><div><h2 style="font-size:26px">${c.n}</h2><p>${c.d}</p><ul>${c.pro.map(x=>`<li>${x}</li>`).join('')}${c.con.map(x=>`<li>Đổi lại: ${x.charAt(0).toLowerCase()+x.slice(1)}</li>`).join('')}</ul></div><div class="stage ${night?'night':''} ${dim?'dim':''}">${c.sizes.map(s=>`<div class="fitbox" data-w="${DIM[s][0]}" data-h="${DIM[s][1]}">${c.f(s)}</div>`).join('')}</div></div>`).join('');fit()}
+function fit(){document.querySelectorAll('.fitbox').forEach(b=>{const w=+b.dataset.w,h=+b.dataset.h,avail=b.parentElement.clientWidth-44;const k=Math.min(1,avail/w);b.style.width=w*k+'px';b.style.height=h*k+'px';b.firstElementChild.style.transform=`scale(${k})`})}
+function setPal(k){document.documentElement.dataset.pal=k;document.querySelectorAll('[data-pal]').forEach(b=>{if(b!==document.documentElement)b.setAttribute('aria-pressed',b.dataset.pal===k)})}
+document.getElementById('palbar').innerHTML=PALS.map(p=>`<button data-pal="${p[0]}"><i style="background:linear-gradient(90deg,${p[2]},${p[3]},${p[4]})"></i>${p[1]}</button>`).join('');
+document.getElementById('pals').innerHTML=PALS.map(p=>`<button class="pal" data-pal="${p[0]}"><div class="sw" style="background:radial-gradient(70% 90% at 0% 0%,${p[2]} 0,transparent 65%),radial-gradient(70% 90% at 100% 100%,${p[4]} 0,transparent 65%),${p[3]}"></div><div class="t"><h3>${p[1]}</h3><p>${p[5]}</p></div></button>`).join('');
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-pal]');if(b)setPal(b.dataset.pal)});
+['night','dim'].forEach(id=>document.getElementById(id).onclick=e=>{const b=e.currentTarget;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');render()});
+new ResizeObserver(fit).observe(document.body);
+setPal(new URLSearchParams(location.search).get('pal')||'mist');render();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# Follow-ups
+
+- Login Items name: confirm it shows "What's up" not OSWidget (from whats-up-redesign-p02-review, 2026-11-30) — part of the p09 MacBook pass
+- Popup countdown bar: TimelineView(.animation) redraws every frame for the 30 s popup; consider a lower-rate schedule; check CPU in the p09 MacBook pass (from whats-up-redesign-p04-review, 2026-11-30)
+- Vocab widget Peek pose follows the unread count of all items, not the vocab item (from whats-up-redesign-p07-review, 2026-11-30; minor, not fixed)
+- Offline Peek with badge: right end of the dashed arc slightly clipped at 18 pt (from whats-up-redesign-p03-review, 2026-11-30); judge in the p09 on-screen check
+- Relative times in the list follow the system locale (English "3 hours" on this Mac) while the demo is Vietnamese (from whats-up-redesign-p05-cook, 2026-11-30); judge in the p09 MacBook pass
+- When a new item arrives while the list is open, the previous newest item collapses (from whats-up-redesign-p05-review, 2026-11-30); judge in the p09 MacBook pass
+- Login Items shows "OSWidget" per sfltool dumpbtm (from whats-up-redesign-p09-acceptance, 2026-11-30); product rename is a non-goal of the plan; report to the operator
+- Backup of the pre-redesign app is in a session scratchpad under /private/tmp (cleared on reboot); path in plans/261130-1152-whats-up-redesign/reports/acceptance-261130-macbook-pass.md (from whats-up-redesign-p09-acceptance, 2026-11-30)
+- Popup CPU 51/31/16/13 % for the first seconds, then 0–6 % idle; countdown-bar cost not isolated (from whats-up-redesign-p09-acceptance, 2026-11-30)
+- Offline Peek with badge: the badge's clear ring erases the right end of the dashed arc (render evidence from whats-up-redesign-p09-selfcheck, 2026-11-30)
+- Widget accented/vibrant mode: the "Đã đọc" pill looks the same as "Xem chi tiết"; the ✓ on large-widget rows is faint (from whats-up-redesign-p09-selfcheck, 2026-11-30)
+- scripts/acceptance-menu-bar.sh criterion 6 is stale: vocab items now use their own view (word + summary, no title) (from whats-up-redesign-p09-selfcheck, 2026-11-30)
+- Self-check 853336f: acceptance-menu-bar.sh criterion 6 prompt is stale (vocab card shows the word); offline arc cut by the unread dot ring confirmed (small defect); CPU 8–17 % at 3–7 s after a state change, 0 after 15 s (inconclusive vs "idle within 2 s"); previous newest collapses and stays unread while the list is open (judged reasonable); criterion 4 (Wi-Fi off, second machine) not run.
+- Plan success criterion "Peek icon ... once per change, idle blink, none under Reduce Motion" left unticked in 8dbc627: idle blink, offline and attention states were only rendered offscreen, not watched on the menu bar; acceptance-menu-bar.sh criterion 4 (Wi-Fi off) not run.
+- Small items widget and vocab widgets checked by render only on this Mac, not on the desktop.
+- Large widget row age sits in a fixed 62 pt frame with 0.83 pt spare over "59 seconds"; remeasure if the row font or size changes.
+- VocabTests.audioThatDoesNotStartInTimeIsSpoken and Sync engine timing tests fail under very high load (load average ~94 on 2026-12-01 with parallel builds); pass on rerun. Consider an injected clock instead of wall-clock timeouts (from fu-p02 review and supervisor accept, 2026-12-01).
+- sfltool dumpbtm keeps the login item record Name "OSWidget" after the rename (URL and System Settings show What's up.app / "What's up"); may refresh after logout or restart; only resetbtm forces it (from fu-p01 cook, 2026-12-01). Backup of the pre-rename app: /private/tmp/claude-501/-Users-onedayin20902-personal-os-widget/23e809cb-6484-46f1-810a-79acf88372f6/scratchpad/backup/OSWidget.app (lost on reboot).
+- Monochrome widget style on a light background: "Đã đọc" cut-out label contrast 1.91:1 (title 2.36:1); readable but the faintest element; a design decision if it should change (from fu-p07 verify, 2026-12-01).

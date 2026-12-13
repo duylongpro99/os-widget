@@ -1,0 +1,2118 @@
+<!doctype html>
+<html lang="vi" class="pal-mist">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>What's up web app, prototype tương tác</title>
+<style>
+/* =====================================================================
+   DESIGN TOKENS
+   Palette stops are copied from apps/macos/OSWidgetKit/Sources/OSWidgetKit/Theme/Palette.swift.
+   ===================================================================== */
+@property --a1 { syntax: '<color>'; inherits: true; initial-value: #b8d4c8; }
+@property --a2 { syntax: '<color>'; inherits: true; initial-value: #a9c1dc; }
+@property --a3 { syntax: '<color>'; inherits: true; initial-value: #c7bfe0; }
+:root {
+  /* spacing */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
+  /* radius */
+  --r-s: 8px; --r-m: 12px; --r-l: 18px; --r-xl: 24px; --r-pill: 999px;
+  /* type: system fonts only */
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
+  --font-round: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-xs: 12.5px; --fs-s: 14px; --fs-m: 16px; --fs-l: 19px; --fs-xl: 26px; --fs-xxl: clamp(28px, 5vw, 42px); --fs-word: clamp(34px, 6vw, 44px);
+  --lh: 1.5;
+  /* motion: durations */
+  --dur-instant: 120ms; --dur-xs: 150ms; --dur-s: 220ms; --dur-m: 320ms; --dur-l: 400ms;
+  --dur-count: 600ms; --dur-flight: 420ms; --dur-peek: 1200ms; --dur-palette: 2400ms;
+  /* motion: easing */
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in-out: cubic-bezier(.45, 0, .25, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --ease-peek: cubic-bezier(.34, 1.36, .64, 1);
+}
+.pal-mist     { --l1:#b8d4c8; --l2:#a9c1dc; --l3:#c7bfe0; --d1:#3d5a52; --d2:#3b5170; --d3:#4f4870; }
+.pal-matcha   { --l1:#d6e2bf; --l2:#a9c8a4; --l3:#7fae9f; --d1:#4a5a3c; --d2:#3c5c4a; --d3:#2f5752; }
+.pal-ocean    { --l1:#c3dde3; --l2:#9fc1d4; --l3:#8aa6c6; --d1:#2f5560; --d2:#2f4c66; --d3:#33456a; }
+.pal-dusty    { --l1:#efcfd2; --l2:#d6c3dd; --l3:#b4c3dc; --d1:#6a4a55; --d2:#574a66; --d3:#3f5068; }
+.pal-lavender { --l1:#e3d9ef; --l2:#c5c3e6; --l3:#a9b8dc; --d1:#4d4366; --d2:#424a6e; --d3:#384f6c; }
+html {
+  --a1: var(--l1); --a2: var(--l2); --a3: var(--l3);
+  --ink: #1f2430; --mute: #464b58; --base: #ffffff;
+  --surf: rgba(255,255,255,.86); --surf-2: rgba(255,255,255,.66); --surf-solid: #ffffff;
+  --line: rgba(31,36,48,.13); --line-strong: rgba(31,36,48,.28);
+  --hover: rgba(31,36,48,.06); --press: rgba(31,36,48,.11);
+  --focus: #1f2430; --focus-halo: rgba(255,255,255,.9);
+  --ok: #1f6b47; --ok-bg: #e3f3ea; --err: #a1202e; --err-bg: #fbe8ea; --warn: #8a4f00; --warn-bg: #fdf0dc;
+  --shadow-1: 0 1px 2px rgba(15,20,40,.06), 0 4px 14px rgba(15,20,40,.07);
+  --shadow-2: 0 12px 34px rgba(15,20,40,.16);
+  --peek-fill: #ffffff;
+  transition: --a1 var(--dur-palette) var(--ease-in-out), --a2 var(--dur-palette) var(--ease-in-out), --a3 var(--dur-palette) var(--ease-in-out);
+}
+html.dark {
+  --a1: var(--d1); --a2: var(--d2); --a3: var(--d3);
+  --ink: #eef0f4; --mute: #bcc1cc; --base: #10131a;
+  --surf: rgba(20,23,31,.86); --surf-2: rgba(20,23,31,.62); --surf-solid: #161a22;
+  --line: rgba(238,240,244,.13); --line-strong: rgba(238,240,244,.3);
+  --hover: rgba(238,240,244,.07); --press: rgba(238,240,244,.13);
+  --focus: #eef0f4; --focus-halo: rgba(0,0,0,.7);
+  --ok: #9fdcbc; --ok-bg: #173327; --err: #ffb4bb; --err-bg: #3b1a20; --warn: #f2c47b; --warn-bg: #3a2c12;
+  --shadow-1: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
+  --shadow-2: 0 12px 34px rgba(0,0,0,.45);
+  --peek-fill: #1b1f28;
+  color-scheme: dark;
+}
+html:not(.dark) { color-scheme: light; }
+
+/* =====================================================================
+   BASE
+   ===================================================================== */
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+body {
+  margin: 0; color: var(--ink); font: var(--fs-m)/var(--lh) var(--font); overflow-x: clip; min-height: 100vh;
+  background:
+    radial-gradient(60% 50% at 0% 0%, color-mix(in srgb, var(--a1) 75%, transparent) 0, transparent 70%),
+    radial-gradient(55% 55% at 100% 8%, color-mix(in srgb, var(--a2) 55%, transparent) 0, transparent 70%),
+    radial-gradient(70% 60% at 85% 100%, color-mix(in srgb, var(--a3) 65%, transparent) 0, transparent 72%),
+    color-mix(in srgb, var(--a2) 18%, var(--base));
+  background-attachment: fixed;
+}
+h1, h2, h3, h4 { font-family: var(--font-round); font-weight: 700; letter-spacing: -.012em; line-height: 1.15; margin: 0; }
+h1 { font-size: var(--fs-xxl); } h2 { font-size: var(--fs-xl); } h3 { font-size: var(--fs-l); } h4 { font-size: var(--fs-m); }
+p { margin: 0; }
+a { color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.mute { color: var(--mute); }
+.small { font-size: var(--fs-s); } .xs { font-size: var(--fs-xs); }
+.round { font-family: var(--font-round); font-weight: 700; }
+.sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.row.nowrap { flex-wrap: nowrap; }
+.sp { flex: 1; }
+.stack { display: flex; flex-direction: column; gap: var(--sp-3); }
+[hidden] { display: none !important; }
+:focus { outline: none; }
+:focus-visible, .is-focus {
+  outline: 2.5px solid var(--focus) !important; outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--focus-halo);
+}
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 max(16px, 4vw); }
+
+/* =====================================================================
+   DEMO CONTROL BAR (prototype only, not part of the product)
+   ===================================================================== */
+.demo {
+  position: sticky; top: 0; z-index: 60; font-size: var(--fs-xs);
+  background: color-mix(in srgb, var(--base) 92%, transparent); backdrop-filter: blur(14px);
+  border-bottom: 1px dashed var(--line-strong);
+}
+.demo .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding-top: 6px; padding-bottom: 6px; }
+.demo b { font-weight: 700; letter-spacing: .02em; text-transform: uppercase; font-size: 11px; color: var(--mute); }
+.demo label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.demo select, .demo .dbtn {
+  min-height: 30px; padding: 3px 8px; border-radius: var(--r-s); border: 1px solid var(--line-strong);
+  background: var(--surf-solid); font-size: var(--fs-xs); cursor: pointer;
+}
+.demo .dbtn[aria-pressed="true"] { background: var(--ink); color: var(--base); border-color: var(--ink); }
+.demo nav { display: flex; flex-wrap: wrap; gap: 4px; }
+.demo nav a { text-decoration: none; padding: 4px 9px; border-radius: var(--r-pill); border: 1px solid var(--line); white-space: nowrap; }
+.demo nav a[aria-current="page"] { background: var(--ink); color: var(--base); border-color: var(--ink); }
+.demo .toggle-demo { margin-left: auto; }
+.demo.collapsed .opt { display: none; }
+
+/* =====================================================================
+   APP CHROME: top bar (component 2)
+   ===================================================================== */
+.topbar { position: sticky; top: var(--demo-h, 0px); z-index: 40; }
+.topbar .inner {
+  display: flex; align-items: center; gap: var(--sp-3); padding: 10px max(16px, 4vw);
+  background: color-mix(in srgb, var(--base) 55%, transparent); backdrop-filter: blur(18px) saturate(1.3);
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: var(--sp-2); text-decoration: none; font-family: var(--font-round); font-weight: 700; font-size: 18px; white-space: nowrap; }
+.brand .peek { width: 30px; height: 26px; }
+.topnav { display: flex; gap: 4px; flex-wrap: wrap; }
+.topnav a { text-decoration: none; padding: 6px 12px; border-radius: var(--r-pill); font-size: var(--fs-s); font-weight: 600; white-space: nowrap; transition: background var(--dur-xs) var(--ease-out); }
+.topnav a:hover, .topnav a.is-hover { background: var(--hover); }
+.topnav a[aria-current="page"] { background: var(--surf); box-shadow: var(--shadow-1); }
+.user { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
+.avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none; font: 700 13px var(--font-round); background: linear-gradient(135deg, var(--a1), var(--a3)); color: #1f2430; }
+.user .email { font-size: var(--fs-s); max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) { .user .email { display: none; } .topbar .inner { flex-wrap: wrap; } .topnav { order: 3; width: 100%; } }
+
+/* =====================================================================
+   BUTTONS, FIELDS, SWITCH
+   ===================================================================== */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 16px;
+  border-radius: var(--r-pill); border: 1px solid transparent; font-weight: 600; font-size: var(--fs-s); cursor: pointer; white-space: nowrap;
+  background: var(--ink); color: var(--base); transition: transform var(--dur-xs) var(--ease-out), background var(--dur-xs) var(--ease-out), opacity var(--dur-xs);
+}
+a.btn { text-decoration: none; }
+.btn:hover, .btn.is-hover { background: color-mix(in srgb, var(--ink) 86%, var(--a3)); }
+.btn:active { transform: scale(.97); }
+.btn.ghost { background: transparent; color: var(--ink); border-color: var(--line-strong); }
+.btn.ghost:hover, .btn.ghost.is-hover { background: var(--hover); }
+.btn.soft { background: var(--hover); color: var(--ink); }
+.btn.soft:hover, .btn.soft.is-hover { background: var(--press); }
+.btn.danger { background: var(--err); color: var(--base); }
+.btn.sm { min-height: 32px; padding: 4px 12px; font-size: var(--fs-xs); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; transform: none; }
+.btn .ico { width: 16px; height: 16px; }
+.ico { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.iconbtn { width: 40px; height: 40px; border-radius: 50%; display: inline-grid; place-items: center; border: 0; background: var(--hover); cursor: pointer; flex: none; transition: background var(--dur-xs); }
+.iconbtn:hover, .iconbtn.is-hover { background: var(--press); }
+.iconbtn:disabled { opacity: .4; cursor: not-allowed; }
+.iconbtn .ico { width: 18px; height: 18px; }
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > span { font-size: var(--fs-s); font-weight: 600; }
+.input, textarea.input, select.input {
+  width: 100%; min-height: 42px; padding: 9px 12px; border-radius: var(--r-m); border: 1px solid var(--line-strong);
+  background: var(--surf-solid); transition: border-color var(--dur-xs), box-shadow var(--dur-xs);
+}
+.input:hover, .input.is-hover { border-color: color-mix(in srgb, var(--ink) 55%, transparent); }
+.input:disabled { opacity: .5; cursor: not-allowed; }
+.input[aria-invalid="true"] { border-color: var(--err); }
+textarea.input { min-height: 140px; resize: vertical; font-family: var(--font-mono); font-size: var(--fs-s); line-height: 1.45; }
+.search { position: relative; }
+.search .ico { position: absolute; left: 12px; top: 50%; translate: 0 -50%; width: 16px; height: 16px; opacity: .65; pointer-events: none; }
+.search .input { padding-left: 36px; }
+
+/* switch */
+.switch { position: relative; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch .track {
+  width: 46px; height: 28px; border-radius: 14px; flex: none; position: relative;
+  background: color-mix(in srgb, var(--ink) 22%, transparent); transition: background var(--dur-s) var(--ease-out);
+}
+.switch .track::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--surf-solid);
+  box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform var(--dur-s) var(--ease-out);
+}
+.switch input:checked + .track { background: var(--ink); }
+.switch input:checked + .track::after { transform: translateX(18px); background: var(--base); }
+.switch:hover .track, .switch.is-hover .track { box-shadow: 0 0 0 4px var(--hover); }
+.switch input:focus-visible + .track, .switch.is-focus .track { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+.switch.is-focus { outline: none !important; box-shadow: none; }
+.switch input:disabled + .track { opacity: .4; }
+.switch:has(input:disabled) { cursor: not-allowed; }
+
+/* chips (radio-like) */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px; border-radius: var(--r-pill);
+  border: 1px solid var(--line-strong); background: var(--surf-2); cursor: pointer; font-size: var(--fs-s); font-weight: 600; white-space: nowrap;
+  transition: background var(--dur-xs), border-color var(--dur-xs), color var(--dur-xs);
+}
+.chip:hover, .chip.is-hover { background: var(--hover); }
+.chip[aria-checked="true"], .chip[aria-pressed="true"] { background: var(--ink); color: var(--base); border-color: var(--ink); }
+.chip:disabled { opacity: .45; cursor: not-allowed; }
+
+/* =====================================================================
+   SURFACES
+   ===================================================================== */
+.panel { background: var(--surf); backdrop-filter: blur(20px) saturate(1.3); border: 1px solid color-mix(in srgb, #fff 30%, transparent); border-radius: var(--r-xl); box-shadow: var(--shadow-1); padding: var(--sp-5); }
+html.dark .panel { border-color: var(--line); }
+.panel > header { display: flex; align-items: flex-start; gap: var(--sp-3); margin-bottom: var(--sp-4); flex-wrap: wrap; }
+.panel > header .desc { color: var(--mute); font-size: var(--fs-s); margin-top: 2px; }
+@media (max-width: 520px) { .panel { padding: var(--sp-4); border-radius: var(--r-l); } }
+.badge { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-xs); font-weight: 600; padding: 2px 9px; border-radius: var(--r-pill); background: var(--hover); white-space: nowrap; }
+.badge.ok { background: var(--ok-bg); color: var(--ok); } .badge.err { background: var(--err-bg); color: var(--err); } .badge.warn { background: var(--warn-bg); color: var(--warn); }
+.badge.draft { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.kbd { font: 600 11px var(--font-mono); padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line-strong); }
+hr.sep { border: 0; border-top: 1px solid var(--line); margin: var(--sp-4) 0; }
+
+/* =====================================================================
+   SAVE STATUS (principle 1)
+   ===================================================================== */
+.save { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 600; min-height: 22px; color: var(--mute); }
+.save[data-s="idle"] { visibility: hidden; }
+.save .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent); border-top-color: var(--ink); animation: spin .8s linear infinite; }
+.save[data-s="saved"] { color: var(--ok); animation: fade-late 1.8s var(--ease-out) forwards; }
+.save[data-s="saved"] svg path { stroke-dasharray: 20; stroke-dashoffset: 20; animation: draw var(--dur-s) var(--ease-out) forwards; }
+.save[data-s="error"] { color: var(--err); }
+.save .retry { font-weight: 700; text-decoration: underline; background: none; border: 0; padding: 2px 4px; cursor: pointer; color: inherit; border-radius: 4px; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes fade-late { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.errline { display: flex; gap: 8px; align-items: flex-start; padding: 8px 12px; border-radius: var(--r-m); background: var(--err-bg); color: var(--err); font-size: var(--fs-s); margin-top: 8px; animation: fade-in var(--dur-s) var(--ease-out); }
+.errline .btn { margin-left: auto; }
+@keyframes fade-in { from { opacity: 0; } }
+.reverted { animation: revert-flash var(--dur-l) var(--ease-out); }
+@keyframes revert-flash { from { background-color: var(--err-bg); } }
+
+/* =====================================================================
+   TOAST + BANNER (component 3)
+   ===================================================================== */
+.toasts { position: fixed; z-index: 80; left: 50%; bottom: 20px; translate: -50% 0; display: flex; flex-direction: column; gap: 8px; align-items: center; width: min(460px, calc(100vw - 24px)); pointer-events: none; }
+.toast {
+  pointer-events: auto; display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px 10px 16px; border-radius: var(--r-l);
+  background: var(--ink); color: var(--base); box-shadow: var(--shadow-2); font-size: var(--fs-s);
+  animation: toast-in var(--dur-s) var(--ease-out);
+}
+.toast.out { animation: toast-out var(--dur-xs) var(--ease-in) forwards; }
+.toast .btn { background: var(--base); color: var(--ink); margin-left: auto; }
+.toast .bar { position: absolute; left: 16px; right: 16px; bottom: 4px; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--base) 35%, transparent); transform-origin: left; }
+.toast.err { background: var(--err); }
+.toast { position: relative; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(8px); } }
+.banner {
+  display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; padding: 10px max(16px, 4vw); font-size: var(--fs-s);
+  background: var(--err-bg); color: var(--err); border-bottom: 1px solid color-mix(in srgb, var(--err) 30%, transparent);
+  animation: banner-in var(--dur-m) var(--ease-out);
+}
+.banner.warn { background: var(--warn-bg); color: var(--warn); }
+.banner .peek { width: 30px; height: 26px; color: currentColor; }
+.banner .btn { background: currentColor; }
+.banner .btn span { color: var(--base); }
+@keyframes banner-in { from { opacity: 0; transform: translateY(-100%); } }
+
+/* =====================================================================
+   PEEK (shared character)
+   ===================================================================== */
+.peek { display: inline-block; color: var(--ink); overflow: visible; flex: none; width: 44px; height: 37px; }
+.peek .pk-head { transition: transform var(--dur-m) var(--ease-out); transform-box: view-box; }
+.peek .pk-eyes > *, .peek .pk-mark > * { opacity: 0; transition: opacity var(--dur-xs); }
+.peek[data-state="idle"]      .e-open, .peek[data-state="unread"] .e-side, .peek[data-state="new"] .e-wide,
+.peek[data-state="quiet"]     .e-closed, .peek[data-state="offline"] .e-dash, .peek[data-state="attention"] .e-wide { opacity: 1; }
+.peek[data-state="new"] .m-spark, .peek[data-state="unread"] .m-dot, .peek[data-state="quiet"] .m-z,
+.peek[data-state="offline"] .m-off, .peek[data-state="attention"] .m-bang { opacity: 1; }
+.peek[data-state="new"] .pk-head       { transform: translateY(-3px); }
+.peek[data-state="quiet"] .pk-head     { transform: translateY(6px); }
+.peek[data-state="offline"] .pk-head   { transform: translateY(8px); }
+.peek[data-state="offline"] .pk-line   { stroke-dasharray: 3 4; }
+.peek[data-state="attention"] .pk-head { transform: translateY(-2px); }
+.peek .pk-eyes { transform-box: fill-box; transform-origin: center; }
+.peek.blink .pk-eyes { animation: blink 180ms var(--ease-in-out); }
+@keyframes blink { 50% { transform: scaleY(.1); } }
+.peek.anim-new .pk-head       { animation: pk-pop var(--dur-peek) var(--ease-peek); }
+.peek.anim-attention .pk-head { animation: pk-nudge 700ms var(--ease-in-out); }
+.peek.anim-quiet .pk-head     { animation: pk-sink 900ms var(--ease-in-out); }
+.peek.anim-offline .pk-head   { animation: pk-sink 900ms var(--ease-in-out); }
+.peek.anim-unread .pk-eyes    { animation: pk-look 800ms var(--ease-in-out); }
+.peek.anim-idle .pk-head      { animation: pk-rise 600ms var(--ease-out); }
+@keyframes pk-pop { 0% { transform: translateY(14px); } 55% { transform: translateY(-6px); } 100% { transform: translateY(-3px); } }
+@keyframes pk-nudge { 0%, 100% { transform: translateY(-2px) rotate(0); } 25% { transform: translateY(-2px) rotate(-5deg); } 60% { transform: translateY(-2px) rotate(4deg); } }
+@keyframes pk-sink { from { transform: translateY(-2px); } }
+@keyframes pk-look { 0% { transform: translateX(-2px); } 100% { transform: translateX(0); } }
+@keyframes pk-rise { from { transform: translateY(6px); } }
+
+/* =====================================================================
+   PREVIEW CARD (component 4)
+   ===================================================================== */
+.pv { position: relative; border-radius: var(--r-xl); overflow: hidden; color: var(--ink); background: var(--surf); box-shadow: var(--shadow-2); border: 1px solid color-mix(in srgb, #fff 35%, transparent); transition: filter var(--dur-l) var(--ease-out), opacity var(--dur-l) var(--ease-out); }
+html.dark .pv { border-color: var(--line); }
+.pv .cap { position: relative; padding: 14px 18px 18px; background: radial-gradient(80% 120% at 0% 0%, var(--a1) 0, transparent 65%), radial-gradient(80% 140% at 100% 100%, var(--a3) 0, transparent 65%), color-mix(in srgb, var(--a2) 60%, var(--base)); }
+.pv .meta { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xs); font-weight: 600; }
+.pv .meta .peek { width: 26px; height: 22px; }
+.pv .layers { display: grid; }
+.pv .layer { grid-area: 1 / 1; }
+.pv .layer.in { animation: pv-in var(--dur-m) var(--ease-in-out) both; }
+.pv .layer.out { animation: pv-out var(--dur-m) var(--ease-in-out) both; pointer-events: none; }
+@keyframes pv-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes pv-out { to { opacity: 0; transform: translateY(-6px); } }
+.pv .word { font: 700 var(--fs-word)/1.05 var(--font-round); letter-spacing: -.02em; margin-top: 10px; overflow-wrap: anywhere; }
+.pv .ipa { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 15px; }
+.pv .ipa .iconbtn { width: 34px; height: 34px; background: color-mix(in srgb, var(--base) 45%, transparent); }
+.pv .gloss { font-size: var(--fs-l); font-weight: 600; margin-top: 8px; }
+.pv .bd { padding: 14px 18px 8px; font-size: 15px; }
+.pv .lb { font-size: var(--fs-xs); font-weight: 700; color: var(--mute); margin-bottom: 2px; }
+.pv .ex { font-style: italic; border-left: 2px solid color-mix(in srgb, var(--a3) 70%, var(--ink)); padding-left: 10px; margin: 4px 0 12px; }
+.pv .orig { font-size: var(--fs-xs); color: var(--mute); margin-top: 2px; font-style: normal; }
+.pv .ft { display: flex; align-items: center; gap: 8px; padding: 10px 14px 14px; border-top: 1px solid var(--line); font-size: var(--fs-xs); flex-wrap: wrap; }
+.pv .attrib { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); }
+.pv .gmark { font: 700 11px var(--font); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line-strong); }
+.pv.paused { filter: grayscale(.85); }
+.pv.paused .cap, .pv.paused .bd { opacity: .55; }
+.pv .pause-note { position: absolute; inset: auto 12px 58px 12px; display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: var(--r-m); background: var(--surf-solid); box-shadow: var(--shadow-1); font-size: var(--fs-s); animation: fade-in var(--dur-m); }
+.pv .pause-note .peek { width: 34px; height: 28px; }
+.pv-note { font-size: var(--fs-xs); color: var(--mute); padding: 0 4px; }
+.pv.glow { animation: glow 900ms var(--ease-out); }
+@keyframes glow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--a3) 90%, transparent), var(--shadow-2); } 40% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--a3) 40%, transparent), var(--shadow-2); } 100% { box-shadow: 0 0 0 16px transparent, var(--shadow-2); } }
+
+/* skeleton (loading) */
+.sk { border-radius: 8px; background: color-mix(in srgb, var(--ink) 10%, transparent); animation: sk-pulse 1.4s var(--ease-in-out) infinite; }
+@keyframes sk-pulse { 50% { opacity: .5; } }
+.sk.l1 { height: 12px; width: 40%; } .sk.l2 { height: 40px; width: 70%; margin-top: 12px; } .sk.l3 { height: 14px; width: 90%; margin-top: 10px; } .sk.l4 { height: 14px; width: 60%; margin-top: 8px; }
+
+/* empty state */
+.empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: var(--sp-5) var(--sp-4); color: var(--mute); }
+.empty .peek { width: 64px; height: 54px; color: var(--ink); }
+.empty b { color: var(--ink); font-size: var(--fs-m); }
+
+/* =====================================================================
+   PAGE: login
+   ===================================================================== */
+.login { min-height: calc(100vh - var(--demo-h, 0px)); display: grid; place-items: center; padding: var(--sp-6) var(--sp-4); }
+.login .card { width: min(440px, 100%); text-align: center; padding: var(--sp-6) var(--sp-5); }
+.login .peek { width: 110px; height: 92px; }
+.login h1 { margin-top: var(--sp-3); }
+.login .slot-name { font-size: var(--fs-xs); color: var(--mute); margin-top: var(--sp-5); }
+.clerk { margin-top: var(--sp-5); border-radius: var(--r-l); padding: var(--sp-4); background: var(--surf-solid); border: 1px solid var(--line); text-align: left; }
+.clerk .gbtn { width: 100%; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: var(--r-m); border: 1px solid var(--line-strong); background: var(--surf-solid); font-weight: 600; cursor: pointer; transition: background var(--dur-xs); }
+.clerk .gbtn:hover, .clerk .gbtn.is-hover { background: var(--hover); }
+.clerk .gbtn:disabled { opacity: .5; cursor: not-allowed; }
+.clerk .gbtn svg { width: 18px; height: 18px; }
+.clerk .by { display: block; text-align: center; margin-top: 10px; font-size: 11.5px; color: var(--mute); }
+
+/* =====================================================================
+   PAGE: my page
+   ===================================================================== */
+.page { padding: var(--sp-5) 0 var(--sp-7); }
+.hello { display: flex; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-5); flex-wrap: wrap; }
+.hello .peek { width: 64px; height: 54px; }
+.hello .live { color: var(--mute); margin-top: 4px; max-width: 62ch; }
+.hello .live b { color: var(--ink); }
+.me-grid { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: var(--sp-5); align-items: start; }
+.me-grid .left { position: sticky; top: calc(var(--demo-h, 0px) + 76px); display: flex; flex-direction: column; gap: var(--sp-4); }
+.me-grid .right { display: flex; flex-direction: column; gap: var(--sp-4); }
+@media (max-width: 900px) { .me-grid { grid-template-columns: minmax(0, 1fr); } .me-grid .left { position: static; } }
+.sendrow { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-4); }
+.sendrow .txt { flex: 1; } .sendrow .txt b { display: block; }
+
+/* interval */
+.iv-num { font: 700 34px/1 var(--font-round); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.iv-say { font-size: var(--fs-m); margin-top: 4px; }
+.iv-say b { font-variant-numeric: tabular-nums; }
+input[type=range].slider { width: 100%; accent-color: var(--ink); height: 32px; margin: var(--sp-3) 0 var(--sp-2); cursor: pointer; }
+input[type=range].slider:disabled { opacity: .45; cursor: not-allowed; }
+.ticks { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--mute); margin-top: -4px; }
+
+/* language radio list */
+.langs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; }
+.lang { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-m); border: 1px solid var(--line-strong); background: var(--surf-2); cursor: pointer; transition: background var(--dur-xs), border-color var(--dur-xs); text-align: left; }
+.lang:hover, .lang.is-hover { background: var(--hover); }
+.lang[aria-checked="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: var(--surf-solid); }
+.lang .dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-strong); flex: none; margin-top: 2px; display: grid; place-items: center; }
+.lang[aria-checked="true"] .dot { border-color: var(--ink); }
+.lang[aria-checked="true"] .dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+.lang b { display: block; font-size: var(--fs-s); } .lang span { font-size: var(--fs-xs); color: var(--mute); }
+.lang:disabled { opacity: .45; cursor: not-allowed; }
+
+/* pack cards (component 8) */
+.packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: var(--sp-3); }
+.pack { position: relative; border-radius: var(--r-l); border: 1px solid var(--line-strong); background: var(--surf-2); padding: var(--sp-4); display: flex; flex-direction: column; gap: 10px; transition: background var(--dur-l) var(--ease-out), border-color var(--dur-l), box-shadow var(--dur-l); overflow: hidden; }
+.pack::before { content: ""; position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity var(--dur-l) var(--ease-out);
+  background: radial-gradient(90% 80% at 0% 0%, color-mix(in srgb, var(--a1) 80%, transparent), transparent 70%), radial-gradient(90% 90% at 100% 100%, color-mix(in srgb, var(--a3) 70%, transparent), transparent 70%); }
+.pack > * { position: relative; }
+.pack.on { border-color: color-mix(in srgb, var(--ink) 40%, transparent); background: var(--surf-solid); box-shadow: var(--shadow-1); }
+.pack.on::before { opacity: 1; }
+.pack:hover, .pack.is-hover { border-color: color-mix(in srgb, var(--ink) 50%, transparent); }
+.pack.lit { animation: lit 700ms var(--ease-out); }
+@keyframes lit { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--a3) 90%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+.pack .ph { display: flex; align-items: flex-start; gap: 10px; }
+.pack .ph h4 { flex: 1; }
+.pack .flag { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font: 700 13px var(--font-round); background: color-mix(in srgb, var(--a2) 55%, var(--base)); flex: none; text-transform: uppercase; }
+.pack .access { position: absolute; top: 0; right: 0; }
+.pack .langline { font-size: var(--fs-xs); color: var(--mute); }
+.pack .num { font: 700 22px var(--font-round); font-variant-numeric: tabular-nums; }
+.pack .more { font-size: var(--fs-xs); }
+.pack details summary { cursor: pointer; font-weight: 600; font-size: var(--fs-xs); border-radius: 6px; padding: 2px 0; list-style: none; display: inline-flex; gap: 4px; align-items: center; }
+.pack details summary::-webkit-details-marker { display: none; }
+.pack details summary::before { content: "›"; display: inline-block; transition: transform var(--dur-xs); }
+.pack details[open] summary::before { transform: rotate(90deg); }
+.pack details ul { margin: 6px 0 0; padding-left: 1.1em; color: var(--mute); }
+.pack .slot-access { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.pack.disabled { opacity: .55; }
+.queue { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: var(--r-pill); background: var(--surf-solid); box-shadow: var(--shadow-1); font-size: var(--fs-s); }
+.queue b { font-variant-numeric: tabular-nums; font-family: var(--font-round); }
+.queue.bump { animation: bump 500ms var(--ease-out); }
+@keyframes bump { 30% { transform: scale(1.08); } }
+
+/* word lists (components 9 and 10) */
+.wlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.wrow { display: flex; align-items: center; gap: var(--sp-3); padding: 10px 12px; border-radius: var(--r-m); background: var(--surf-2); border: 1px solid transparent; transition: background var(--dur-xs), opacity var(--dur-s), border-color var(--dur-xs); }
+.wrow:hover, .wrow.is-hover { background: var(--surf-solid); border-color: var(--line); }
+.wrow .w { flex: 1; min-width: 0; }
+.wrow .w b { font: 700 var(--fs-m) var(--font-round); }
+.wrow .w .g { font-size: var(--fs-s); color: var(--mute); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wrow .t { font-size: var(--fs-xs); color: var(--mute); white-space: nowrap; }
+.wrow.leaving { opacity: 0; }
+.wrow.arriving { animation: arrive var(--dur-m) var(--ease-out); }
+@keyframes arrive { from { opacity: 0; transform: translateY(-8px); background: color-mix(in srgb, var(--a3) 50%, transparent); } }
+.collapse { overflow: hidden; transition: height var(--dur-s) var(--ease-out), opacity var(--dur-s), margin var(--dur-s), padding var(--dur-s); }
+.flyer { position: fixed; z-index: 90; pointer-events: none; margin: 0; box-shadow: var(--shadow-2); background: var(--surf-solid) !important; border-radius: var(--r-m); transition: transform var(--dur-flight) var(--ease-in-out), opacity var(--dur-flight) var(--ease-in); }
+.list-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); }
+@media (max-width: 1080px) { .list-cols { grid-template-columns: 1fr; } }
+.count-pill { font: 700 var(--fs-xs) var(--font); padding: 1px 8px; border-radius: var(--r-pill); background: var(--hover); font-variant-numeric: tabular-nums; }
+
+/* devices (component 11) */
+.dev { display: flex; align-items: center; gap: var(--sp-3); padding: 12px; border-radius: var(--r-m); background: var(--surf-2); flex-wrap: wrap; }
+.dev .mac { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--a2) 50%, var(--base)); flex: none; }
+.dev .mac .ico { width: 22px; height: 22px; }
+.dev .info { flex: 1; min-width: 160px; }
+.dev .info b { display: block; }
+.dev .info span { font-size: var(--fs-xs); color: var(--mute); }
+.dev .online { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; margin-right: 4px; }
+.confirm-inline { flex-basis: 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: var(--r-m); background: var(--warn-bg); color: var(--warn); font-size: var(--fs-s); animation: expand var(--dur-s) var(--ease-out); }
+.confirm-inline .sp { min-width: 8px; }
+@keyframes expand { from { opacity: 0; transform: translateY(-4px); } }
+
+/* =====================================================================
+   PAGE: link a Mac (component 12)
+   ===================================================================== */
+.link-wrap { min-height: calc(100vh - var(--demo-h, 0px) - 60px); display: grid; place-items: center; padding: var(--sp-6) var(--sp-4); }
+.link-card { width: min(560px, 100%); padding: var(--sp-6) var(--sp-5); }
+.steps { display: flex; gap: 6px; margin-bottom: var(--sp-5); list-style: none; padding: 0; }
+.steps li { flex: 1; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-xs); color: var(--mute); }
+.steps li::before { content: ""; height: 4px; border-radius: 2px; background: var(--line-strong); transition: background var(--dur-m); }
+.steps li.done::before, .steps li.cur::before { background: var(--ink); }
+.steps li.cur { color: var(--ink); font-weight: 700; }
+.link-stage { position: relative; height: 150px; margin: var(--sp-4) 0; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 var(--sp-3); }
+.link-stage .web, .link-stage .macbook { width: 120px; height: 92px; }
+.link-stage .peek-big { position: absolute; left: 50%; translate: -50% 0; bottom: 6px; width: 84px; height: 70px; }
+.link-stage .token { position: absolute; left: 70px; bottom: 50px; width: 28px; height: 20px; border-radius: 5px; background: linear-gradient(135deg, var(--a1), var(--a3)); box-shadow: var(--shadow-1); opacity: 0; }
+.link-stage.fly .token { animation: token-fly 900ms var(--ease-in-out) 250ms both; }
+@keyframes token-fly { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 15% { opacity: 1; } 50% { transform: translate(calc((var(--fly-w) - 140px) / 2), -60px) scale(1); } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--fly-w) - 140px), 0) scale(.5); } }
+.link-stage .macbook .screen-ok { opacity: 0; transition: opacity var(--dur-m) 1000ms; }
+.link-stage.fly .macbook .screen-ok { opacity: 1; }
+.timer { font-variant-numeric: tabular-nums; }
+
+/* =====================================================================
+   ADMIN (components 13 to 18)
+   ===================================================================== */
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: var(--sp-4); }
+.tabs a { text-decoration: none; padding: 8px 14px; border-radius: var(--r-pill); font-weight: 600; font-size: var(--fs-s); background: var(--surf-2); border: 1px solid var(--line); white-space: nowrap; }
+.tabs a:hover { background: var(--hover); }
+.tabs a[aria-current="page"] { background: var(--ink); color: var(--base); border-color: var(--ink); }
+.tbl-wrap { overflow-x: auto; border-radius: var(--r-l); border: 1px solid var(--line); background: var(--surf-solid); }
+table.tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-s); }
+.tbl th, .tbl td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.tbl tbody tr { transition: background var(--dur-xs); }
+.tbl tbody tr:hover, .tbl tbody tr.is-hover { background: var(--hover); }
+.tbl th { font-size: var(--fs-xs); color: var(--mute); font-weight: 700; white-space: nowrap; }
+.tbl th button { all: unset; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; border-radius: 4px; padding: 2px 4px; margin: -2px -4px; }
+.tbl th button:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+.tbl th[aria-sort] button::after { content: "↕"; opacity: .4; }
+.tbl th[aria-sort="ascending"] button::after { content: "↑"; opacity: 1; }
+.tbl th[aria-sort="descending"] button::after { content: "↓"; opacity: 1; }
+.tbl td.num, .tbl th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tbl a.rowlink { font-weight: 700; text-decoration: none; }
+.tbl a.rowlink:hover { text-decoration: underline; }
+@media (max-width: 720px) {
+  .tbl-wrap:has(table.cards) { overflow: visible; border: 0; background: transparent; }
+  table.tbl.cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.tbl.cards, .tbl.cards tbody, .tbl.cards tr, .tbl.cards td { display: block; }
+  .tbl.cards tr { background: var(--surf-solid); border: 1px solid var(--line); border-radius: var(--r-m); margin-bottom: 8px; padding: 6px 0; }
+  .tbl.cards td { border: 0; padding: 4px 14px; display: flex; gap: 12px; justify-content: space-between; text-align: right; }
+  .tbl.cards td::before { content: attr(data-label); color: var(--mute); font-size: var(--fs-xs); font-weight: 700; text-align: left; }
+}
+.sortbar { display: none; }
+@media (max-width: 720px) { .sortbar { display: flex; } }
+.forbidden { text-align: center; padding: var(--sp-7) var(--sp-4); }
+.forbidden .peek { width: 90px; height: 76px; }
+
+.pk-head-row { display: flex; gap: var(--sp-3); align-items: flex-start; flex-wrap: wrap; margin-bottom: var(--sp-4); }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4); }
+@media (max-width: 900px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; font-size: var(--fs-s); margin: 0; }
+.kv dt { color: var(--mute); } .kv dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+/* add words (component 15) */
+.drop { position: relative; border-radius: var(--r-l); border: 2px dashed var(--line-strong); transition: border-color var(--dur-xs), background var(--dur-xs); }
+.drop.over { border-color: var(--ink); background: var(--hover); }
+.drop textarea.input { border: 0; background: transparent; min-height: 160px; }
+.drop .dz-hint { position: absolute; right: 10px; bottom: 8px; font-size: var(--fs-xs); color: var(--mute); pointer-events: none; }
+.tally { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: var(--sp-3); }
+.tally div { padding: 10px 12px; border-radius: var(--r-m); background: var(--surf-2); border: 1px solid var(--line); }
+.tally b { display: block; font: 700 24px var(--font-round); font-variant-numeric: tabular-nums; }
+.tally span { font-size: var(--fs-xs); color: var(--mute); }
+.tally .ok b { color: var(--ok); } .tally .dup b { color: var(--warn); } .tally .bad b { color: var(--err); }
+.tally-detail { font-size: var(--fs-xs); color: var(--mute); margin-top: 8px; overflow-wrap: anywhere; }
+
+/* pipeline (component 16) */
+.step { border-radius: var(--r-l); border: 1px solid var(--line); background: var(--surf-2); padding: var(--sp-4); display: flex; flex-direction: column; gap: 10px; }
+.step h4 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.counts { display: flex; gap: 6px; flex-wrap: wrap; }
+.counts .c { font-size: var(--fs-xs); padding: 4px 10px; border-radius: var(--r-pill); background: var(--surf-solid); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.counts .c b { font-family: var(--font-round); }
+.counts button.c { cursor: pointer; color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, transparent); font-weight: 600; }
+.counts button.c:hover { background: var(--err-bg); }
+.progress { height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; display: flex; }
+.progress i { display: block; height: 100%; transition: width var(--dur-m) var(--ease-out); }
+.progress .done { background: var(--ink); } .progress .fail { background: var(--err); }
+.step .state { font-size: var(--fs-s); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.step .state .dotlive { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.step.running .state .dotlive { animation: sk-pulse 1.2s var(--ease-in-out) infinite; }
+.failist { margin: 0; padding: 0; list-style: none; max-height: 220px; overflow: auto; border-radius: var(--r-m); border: 1px solid color-mix(in srgb, var(--err) 30%, transparent); background: var(--surf-solid); }
+.failist li { padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: var(--fs-s); }
+.failist li:last-child { border-bottom: 0; }
+.failist b { font-family: var(--font-round); }
+
+/* quota meters (component 17) */
+.meters { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--sp-3); }
+.meter { border-radius: var(--r-l); border: 1px solid var(--line); background: var(--surf-solid); padding: var(--sp-4); display: flex; flex-direction: column; gap: 10px; }
+.meter .bar { position: relative; height: 12px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.meter .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--meter, var(--ink)); transition: width var(--dur-l) var(--ease-out), background var(--dur-l); }
+.meter .bar .th { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); left: 95%; }
+.meter .nums { font-variant-numeric: tabular-nums; font-size: var(--fs-s); }
+.meter .nums b { font: 700 20px var(--font-round); color: var(--meter-text, var(--ink)); transition: color var(--dur-l); }
+.meter.off { opacity: .6; }
+
+/* =====================================================================
+   KITCHEN SINK + SPEC
+   ===================================================================== */
+.ks-sec { margin-bottom: var(--sp-6); }
+.ks-sec > h2 { margin-bottom: 4px; }
+.ks-sec > p { color: var(--mute); margin-bottom: var(--sp-3); font-size: var(--fs-s); max-width: 80ch; }
+.ks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--cell, 260px)), 1fr)); gap: var(--sp-3); }
+.ks-cell { display: flex; flex-direction: column; gap: 8px; }
+.ks-cell > .lbl { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--mute); }
+.ks-cell > .box { border-radius: var(--r-l); padding: var(--sp-3); background: var(--surf-2); border: 1px dashed var(--line); }
+.ks-toc { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--sp-3) 0 var(--sp-5); }
+.ks-toc a { font-size: var(--fs-xs); text-decoration: none; padding: 4px 10px; border-radius: var(--r-pill); background: var(--surf-2); border: 1px solid var(--line); }
+.peeks { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--sp-3); }
+.peeks figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: var(--sp-3); border-radius: var(--r-l); background: var(--surf-2); border: 1px solid var(--line); font-size: var(--fs-xs); text-align: center; }
+.peeks .peek { width: 72px; height: 60px; }
+.peeks button { font-size: 11px; }
+.spec { width: 100%; border-collapse: collapse; font-size: var(--fs-s); }
+.spec th, .spec td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.spec th { font-size: var(--fs-xs); color: var(--mute); }
+.spec code, code { font: 12.5px var(--font-mono); background: var(--hover); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: var(--sp-3); }
+.swatch { border-radius: var(--r-l); overflow: hidden; border: 1px solid var(--line); background: var(--surf-solid); font-size: var(--fs-xs); }
+.swatch .g { height: 64px; }
+.swatch .t { padding: 8px 10px; }
+.cr-pass { color: var(--ok); font-weight: 700; } .cr-fail { color: var(--err); font-weight: 700; }
+
+/* =====================================================================
+   REDUCE MOTION: the media query and the simulated switch share one rule set.
+   No slide, bounce or loop; colour changes and short fades stay.
+   ===================================================================== */
+html.rm .pk-head, html.rm .pk-eyes { animation: none !important; transition: none !important; }
+html.rm .peek.anim-new, html.rm .peek.anim-attention, html.rm .peek.anim-quiet, html.rm .peek.anim-offline, html.rm .peek.anim-unread, html.rm .peek.anim-idle { animation: rm-fade 200ms ease-out; }
+html.rm .save .spin { animation: none; border-color: var(--ink); border-style: dotted; }
+html.rm .sk, html.rm .step.running .state .dotlive { animation: none; }
+html.rm .toast { animation: fade-in var(--dur-xs) ease-out; }
+html.rm .toast.out { animation: rm-fade-out var(--dur-xs) ease-in forwards; }
+html.rm .banner { animation: fade-in var(--dur-xs) ease-out; }
+html.rm .pv .layer.in { animation: fade-in var(--dur-xs) ease-out both; }
+html.rm .pv .layer.out { animation: rm-fade-out var(--dur-xs) ease-in both; }
+html.rm .pv.glow, html.rm .pack.lit, html.rm .queue.bump { animation: none; }
+html.rm .wrow.arriving { animation: rm-arrive var(--dur-s) ease-out; }
+html.rm .confirm-inline, html.rm .errline { animation: fade-in var(--dur-xs) ease-out; }
+html.rm .switch .track::after, html.rm .btn, html.rm .collapse, html.rm .progress i, html.rm .meter .bar i { transition-property: background, opacity, color !important; }
+html.rm .btn:active { transform: none; }
+html.rm .link-stage.fly .token { animation: none; }
+html.rm .link-stage .macbook .screen-ok { transition: opacity var(--dur-xs) ease-out; }
+html.rm .pack details summary::before { transition: none; }
+@keyframes rm-fade { from { opacity: .3; } }
+@keyframes rm-fade-out { to { opacity: 0; } }
+@keyframes rm-arrive { from { opacity: 0; background: color-mix(in srgb, var(--a3) 50%, transparent); } }
+</style>
+<script src="design-261203-1938-web-app-prototype-mock-data.js"></script>
+</head>
+<body>
+<a class="sr" href="#app" id="skip">Bỏ qua tới nội dung</a>
+
+<!-- Demo controls: only in the prototype. The real app reads time, appearance and Reduce Motion from the system. -->
+<div class="demo" id="demo" role="region" aria-label="Điều khiển demo (chỉ có trong prototype)">
+  <div class="wrap">
+    <b>Demo</b>
+    <nav aria-label="Trang trong prototype">
+      <a href="#/login">Đăng nhập</a>
+      <a href="#/me">Trang của tôi</a>
+      <a href="#/link?code=ok">Liên kết máy</a>
+      <a href="#/admin/users">Quản trị</a>
+      <a href="#/kitchen">Kitchen sink</a>
+      <a href="#/spec">Token, chuyển động, luồng</a>
+    </nav>
+    <label class="opt">Khung giờ <select id="d-slot"></select></label>
+    <label class="opt">Giao diện <select id="d-theme"><option value="system">Theo hệ thống</option><option value="light">Sáng</option><option value="dark">Tối</option></select></label>
+    <label class="opt"><input type="checkbox" id="d-rm"> Giảm chuyển động</label>
+    <label class="opt">Lỗi ở lần gọi tới <select id="d-fail"><option value="">Không</option><option value="network">Mất mạng</option><option value="session">Hết phiên đăng nhập</option><option value="server">Lỗi máy chủ</option></select></label>
+    <label class="opt"><input type="checkbox" id="d-slow"> Mạng chậm</label>
+    <label class="opt">Đăng nhập là <select id="d-role"><option value="admin">Chủ dự án (admin)</option><option value="user">Người dùng thường</option></select></label>
+    <label class="opt">macOS dùng <select id="d-maclang"><option value="vi">Tiếng Việt</option><option value="en">English</option><option value="ja">日本語</option></select></label>
+    <label class="opt">Đường dẫn liên kết <select id="d-link"><option value="ok">Hợp lệ (5 phút)</option><option value="short">Hết hạn sau 15 giây</option><option value="bad">Sai</option><option value="expired">Đã hết hạn</option></select></label>
+    <button class="dbtn toggle-demo" id="d-collapse" aria-expanded="true">Thu gọn</button>
+  </div>
+</div>
+
+<header class="topbar" id="topbar" hidden></header>
+<div id="banners"></div>
+<main id="app" tabindex="-1"></main>
+<div class="toasts" id="toasts"></div>
+<div class="sr" id="sr-live" aria-live="polite" aria-atomic="true"></div>
+<script>
+'use strict';
+/* =====================================================================
+   HELPERS
+   ===================================================================== */
+const M = window.WhatsUpMock;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = n => Number(n).toLocaleString('vi-VN');
+const pad = n => String(n).padStart(2, '0');
+const hhmm = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
+const dmy = t => new Date(t).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const fold = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const DN = new Intl.DisplayNames(['vi'], { type: 'language' });
+const langName = c => { const s = DN.of(c) || c; return s.charAt(0).toUpperCase() + s.slice(1); };
+const POS = { noun: 'danh từ', adjective: 'tính từ', verb: 'động từ', adverb: 'trạng từ' };
+const GREETINGS = ["What's up!", 'Yo!', 'Ê!', 'Hey!'];
+const greeting = () => GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
+function rel(t) {
+  if (!t) return 'chưa có';
+  const d = Date.now() - t, m = Math.round(d / 60000);
+  if (m < 1) return 'vừa xong';
+  if (m < 60) return m + ' phút trước';
+  const h = Math.round(m / 60); if (h < 24) return h + ' giờ trước';
+  const days = Math.round(h / 24); if (days < 30) return days + ' ngày trước';
+  return dmy(t);
+}
+const reduced = () => document.documentElement.classList.contains('rm');
+function announce(msg) { const el = $('#sr-live'); el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 30); }
+
+const ICON = {
+  speak: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
+  check: '<svg class="ico" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  next: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
+  search: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>',
+  mac: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg>',
+  file: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>',
+  down: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+  plus: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  back: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  google: '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>'
+};
+
+/* =====================================================================
+   PEEK: one SVG, six states. setPeek runs exactly one short animation per change.
+   ===================================================================== */
+let peekSeq = 0;
+const PEEK_LABEL = { idle: 'Peek đang chờ', new: 'Peek: có tin mới', unread: 'Peek: còn chưa đọc', quiet: 'Peek: đang yên lặng', offline: 'Peek: mất kết nối', attention: 'Peek: cần xử lý' };
+function peek(state = 'idle', cls = '', label = false) {
+  const id = 'pkc' + (++peekSeq);
+  const a11y = label ? `role="img" aria-label="${esc(typeof label === 'string' ? label : PEEK_LABEL[state])}"` : 'aria-hidden="true" focusable="false"';
+  return `<svg class="peek ${cls}" data-state="${state}" viewBox="0 0 48 40" ${a11y}>
+<defs><clipPath id="${id}"><rect x="-4" y="-10" width="56" height="41"/></clipPath></defs>
+<g clip-path="url(#${id})"><g class="pk-head">
+<path d="M10 46V25a14 14 0 0 1 28 0v21" fill="var(--peek-fill)" stroke="currentColor" stroke-width="2.4"/>
+<g class="pk-eyes">
+<g class="e-open"><circle cx="19" cy="24" r="2" fill="currentColor"/><circle cx="29" cy="24" r="2" fill="currentColor"/></g>
+<g class="e-side"><circle cx="21" cy="24" r="2" fill="currentColor"/><circle cx="31" cy="24" r="2" fill="currentColor"/></g>
+<g class="e-wide"><circle cx="19" cy="23.5" r="2.7" fill="currentColor"/><circle cx="29" cy="23.5" r="2.7" fill="currentColor"/></g>
+<g class="e-closed"><path d="M16.5 23q2.5 2.2 5 0M26.5 23q2.5 2.2 5 0" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></g>
+<g class="e-dash"><path d="M17 24h4M27 24h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
+</g></g></g>
+<path class="pk-line" d="M3 31H45" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M8 31a2.2 2.2 0 0 1 4.4 0M35.6 31a2.2 2.2 0 0 1 4.4 0" fill="var(--peek-fill)" stroke="currentColor" stroke-width="2"/>
+<g class="pk-mark">
+<g class="m-spark"><path d="M41 3v7M37.5 6.5h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
+<g class="m-dot"><circle cx="41" cy="8" r="3.4" fill="currentColor"/></g>
+<g class="m-z"><path d="M37.5 3.5h6l-6 7h6" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g class="m-off"><path d="M38 4l6 6M44 4l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
+<g class="m-bang"><path d="M41 2.5v6.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="41" cy="13" r="1.6" fill="currentColor"/></g>
+</g></svg>`;
+}
+function setPeek(el, state) {
+  if (!el || el.dataset.state === state) return;
+  el.dataset.state = state;
+  if (el.hasAttribute('aria-label')) el.setAttribute('aria-label', PEEK_LABEL[state]);
+  el.classList.remove(...[...el.classList].filter(c => c.startsWith('anim-')));
+  void el.getBoundingClientRect();
+  el.classList.add('anim-' + state);
+  setTimeout(() => el.classList.remove('anim-' + state), 2000);
+}
+/* Idle Peek blinks once every 2 to 3 minutes; never with Reduce Motion. */
+function blinkAll() { if (reduced()) return; $$('.peek[data-state="idle"]').forEach(p => { p.classList.add('blink'); setTimeout(() => p.classList.remove('blink'), 220); }); }
+(function scheduleBlink() { setTimeout(() => { blinkAll(); scheduleBlink(); }, 120000 + Math.random() * 60000); })();
+
+/* =====================================================================
+   PALETTE: same rule as PaletteSchedule.swift (SplitMix64 shuffle seeded by the local date,
+   slots start at 05, 09, 13, 17, 20; before 05 is the previous day's evening slot).
+   ===================================================================== */
+const PALETTES = ['mist', 'matcha', 'ocean', 'dusty', 'lavender'];
+const PAL_NAME = { mist: 'Sương sớm', matcha: 'Trà xanh', ocean: 'Biển lặng', dusty: 'Hoàng hôn dịu', lavender: 'Oải hương' };
+const SLOT_START = [5, 9, 13, 17, 20];
+const SLOT_LABEL = ['05–09', '09–13', '13–17', '17–20', '20–05'];
+function paletteOrder(date) {
+  const seed = date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+  const MASK = (1n << 64n) - 1n; let s = BigInt.asUintN(64, BigInt(seed));
+  const next = () => { s = (s + 0x9E3779B97F4A7C15n) & MASK; let z = s; z = ((z ^ (z >> 30n)) * 0xBF58476D1CE4E5B9n) & MASK; z = ((z ^ (z >> 27n)) * 0x94D049BB133111EBn) & MASK; return z ^ (z >> 31n); };
+  const a = PALETTES.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Number(next() % BigInt(i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function slotOf(date) { const h = date.getHours(); return h < 5 ? 4 : SLOT_START.filter(x => x <= h).length - 1; }
+function paletteAt(date) {
+  if (date.getHours() < 5) { const prev = new Date(date); prev.setDate(prev.getDate() - 1); return paletteOrder(prev)[4]; }
+  return paletteOrder(date)[slotOf(date)];
+}
+
+/* =====================================================================
+   STATE
+   ===================================================================== */
+const S = {
+  session: null,          // {email, name, admin}
+  demo: { slot: 'auto', theme: 'system', rm: false, macLang: 'vi', link: 'ok' },
+  me: null, meState: 'idle', meError: null,
+  pvIdx: 0, greet: greeting(),
+  saves: {},              // key -> {s, code, retry}
+  confirm: null,          // id of the row showing an inline confirm
+  knownQ: '',
+  admin: { users: null, usersState: 'idle', sort: { key: 'created', dir: 'desc' }, q: '', packs: null, packsState: 'idle', pack: null, packState: 'idle', providers: null, provState: 'idle', creating: false, openFail: {}, paste: '' },
+  link: null,             // {code, device, exp, step}
+  timers: [],
+  undo: null
+};
+const PACK_INFO = Object.fromEntries(M.PACKS.map(p => [p.id, p]));
+const WORD = Object.fromEntries(M.WORDS.map(w => [w.id, w]));
+
+/* =====================================================================
+   APPEARANCE: palette, light/dark, Reduce Motion
+   ===================================================================== */
+const mqDark = matchMedia('(prefers-color-scheme: dark)');
+const mqRM = matchMedia('(prefers-reduced-motion: reduce)');
+function currentPalette() {
+  const now = new Date();
+  if (S.demo.slot === 'auto') return paletteAt(now);
+  return paletteOrder(now)[+S.demo.slot];
+}
+function applyAppearance() {
+  const html = document.documentElement, pal = currentPalette();
+  PALETTES.forEach(p => html.classList.toggle('pal-' + p, p === pal));
+  html.classList.toggle('dark', S.demo.theme === 'dark' || (S.demo.theme === 'system' && mqDark.matches));
+  html.classList.toggle('rm', S.demo.rm || mqRM.matches);
+  $$('[data-palname]').forEach(el => { el.textContent = slotText(); });
+}
+function slotText() {
+  const now = new Date(), i = S.demo.slot === 'auto' ? slotOf(now) : +S.demo.slot;
+  return `Khung giờ ${SLOT_LABEL[i]} · ${PAL_NAME[currentPalette()]}`;
+}
+function fillSlotSelect() {
+  const order = paletteOrder(new Date()), sel = $('#d-slot'), now = new Date();
+  sel.innerHTML = `<option value="auto">Theo giờ thật (${hhmm(now)})</option>` + SLOT_LABEL.map((l, i) => `<option value="${i}">${l} · ${PAL_NAME[order[i]]}</option>`).join('');
+  sel.value = S.demo.slot;
+}
+mqDark.addEventListener('change', applyAppearance);
+mqRM.addEventListener('change', applyAppearance);
+setInterval(() => { if (S.demo.slot === 'auto') { applyAppearance(); fillSlotSelect(); } }, 30000);
+
+/* =====================================================================
+   API + SAVE STATUS + TOAST + BANNER
+   ===================================================================== */
+const ERR = {
+  network: 'Không kết nối được tới máy chủ.',
+  unauthorized: 'Phiên đăng nhập đã hết hạn.',
+  server_error: 'Máy chủ gặp lỗi.',
+  not_found: 'Không tìm thấy dữ liệu.'
+};
+M.onFailConsumed = () => { $('#d-fail').value = ''; };
+async function api(method, path, body) {
+  try {
+    const r = await M.request(method, path, body);
+    if (S.banner === 'network') clearBanner();
+    return r;
+  } catch (e) {
+    const code = e.error || 'server_error';
+    if (code === 'network') showBanner('network');
+    if (code === 'unauthorized') showBanner('session');
+    throw { error: code };
+  }
+}
+
+function saveHTML(key) {
+  const st = S.saves[key] || { s: 'idle' };
+  let inner = '';
+  if (st.s === 'saving') inner = '<span class="spin" aria-hidden="true"></span>Đang lưu…';
+  if (st.s === 'saved') inner = ICON.check + 'Đã lưu';
+  if (st.s === 'error') inner = `<span aria-hidden="true">!</span>Không lưu được, đã trả về giá trị cũ. <button class="retry" data-act="retry" data-key="${esc(key)}">Thử lại</button>`;
+  return `<span class="save" data-save="${esc(key)}" data-s="${st.s}" role="status">${inner}</span>`;
+}
+function setSave(key, s, extra = {}) {
+  clearTimeout((S.saves[key] || {}).t);
+  S.saves[key] = { s, ...extra };
+  if (s === 'saved') S.saves[key].t = setTimeout(() => setSave(key, 'idle'), 2000);
+  $$(`[data-save="${CSS.escape(key)}"]`).forEach(el => { el.outerHTML = saveHTML(key); });
+}
+/** Optimistic write: change the UI now, save in the background, put the old value back on error. */
+async function commit({ key, apply, revert, call, done }) {
+  apply();
+  setSave(key, 'saving');
+  try {
+    const r = await call();
+    setSave(key, 'saved');
+    if (done) done(r);
+    return true;
+  } catch (e) {
+    revert(e);
+    setSave(key, 'error', { code: e.error, retry: () => commit({ key, apply, revert, call, done }) });
+    announce('Không lưu được. ' + (ERR[e.error] || '') + ' Đã trả về giá trị cũ.');
+    if (e.error === 'server_error') toast('Máy chủ gặp lỗi khi lưu. Bấm Thử lại.', { err: true });
+    return false;
+  }
+}
+
+function toast(msg, { undo, err, ms = 4200 } = {}) {
+  const host = $('#toasts');
+  const el = document.createElement('div');
+  el.className = 'toast' + (err ? ' err' : '');
+  el.setAttribute('role', 'status');
+  el.innerHTML = `<span>${esc(msg)}</span>` + (undo ? `<button class="btn sm" data-act="undo">Hoàn tác</button><span class="bar" aria-hidden="true"></span>` : '');
+  host.appendChild(el);
+  while (host.children.length > 3) host.firstElementChild.remove();
+  announce(msg + (undo ? '. Bấm Hoàn tác hoặc Ctrl Z để huỷ.' : ''));
+  const bar = $('.bar', el);
+  if (bar && !reduced()) bar.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: ms, easing: 'linear', fill: 'forwards' });
+  const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 200); if (S.undo && S.undo.el === el) S.undo = null; };
+  if (undo) S.undo = { el, fn: () => { close(); undo(); } };
+  let t = setTimeout(close, ms);
+  el.addEventListener('mouseenter', () => clearTimeout(t));
+  el.addEventListener('mouseleave', () => { t = setTimeout(close, 1500); });
+  el.addEventListener('focusin', () => clearTimeout(t));
+  return el;
+}
+
+function showBanner(kind) {
+  S.banner = kind;
+  const host = $('#banners');
+  if (kind === 'network') {
+    host.innerHTML = `<div class="banner" role="alert">${peek('offline')}<span><b>Mất kết nối mạng.</b> Thay đổi chưa lưu đã được trả về giá trị cũ.</span><span class="sp"></span><button class="btn sm" data-act="reconnect"><span>Thử kết nối lại</span></button></div>`;
+  } else {
+    host.innerHTML = `<div class="banner warn" role="alert">${peek('attention')}<span><b>Phiên đăng nhập đã hết.</b> Đăng nhập lại để tiếp tục; cài đặt của bạn vẫn còn nguyên.</span><span class="sp"></span><button class="btn sm" data-act="relogin"><span>Đăng nhập lại</span></button></div>`;
+  }
+  updateBrandPeek();
+}
+function clearBanner() { S.banner = null; $('#banners').innerHTML = ''; updateBrandPeek(); }
+
+/* =====================================================================
+   TOP BAR (component 2)
+   ===================================================================== */
+function topbarHTML(user, { active = 'me', opts = {} } = {}) {
+  const ini = user.email.slice(0, 1).toUpperCase();
+  return `<div class="inner">
+    <a class="brand" href="#/me" aria-label="What's up, về Trang của tôi">${peek(opts.peek || 'idle', 'brand-peek')}<span>What's up</span></a>
+    <nav class="topnav" aria-label="Chính">
+      <a href="#/me" ${active === 'me' ? 'aria-current="page"' : ''} class="${opts.hover === 'nav' ? 'is-hover' : ''}">Của tôi</a>
+      ${user.admin ? `<a href="#/admin/users" ${active === 'admin' ? 'aria-current="page"' : ''}>Quản trị</a>` : ''}
+    </nav>
+    <div class="user">
+      <span class="avatar" aria-hidden="true">${esc(ini)}</span>
+      <span class="email" title="${esc(user.email)}">${esc(user.email)}</span>
+      <button class="btn ghost sm ${opts.focus ? 'is-focus' : ''}" data-act="signout" ${opts.disabled ? 'disabled' : ''}>Đăng xuất</button>
+    </div></div>`;
+}
+function renderTopbar(active) {
+  const tb = $('#topbar');
+  if (!S.session) { tb.hidden = true; return; }
+  tb.hidden = false;
+  tb.innerHTML = topbarHTML(S.session, { active });
+  updateBrandPeek();
+}
+function updateBrandPeek() {
+  const p = $('#topbar .brand-peek'); if (!p) return;
+  let st = 'idle';
+  if (S.banner === 'network') st = 'offline'; else if (S.banner === 'session') st = 'attention';
+  else if (S.me && !S.me.settings.enabled) st = 'quiet';
+  setPeek(p, st);
+}
+
+/* =====================================================================
+   LOGIN (component 1)
+   ===================================================================== */
+function clerkHTML({ state = 'default', cls = '' } = {}) {
+  const busy = state === 'loading', dis = state === 'disabled' || busy;
+  return `<div class="clerk">
+    <h2 class="small" style="font-size:var(--fs-m);margin-bottom:12px">Đăng nhập vào What's up</h2>
+    <button class="gbtn ${cls}" data-act="google" ${dis ? 'disabled' : ''} aria-describedby="clerk-by">
+      ${busy ? '<span class="save" data-s="saving"><span class="spin" aria-hidden="true"></span></span>Đang mở Google…' : ICON.google + 'Tiếp tục với Google'}
+    </button>
+    ${state === 'error' ? '<div class="errline" role="alert">Không đăng nhập được: ' + ERR.network + ' <button class="btn sm ghost" data-act="google">Thử lại</button></div>' : ''}
+    <span class="by" id="clerk-by">Khung đăng nhập do Clerk cung cấp, chỉ có Google</span>
+  </div>`;
+}
+function renderLogin(ret) {
+  renderTopbar();
+  $('#app').innerHTML = `<div class="login"><div class="panel card">
+    ${peek('idle', 'login-peek', true)}
+    <h1>${esc(S.greet)}</h1>
+    <p class="mute" style="margin-top:8px">Chọn gói từ vựng, ngôn ngữ dịch và nhịp gửi thẻ cho What's up trên Mac. Thẻ vẫn hiện trên Mac như mọi khi.</p>
+    <div id="clerk-slot">${clerkHTML()}</div>
+    <p class="slot-name" data-palname>${slotText()}</p>
+  </div></div>`;
+  S.loginReturn = ret || '#/me';
+}
+async function signIn() {
+  $('#clerk-slot').innerHTML = clerkHTML({ state: 'loading' });
+  const f = $('#d-fail').value;
+  await sleep(M.slow ? 1800 : 800);
+  if (f === 'network') { M.failNext = null; $('#d-fail').value = ''; $('#clerk-slot').innerHTML = clerkHTML({ state: 'error' }); setPeek($('.login-peek'), 'attention'); $('.gbtn').focus(); return; }
+  const admin = $('#d-role').value === 'admin';
+  S.session = admin ? { email: 'chu.du.an@example.com', admin: true } : { email: 'lan.nguyen@example.com', admin: false };
+  setPeek($('.login-peek'), 'new');
+  await sleep(reduced() ? 200 : 600);
+  clearBanner();
+  const target = S.loginReturn || '#/me';
+  if (location.hash === target) route(); else location.hash = target;
+  toast('Đã đăng nhập bằng ' + S.session.email);
+}
+
+/* =====================================================================
+   MY PAGE (components 4 to 11)
+   ===================================================================== */
+function enabledPacks() { return S.me ? M.PACKS.filter(p => S.me.packs[p.id]) : []; }
+function queueCount() {
+  if (!S.me) return 0;
+  const known = new Set(S.me.known.map(k => k.id));
+  return enabledPacks().reduce((n, p) => n + p.words, 0) - M.WORDS.filter(w => known.has(w.id) && S.me.packs[w.pack]).length;
+}
+/** Language the Mac will show: a chosen language, or the macOS preferred language for "Theo máy". */
+function shownLang(setting = S.me ? S.me.settings.translation_lang : 'system') { return setting === 'system' ? S.demo.macLang : setting; }
+function cardModel(w, setting) {
+  const lang = shownLang(setting), pack = PACK_INFO[w.pack];
+  const t = lang && lang !== pack.source_lang ? w.tr[lang] : null;
+  return { w, lang, t, missing: lang && lang !== pack.source_lang && !t, pack };
+}
+function fmtIv(m) { if (m < 60) return m + ' phút'; const h = Math.floor(m / 60), r = m % 60; return r ? `${h} giờ ${r} phút` : `${h} giờ`; }
+function perDay(m) { return Math.max(1, Math.round(1440 / m)); }
+const IV_MIN = 5, IV_MAX = 1440;
+const ivFromPos = p => { const raw = IV_MIN * Math.pow(IV_MAX / IV_MIN, p / 100); const step = raw < 60 ? 5 : raw < 240 ? 15 : 30; return Math.min(IV_MAX, Math.max(IV_MIN, Math.round(raw / step) * step)); };
+const posFromIv = m => Math.round(Math.log(m / IV_MIN) / Math.log(IV_MAX / IV_MIN) * 100);
+
+/* ---------- 4. preview card ---------- */
+function previewInner(model, opts = {}) {
+  const { w, t, missing, lang, pack } = model;
+  const setting = opts.setting ?? (S.me ? S.me.settings.translation_lang : 'system');
+  const head = setting === 'system' ? `Theo máy · macOS ${langName(S.demo.macLang)}` : langName(setting);
+  const shown = t ? langName(lang) : 'bản gốc';
+  const attrib = !t ? '' : t.src === 'google' ? '<span class="attrib"><span class="gmark" aria-hidden="true">G</span>Dịch bởi Google</span>'
+    : t.src === 'reviewed' ? '<span class="attrib">' + ICON.check + 'Bản dịch đã duyệt</span>' : '<span class="attrib">Dịch máy</span>';
+  return `<div class="cap">
+      <div class="meta">${peek(opts.peekState || 'new', 'pv-peek')}<span>What's up · ${esc(pack.name)}</span><span class="sp"></span><span class="badge" style="background:color-mix(in srgb,var(--base) 55%,transparent)">${esc(head)}</span></div>
+      <div class="word" lang="${pack.source_lang}">${esc(w.word)}</div>
+      <div class="ipa"><span lang="${pack.source_lang === 'ja' ? 'ja' : 'en'}">${esc(w.ipa)}</span>
+        <button class="iconbtn ${opts.cls || ''}" data-act="speak" data-word="${esc(w.word)}" data-lang="${pack.source_lang}" aria-label="Phát âm ${esc(w.word)}" ${opts.disabled || !('speechSynthesis' in window) ? 'disabled' : ''}>${ICON.speak}</button>
+        <span class="badge" style="background:color-mix(in srgb,var(--base) 55%,transparent)">${POS[w.pos] || w.pos}</span></div>
+      <div class="gloss" ${t ? `lang="${lang}"` : 'lang="en"'}>${esc(t ? t.gloss : w.gloss)}</div>
+    </div>
+    <div class="bd">
+      <div class="lb">Định nghĩa</div><p ${t ? `lang="${lang}"` : 'lang="en"'} style="margin-bottom:10px">${esc(t ? t.def : w.def)}</p>
+      <div class="lb">Ví dụ</div><p class="ex"><span ${t ? `lang="${lang}"` : `lang="${pack.source_lang}"`}>${esc(t ? t.ex : w.ex)}</span>${t ? `<span class="orig" lang="${pack.source_lang}" style="display:block">${esc(w.ex)}</span>` : ''}</p>
+      ${missing ? `<p class="xs mute" style="margin-bottom:8px">Từ này chưa có bản dịch ${esc(langName(lang))}, nên Mac hiện bản gốc.</p>` : ''}
+    </div>
+    <div class="ft">${attrib}<span class="sr">Thẻ đang hiện ${shown}.</span><span class="sp"></span><span class="mute" id="pv-next">${opts.nextText ?? ''}</span>
+      <button class="btn soft sm" data-act="pv-next" ${opts.disabled ? 'disabled' : ''}>Thẻ mẫu khác ${ICON.next}</button></div>`;
+}
+function nextCardText() {
+  if (!S.me || !S.me.settings.enabled) return '';
+  const d = new Date(Date.now() + S.me.settings.interval * 60000);
+  return 'Thẻ tiếp theo khoảng ' + hhmm(d);
+}
+function previewCandidates() { return M.WORDS.filter(w => S.me.packs[w.pack]); }
+function renderPreview(animate) {
+  const host = $('#pv'); if (!host) return;
+  if (S.meState !== 'ready') {
+    host.innerHTML = S.meState === 'error' ? pvErrorHTML() : pvLoadingHTML();
+    return;
+  }
+  const list = previewCandidates();
+  if (!list.length) { host.innerHTML = pvEmptyHTML(); return; }
+  const w = list[S.pvIdx % list.length];
+  const html = previewInner(cardModel(w), { nextText: nextCardText() });
+  const paused = !S.me.settings.enabled;
+  let card = $('.pv', host);
+  if (!card) { host.innerHTML = `<article class="pv" aria-label="Xem trước thẻ trên Mac" aria-live="polite"><div class="layers"><div class="layer">${html}</div></div></article>`; card = $('.pv', host); }
+  else {
+    const layers = $('.layers', card), old = layers.lastElementChild;
+    const neu = document.createElement('div'); neu.className = 'layer'; neu.innerHTML = html;
+    if (animate) {
+      $$('.layer.out', layers).forEach(l => l.remove());
+      old.classList.remove('in'); old.classList.add('out'); old.setAttribute('aria-hidden', 'true');
+      neu.classList.add('in'); layers.appendChild(neu);
+      setTimeout(() => old.remove(), 420);
+    } else { layers.innerHTML = ''; layers.appendChild(neu); }
+  }
+  card.classList.toggle('paused', paused);
+  $$('.pause-note', card).forEach(n => n.remove());
+  if (paused) card.insertAdjacentHTML('beforeend', `<div class="pause-note" role="note">${peek('quiet')}<span><b>Đang tạm dừng.</b> Mac sẽ không nhận thẻ mới cho tới khi bạn bật lại.</span></div>`);
+  setPeek($('.layer:last-child .pv-peek', card), paused ? 'quiet' : 'new');
+}
+function pvLoadingHTML() { return `<article class="pv" aria-busy="true" aria-label="Đang tải thẻ xem trước"><div class="cap"><div class="sk l1"></div><div class="sk l2"></div><div class="sk l4"></div></div><div class="bd"><div class="sk l3"></div><div class="sk l4"></div><div class="sk l3"></div></div><div class="ft"><span class="mute">${peek('idle')} Đang tải…</span></div></article>`; }
+function pvEmptyHTML() { return `<article class="pv"><div class="empty">${peek('attention')}<b>Chưa bật gói nào</b><span>Bật một gói ở mục “Gói ngôn ngữ” để Mac bắt đầu nhận thẻ. Thẻ mẫu sẽ hiện ở đây.</span></div></article>`; }
+function pvErrorHTML(code = S.meError) { return `<article class="pv"><div class="empty">${peek(code === 'network' ? 'offline' : 'attention')}<b>Không tải được cài đặt</b><span>${esc(ERR[code] || ERR.server_error)}</span><button class="btn sm" data-act="reload-me">Thử lại</button></div></article>`; }
+
+/* ---------- 5. send switch ---------- */
+function sendHTML({ on, cls = '', disabled = false, key = 'enabled' } = {}) {
+  return `<div class="panel sendrow"><div class="txt"><b id="send-l">Gửi thẻ từ</b><span class="small mute" id="send-d">${on ? 'Đang gửi tới mọi máy Mac đã liên kết.' : 'Đang tạm dừng. Mac không nhận thẻ mới.'}</span><br>${saveHTML(key)}</div>
+    <label class="switch ${cls}"><input type="checkbox" role="switch" data-act="send" ${on ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-labelledby="send-l" aria-describedby="send-d"><span class="track"></span></label></div>`;
+}
+
+/* ---------- 6. interval ---------- */
+function intervalBody({ m, disabled = false, cls = '', queue = 0 } = {}) {
+  const pd = perDay(m), days = queue ? Math.ceil(queue / pd) : 0;
+  return `<div class="row" style="align-items:baseline"><span class="iv-num" id="iv-num">${fmtIv(m)}</span><span class="mute small">một thẻ</span></div>
+    <p class="iv-say" id="iv-say" aria-live="polite">${ivSay(m, queue)}</p>
+    <input class="slider ${cls}" type="range" min="0" max="100" step="1" value="${posFromIv(m)}" data-act="iv" aria-label="Chu kỳ gửi thẻ" aria-valuetext="${fmtIv(m)}, khoảng ${pd} thẻ mỗi ngày" ${disabled ? 'disabled' : ''}>
+    <div class="ticks" aria-hidden="true"><span>5 phút</span><span>30 phút</span><span>2 giờ</span><span>8 giờ</span><span>24 giờ</span></div>
+    <div class="chips" role="radiogroup" aria-label="Mốc gợi ý" style="margin-top:12px">
+      ${[15, 30, 60, 120].map(v => `<button class="chip" role="radio" aria-checked="${v === m}" tabindex="${v === m || (![15, 30, 60, 120].includes(m) && v === 15) ? 0 : -1}" data-act="iv-chip" data-v="${v}" ${disabled ? 'disabled' : ''}>${fmtIv(v)}</button>`).join('')}
+    </div>`;
+}
+function ivSay(m, queue) {
+  const pd = perDay(m), days = queue ? Math.ceil(queue / pd) : 0;
+  const a = m >= 1440 ? 'Mỗi ngày <b>1 thẻ</b>.' : `Khoảng <b>${pd} thẻ</b> mỗi ngày.`;
+  const b = queue ? ` Hàng chờ đủ cho ${days > 365 ? 'hơn một năm' : `khoảng <b>${num(days)} ngày</b>`}.` : '';
+  return a + b;
+}
+
+/* ---------- 7. translation language ---------- */
+function langOptions() {
+  const set = new Set(); M.PACKS.forEach(p => p.targets.forEach(t => set.add(t)));
+  return ['system', ...set];
+}
+function langsHTML({ value, disabled = false, hover = null, focus = null } = {}) {
+  const enabled = S.me ? enabledPacks() : M.PACKS.slice(0, 1);
+  return `<div class="langs" role="radiogroup" aria-label="Ngôn ngữ dịch" data-group="lang">
+    ${langOptions().map(code => {
+      const on = code === value;
+      const name = code === 'system' ? 'Theo máy' : langName(code);
+      let sub;
+      if (code === 'system') sub = `Dùng ngôn ngữ ưu tiên của macOS trên từng máy (máy này: ${langName(S.demo.macLang)}).`;
+      else { const has = enabled.filter(p => p.targets.includes(code)); sub = has.length ? 'Có trong: ' + has.map(p => p.name).join(', ') : 'Gói đang bật chưa có bản dịch này; Mac sẽ hiện bản gốc.'; }
+      return `<button class="lang ${hover === code ? 'is-hover' : ''} ${focus === code ? 'is-focus' : ''}" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-act="lang" data-v="${code}" ${disabled ? 'disabled' : ''}><span class="dot" aria-hidden="true"></span><span><b>${esc(name)}</b><span>${esc(sub)}</span></span></button>`;
+    }).join('')}</div>`;
+}
+
+/* ---------- 8. pack card ---------- */
+function packCardHTML(p, on, { cls = '', disabled = false, loading = false, error = null, access = p.access } = {}) {
+  if (loading) return `<div class="pack" aria-busy="true"><div class="ph"><div class="sk" style="width:36px;height:36px"></div><div class="sp"><div class="sk l3" style="margin:0"></div><div class="sk l4"></div></div></div><div class="sk l3"></div><div class="sk l4"></div></div>`;
+  const accessBadge = { free: '<span class="badge">Miễn phí</span>', owned: '<span class="badge ok">Đã mua</span>', locked: '<span class="badge draft">Chưa mua</span>' }[access];
+  const id = 'pk-' + p.id + (cls ? '-' + cls : '');
+  return `<article class="pack ${on ? 'on' : ''} ${cls} ${disabled ? 'disabled' : ''}" data-pack="${p.id}" aria-labelledby="${id}">
+    <div class="ph"><span class="flag" aria-hidden="true">${p.source_lang}</span><h4 id="${id}">${esc(p.name)}</h4>
+      <label class="switch"><input type="checkbox" role="switch" data-act="pack" data-id="${p.id}" ${on ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="Bật gói ${esc(p.name)}"><span class="track"></span></label></div>
+    <p class="langline">${esc(langName(p.source_lang))} → ${p.targets.map(t => esc(langName(t))).join(', ')}</p>
+    <p class="small">${esc(p.blurb)}</p>
+    <div class="row"><span class="num">${num(p.words)}</span><span class="small mute">từ</span><span class="sp"></span><span class="slot-access" data-access="${access}">${accessBadge}</span></div>
+    <details><summary>Nguồn dữ liệu và giấy phép</summary><ul class="xs">${p.sources.map(s => `<li>${esc(s.name)} · ${esc(s.licence)}</li>`).join('')}</ul></details>
+    ${saveHTML('pack:' + p.id)}
+    ${error ? `<div class="errline" role="alert">${esc(error)} <button class="btn sm ghost" data-act="retry" data-key="pack:${p.id}">Thử lại</button></div>` : ''}
+  </article>`;
+}
+
+/* ---------- 9 and 10. word rows ---------- */
+function wordGloss(w) { const m = cardModel(w); return m.t ? m.t.gloss : w.gloss; }
+function wordRowHTML(w, kind, at, { cls = '', disabled = false } = {}) {
+  const btn = kind === 'recent'
+    ? `<button class="btn soft sm ${cls}" data-act="known" data-id="${w.id}" ${disabled ? 'disabled' : ''} aria-label="Đánh dấu ${esc(w.word)} là đã thuộc">${ICON.check}Đã thuộc</button>`
+    : `<button class="btn ghost sm ${cls}" data-act="unknown" data-id="${w.id}" ${disabled ? 'disabled' : ''} aria-label="Bỏ đánh dấu ${esc(w.word)}, đưa lại vào hàng chờ">Bỏ đánh dấu</button>`;
+  return `<li class="wrow ${cls === 'is-hover' ? 'is-hover' : ''}" data-id="${w.id}"><div class="w"><b lang="${PACK_INFO[w.pack].source_lang}">${esc(w.word)}</b><span class="g">${esc(wordGloss(w))}</span></div>
+    <span class="t">${kind === 'recent' ? esc(rel(at)) : 'Thuộc ' + esc(rel(at))}</span>${btn}</li>`;
+}
+function recentHTML() {
+  if (S.meState === 'loading') return skeletonRows(4);
+  if (S.meState === 'error') return listErrorHTML();
+  const rows = S.me.recent.filter(r => WORD[r.id]);
+  if (!rows.length) return `<div class="empty">${peek('idle')}<b>Chưa có thẻ gần đây</b><span>Thẻ Mac nhận được sẽ hiện ở đây để bạn đánh dấu đã thuộc.</span></div>`;
+  return `<ul class="wlist" id="recent-list">${rows.map(r => wordRowHTML(WORD[r.id], 'recent', r.at)).join('')}</ul>`;
+}
+function knownHTML() {
+  if (S.meState === 'loading') return skeletonRows(3);
+  if (S.meState === 'error') return listErrorHTML();
+  const all = S.me.known.filter(k => WORD[k.id]);
+  if (!all.length) return `<div class="empty">${peek('idle')}<b>Chưa có từ nào đã thuộc</b><span>Bấm “Đã thuộc” ở Từ gần đây khi bạn đã nhớ một từ. Mac sẽ không gửi lại từ đó.</span></div>`;
+  const q = fold(S.knownQ.trim());
+  const rows = q ? all.filter(k => fold(WORD[k.id].word + ' ' + wordGloss(WORD[k.id])).includes(q)) : all;
+  if (!rows.length) return `<div class="empty">${peek('unread')}<b>Không có từ nào khớp “${esc(S.knownQ)}”</b><span>Thử từ khác, hoặc xoá ô tìm kiếm.</span></div>`;
+  return `<ul class="wlist" id="known-list">${rows.map(k => wordRowHTML(WORD[k.id], 'known', k.at)).join('')}</ul>`;
+}
+function skeletonRows(n) { return `<div aria-busy="true" aria-label="Đang tải">${Array.from({ length: n }, () => '<div class="wrow"><div class="w"><div class="sk l4" style="margin:0 0 6px"></div><div class="sk l3" style="margin:0"></div></div></div>').join('<div style="height:6px"></div>')}</div>`; }
+function listErrorHTML() { return `<div class="empty">${peek(S.meError === 'network' ? 'offline' : 'attention')}<b>Không tải được danh sách</b><span>${esc(ERR[S.meError] || ERR.server_error)}</span><button class="btn sm" data-act="reload-me">Thử lại</button></div>`; }
+
+/* ---------- 11. devices ---------- */
+function deviceRowHTML(d, { cls = '', disabled = false, confirm = false } = {}) {
+  const fresh = Date.now() - d.last < 15 * 60000;
+  return `<div class="dev ${cls === 'is-hover' ? 'is-hover' : ''}" data-dev="${d.id}"><span class="mac" aria-hidden="true">${ICON.mac}</span>
+    <div class="info"><b>${esc(d.name)}</b><span>${esc(d.os)} · Liên kết ${dmy(d.linked)} · <span data-rel="${d.last}">${fresh ? '<span class="online" aria-hidden="true"></span>' : ''}Dùng lần cuối ${esc(rel(d.last))}</span></span></div>
+    <button class="btn ghost sm ${cls === 'is-focus' ? 'is-focus' : ''}" data-act="unlink" data-id="${d.id}" aria-expanded="${confirm}" ${disabled ? 'disabled' : ''}>Huỷ liên kết</button>
+    ${confirm ? `<div class="confirm-inline" role="group" aria-label="Xác nhận huỷ liên kết ${esc(d.name)}"><span>Huỷ liên kết <b>${esc(d.name)}</b>? Máy này sẽ ngừng nhận thẻ cho tới khi liên kết lại.</span><span class="sp"></span>
+      <button class="btn danger sm" data-act="unlink-yes" data-id="${d.id}">Huỷ liên kết</button><button class="btn ghost sm" data-act="unlink-no" data-id="${d.id}">Giữ lại</button></div>` : ''}
+  </div>`;
+}
+function devicesHTML() {
+  if (S.meState === 'loading') return skeletonRows(2);
+  if (S.meState === 'error') return listErrorHTML();
+  if (!S.me.devices.length) return `<div class="empty">${peek('attention')}<b>Chưa có máy Mac nào</b><span>Mở app What's up trên Mac, chọn “Liên kết tài khoản”. Trang liên kết sẽ tự mở.</span><a class="btn sm" href="#/link?code=ok">Thử luồng liên kết</a></div>`;
+  return `<div class="stack" style="gap:8px">${S.me.devices.map(d => deviceRowHTML(d, { confirm: S.confirm === d.id })).join('')}</div>`;
+}
+
+/* ---------- page shell ---------- */
+function helloText() {
+  if (S.meState !== 'ready') return S.meState === 'error' ? 'Chưa tải được cài đặt của bạn.' : 'Đang tải cài đặt của bạn…';
+  const st = S.me.settings, packs = enabledPacks();
+  if (!st.enabled) return '<b>Đang tạm dừng.</b> Mac của bạn sẽ không nhận thẻ mới cho tới khi bật lại.';
+  if (!packs.length) return 'Bật một gói ngôn ngữ để Mac bắt đầu nhận thẻ.';
+  const l = st.translation_lang === 'system' ? 'ngôn ngữ của macOS' : langName(st.translation_lang);
+  return `Mac của bạn nhận khoảng <b>${perDay(st.interval)} thẻ mỗi ngày</b> từ <b>${packs.length} gói</b>, dịch theo <b>${esc(l)}</b>.`;
+}
+function helloPeekState() {
+  if (S.meState === 'loading') return 'idle';
+  if (S.meState === 'error') return S.meError === 'network' ? 'offline' : 'attention';
+  if (!S.me.settings.enabled) return 'quiet';
+  if (!enabledPacks().length) return 'attention';
+  return 'idle';
+}
+function renderMe() {
+  renderTopbar('me');
+  const ready = S.meState === 'ready';
+  $('#app').innerHTML = `<div class="wrap page">
+    <section class="hello">${peek(helloPeekState(), 'hello-peek', true)}<div style="flex:1;min-width:220px"><h1>${esc(S.greet)}</h1><p class="live" id="live" aria-live="polite">${helloText()}</p></div>
+      <span class="queue" id="queue" title="Số từ còn chờ gửi từ các gói đang bật">Hàng chờ <b id="queue-n">${ready ? num(queueCount()) : '…'}</b> từ</span></section>
+    <div class="me-grid">
+      <div class="left">
+        <section aria-labelledby="pv-h"><h2 class="sr" id="pv-h">Xem trước thẻ trên Mac</h2><div id="pv"></div>
+          <p class="pv-note" style="margin-top:8px">Thẻ mẫu cho thấy cài đặt của bạn hiện ra thế nào trên Mac. Web không gửi thông báo.</p></section>
+        <div id="send-slot">${ready ? sendHTML({ on: S.me.settings.enabled }) : sendHTML({ on: false, disabled: true })}</div>
+      </div>
+      <div class="right">
+        <section class="panel" aria-labelledby="iv-h"><header><div class="sp"><h3 id="iv-h">Nhịp gửi</h3><p class="desc">Bao lâu Mac nhận một thẻ. Áp dụng cho mọi máy đã liên kết.</p></div>${saveHTML('interval')}</header>
+          <div id="iv-slot">${ready ? intervalBody({ m: S.me.settings.interval, queue: queueCount() }) : '<div class="sk l2"></div><div class="sk l3"></div>'}</div></section>
+        <section class="panel" aria-labelledby="lang-h"><header><div class="sp"><h3 id="lang-h">Ngôn ngữ dịch</h3><p class="desc">Nghĩa, định nghĩa và ví dụ trên thẻ được dịch sang ngôn ngữ này. Từ gốc luôn giữ nguyên.</p></div>${saveHTML('lang')}</header>
+          <div id="lang-slot">${ready ? langsHTML({ value: S.me.settings.translation_lang }) : '<div class="sk l2"></div>'}</div></section>
+        <section class="panel" aria-labelledby="packs-h"><header><div class="sp"><h3 id="packs-h">Gói ngôn ngữ</h3><p class="desc">Bật gói nào thì Mac nhận thẻ từ gói đó. Có thể bật nhiều gói.</p></div></header>
+          <div class="packs" id="packs-slot">${ready ? M.PACKS.map(p => packCardHTML(p, !!S.me.packs[p.id])).join('') : M.PACKS.map(p => packCardHTML(p, false, { loading: true })).join('')}</div></section>
+        <div class="list-cols">
+          <section class="panel" aria-labelledby="recent-h"><header><div class="sp"><h3 id="recent-h">Từ gần đây</h3><p class="desc">Thẻ Mac đã nhận gần đây.</p></div>${saveHTML('known')}</header><div id="recent-slot">${recentHTML()}</div></section>
+          <section class="panel" aria-labelledby="known-h" id="known-panel"><header><div class="sp"><h3 id="known-h">Từ đã thuộc <span class="count-pill" id="known-n">${ready ? S.me.known.length : ''}</span></h3><p class="desc">Mac không gửi lại những từ này.</p></div>${saveHTML('unknown')}</header>
+            <div class="search" style="margin-bottom:10px">${ICON.search}<input class="input" type="search" id="known-q" data-act="known-q" placeholder="Tìm từ đã thuộc" aria-label="Tìm trong từ đã thuộc" value="${esc(S.knownQ)}" ${ready ? '' : 'disabled'}></div>
+            <div id="known-slot">${knownHTML()}</div></section>
+        </div>
+        <section class="panel" aria-labelledby="dev-h"><header><div class="sp"><h3 id="dev-h">Máy Mac đã liên kết</h3><p class="desc">Mỗi máy liên kết đều nhận thẻ theo cài đặt ở trang này.</p></div>${saveHTML('device')}</header><div id="dev-slot">${devicesHTML()}</div></section>
+      </div>
+    </div></div>`;
+  renderPreview(false);
+  updateBrandPeek();
+}
+async function loadMe() {
+  S.meState = 'loading'; S.meError = null;
+  if (location.hash.startsWith('#/me')) renderMe();
+  try { S.me = await api('GET', '/api/me'); S.meState = 'ready'; }
+  catch (e) { S.meState = 'error'; S.meError = e.error; }
+  if (location.hash.startsWith('#/me')) renderMe();
+}
+function refreshMeLive(opts = {}) {
+  const live = $('#live'); if (live) live.innerHTML = helloText();
+  setPeek($('.hello-peek'), helloPeekState());
+  const q = $('#queue-n'); if (q) countTo(q, queueCount());
+  const say = $('#iv-say'); if (say) say.innerHTML = ivSay(S.me.settings.interval, queueCount());
+  const nx = $('#pv-next'); if (nx) nx.textContent = nextCardText();
+  if (opts.lists) { $('#recent-slot').innerHTML = recentHTML(); $('#known-slot').innerHTML = knownHTML(); }
+  const kn = $('#known-n'); if (kn) kn.textContent = S.me.known.length;
+  updateBrandPeek();
+}
+/** Number counts up or down to its new value (600 ms); instant with Reduce Motion. */
+function countTo(el, to) {
+  const from = Number(String(el.textContent).replace(/\D/g, '')) || 0;
+  if (from === to || reduced()) { el.textContent = num(to); return; }
+  const t0 = performance.now(), D = 600;
+  cancelAnimationFrame(el._raf);
+  const step = t => { const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = num(Math.round(from + (to - from) * e)); if (k < 1) el._raf = requestAnimationFrame(step); };
+  el._raf = requestAnimationFrame(step);
+  const chip = el.closest('.queue'); if (chip) { chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump'); }
+}
+
+/* ---------- actions on my page ---------- */
+function setSend(on) {
+  const prev = S.me.settings.enabled;
+  commit({ key: 'enabled',
+    apply: () => { S.me.settings.enabled = on; $('#send-slot').innerHTML = sendHTML({ on }); $('#send-slot input').focus(); renderPreview(false); refreshMeLive(); },
+    revert: () => { S.me.settings.enabled = prev; $('#send-slot').innerHTML = sendHTML({ on: prev }); $('#send-slot input').focus(); $('#send-slot .sendrow').classList.add('reverted'); renderPreview(false); refreshMeLive(); },
+    call: () => api('PUT', '/api/me/settings', { enabled: on }) });
+}
+let ivSaveTimer = null, ivCommitted = null;
+function setInterval_(m, { live = false } = {}) {
+  if (ivCommitted === null) ivCommitted = S.me.settings.interval;
+  S.me.settings.interval = m;
+  $('#iv-num').textContent = fmtIv(m);
+  $('#iv-say').innerHTML = ivSay(m, queueCount());
+  const sl = $('#iv-slot .slider'); sl.setAttribute('aria-valuetext', `${fmtIv(m)}, khoảng ${perDay(m)} thẻ mỗi ngày`);
+  if (!live) sl.value = posFromIv(m);
+  $$('#iv-slot .chip').forEach(c => { const on = +c.dataset.v === m; c.setAttribute('aria-checked', on); });
+  refreshMeLive();
+  clearTimeout(ivSaveTimer);
+  ivSaveTimer = setTimeout(() => {
+    const prev = ivCommitted; ivCommitted = null; const val = S.me.settings.interval;
+    if (prev === val) return;
+    commit({ key: 'interval', apply: () => {},
+      revert: () => { S.me.settings.interval = prev; $('#iv-slot').innerHTML = intervalBody({ m: prev, queue: queueCount() }); $('#iv-slot').classList.add('reverted'); refreshMeLive(); },
+      call: () => api('PUT', '/api/me/settings', { interval: val }) });
+  }, live ? 450 : 0);
+}
+function setLang(v) {
+  const prev = S.me.settings.translation_lang; if (prev === v) return;
+  commit({ key: 'lang',
+    apply: () => { S.me.settings.translation_lang = v; $('#lang-slot').innerHTML = langsHTML({ value: v }); $(`#lang-slot [data-v="${v}"]`).focus(); renderPreview(true); refreshMeLive({ lists: true }); },
+    revert: () => { S.me.settings.translation_lang = prev; $('#lang-slot').innerHTML = langsHTML({ value: prev }); $('#lang-slot').classList.add('reverted'); renderPreview(true); refreshMeLive({ lists: true }); },
+    call: () => api('PUT', '/api/me/settings', { translation_lang: v }) });
+}
+function setPack(id, on) {
+  const key = 'pack:' + id;
+  const redraw = (lit) => {
+    const card = $(`#packs-slot [data-pack="${id}"]`); const tmp = document.createElement('div');
+    tmp.innerHTML = packCardHTML(PACK_INFO[id], !!S.me.packs[id]); const neu = tmp.firstElementChild; card.replaceWith(neu);
+    if (lit) neu.classList.add('lit');
+    $('input', neu).focus();
+    $('#lang-slot').innerHTML = langsHTML({ value: S.me.settings.translation_lang });
+    S.pvIdx = 0; renderPreview(true);
+    const pv = $('.pv'); if (pv && lit) { pv.classList.remove('glow'); void pv.offsetWidth; pv.classList.add('glow'); }
+    refreshMeLive();
+  };
+  commit({ key,
+    apply: () => { S.me.packs[id] = on; redraw(on); },
+    revert: () => { S.me.packs[id] = !on; redraw(false); $(`#packs-slot [data-pack="${id}"]`).classList.add('reverted'); },
+    call: () => api('PUT', '/api/me/packs/' + id, { enabled: on }) });
+}
+
+/* Flight: a copy of the row travels to its new list; Reduce Motion swaps it for a short fade. */
+function flyRow(fromEl, toEl, { shrink = false } = {}) {
+  return new Promise(res => {
+    if (!fromEl || !toEl || reduced()) return res();
+    const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
+    const c = fromEl.cloneNode(true); c.classList.add('flyer'); c.removeAttribute('id');
+    $$('button', c).forEach(x => x.remove());
+    Object.assign(c.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+    document.body.appendChild(c);
+    const dx = b.left - a.left + (shrink ? (b.width - a.width) / 2 : 0), dy = b.top - a.top + (shrink ? (b.height - a.height) / 2 : 0);
+    requestAnimationFrame(() => requestAnimationFrame(() => { c.style.transform = `translate(${dx}px, ${dy}px) scale(${shrink ? .3 : 1})`; if (shrink) c.style.opacity = '0'; }));
+    setTimeout(() => { c.remove(); res(); }, 440);
+  });
+}
+function collapseRow(el) {
+  if (!el) return Promise.resolve();
+  if (reduced()) { el.style.opacity = '0'; return sleep(150); }
+  el.style.height = el.offsetHeight + 'px'; el.classList.add('collapse'); void el.offsetHeight;
+  Object.assign(el.style, { height: '0px', opacity: '0', paddingTop: '0', paddingBottom: '0', marginTop: '-6px' });
+  return sleep(230);
+}
+async function markKnown(id, { undoable = true } = {}) {
+  const idx = S.me.recent.findIndex(r => r.id === id); if (idx < 0) return;
+  const entry = S.me.recent[idx], row = $(`#recent-slot [data-id="${id}"]`);
+  const focusNext = row && (row.nextElementSibling || row.previousElementSibling);
+  const nextId = focusNext && focusNext.dataset.id;
+  const ok = await commit({ key: 'known',
+    apply: () => {
+      S.me.recent.splice(idx, 1); S.me.known.unshift({ id, at: Date.now() });
+      if (S.knownQ && !fold(WORD[id].word).includes(fold(S.knownQ))) { S.knownQ = ''; $('#known-q').value = ''; }
+      $('#known-slot').innerHTML = knownHTML();
+      const target = $(`#known-slot [data-id="${id}"]`);
+      if (target) target.style.visibility = 'hidden';
+      flyRow(row, target || $('#known-panel')).then(() => { if (target) { target.style.visibility = ''; target.classList.add('arriving'); } });
+      collapseRow(row).then(() => { $('#recent-slot').innerHTML = recentHTML(); const f = nextId && $(`#recent-slot [data-id="${nextId}"] button`); (f || $('#known-q')).focus(); });
+      refreshMeLive();
+    },
+    revert: () => {
+      S.me.known = S.me.known.filter(k => k.id !== id); S.me.recent.splice(idx, 0, entry);
+      refreshMeLive({ lists: true });
+      const back = $(`#recent-slot [data-id="${id}"]`); if (back) back.classList.add('arriving', 'reverted');
+    },
+    call: () => api('POST', '/api/me/known', { id }) });
+  if (ok && undoable) toast(`Đã chuyển “${WORD[id].word}” sang Từ đã thuộc`, { undo: () => unmarkKnown(id, { undoable: false, toRecent: entry }) });
+}
+async function unmarkKnown(id, { undoable = true, toRecent = null } = {}) {
+  const idx = S.me.known.findIndex(k => k.id === id); if (idx < 0) return;
+  const entry = S.me.known[idx], row = $(`#known-slot [data-id="${id}"]`);
+  const ok = await commit({ key: 'unknown',
+    apply: () => {
+      S.me.known.splice(idx, 1);
+      if (toRecent) {
+        S.me.recent.splice(Math.min(S.me.recent.length, 0), 0, toRecent); S.me.recent.sort((a, b) => b.at - a.at);
+        $('#recent-slot').innerHTML = recentHTML();
+        const target = $(`#recent-slot [data-id="${id}"]`); if (target) target.style.visibility = 'hidden';
+        flyRow(row, target).then(() => { if (target) { target.style.visibility = ''; target.classList.add('arriving'); } });
+      } else {
+        flyRow(row, $('#queue'), { shrink: true });
+      }
+      collapseRow(row).then(() => { $('#known-slot').innerHTML = knownHTML(); refreshMeLive(); });
+      const kn = $('#known-n'); if (kn) kn.textContent = S.me.known.length;
+      const q = $('#queue-n'); if (q) countTo(q, queueCount());
+    },
+    revert: () => { S.me.known.splice(idx, 0, entry); if (toRecent) S.me.recent = S.me.recent.filter(r => r.id !== id); refreshMeLive({ lists: true }); },
+    call: () => api('DELETE', '/api/me/known/' + id, toRecent ? { restore_recent_at: toRecent.at } : undefined) });
+  if (ok && undoable) toast(`“${WORD[id].word}” đã quay lại hàng chờ`, { undo: () => reKnow(id, entry) });
+}
+async function reKnow(id, entry) {
+  await commit({ key: 'unknown',
+    apply: () => { S.me.known.splice(0, 0, entry); S.me.known.sort((a, b) => b.at - a.at); refreshMeLive({ lists: true }); const r = $(`#known-slot [data-id="${id}"]`); if (r) r.classList.add('arriving'); },
+    revert: () => { S.me.known = S.me.known.filter(k => k.id !== id); refreshMeLive({ lists: true }); },
+    call: () => api('POST', '/api/me/known', { id }) });
+}
+async function unlinkDevice(id) {
+  const idx = S.me.devices.findIndex(d => d.id === id); const dev = S.me.devices[idx];
+  const row = $(`#dev-slot [data-dev="${id}"]`);
+  S.confirm = null;
+  const ok = await commit({ key: 'device',
+    apply: () => { S.me.devices.splice(idx, 1); collapseRow(row).then(() => { $('#dev-slot').innerHTML = devicesHTML(); const f = $('#dev-slot button'); (f || $('#dev-h')).focus?.(); }); },
+    revert: () => { S.me.devices.splice(idx, 0, dev); $('#dev-slot').innerHTML = devicesHTML(); const r = $(`#dev-slot [data-dev="${id}"]`); if (r) { r.classList.add('reverted'); $('button', r).focus(); } },
+    call: () => api('DELETE', '/api/me/devices/' + id) });
+  if (ok) toast(`Đã huỷ liên kết ${dev.name}`);
+}
+</script>
+<script>
+'use strict';
+/* =====================================================================
+   LINK A MAC (component 12)
+   ===================================================================== */
+const MAC_SVG = `<svg class="macbook" viewBox="0 0 120 92" aria-hidden="true"><rect x="16" y="8" width="88" height="60" rx="6" fill="var(--surf-solid)" stroke="currentColor" stroke-width="2.4"/><path d="M4 76h112l-6 8H10z" fill="var(--surf-solid)" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><g class="screen-ok"><circle cx="60" cy="38" r="14" fill="var(--ok-bg)" stroke="var(--ok)" stroke-width="2.4"/><path d="M53 38.5l5 5 9-10" fill="none" stroke="var(--ok)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`;
+const WEB_SVG = `<svg class="web" viewBox="0 0 120 92" aria-hidden="true"><rect x="10" y="10" width="100" height="72" rx="8" fill="var(--surf-solid)" stroke="currentColor" stroke-width="2.4"/><path d="M10 26h100" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="18" r="2.4" fill="currentColor"/><circle cx="28" cy="18" r="2.4" fill="currentColor"/><rect x="24" y="38" width="48" height="8" rx="4" fill="currentColor" opacity=".25"/><rect x="24" y="54" width="70" height="8" rx="4" fill="currentColor" opacity=".15"/></svg>`;
+function linkInit(params) {
+  const kind = params.get('code') || 'ok';
+  if (!S.link || S.link.kind !== kind) {
+    const life = kind === 'short' ? 15000 : 5 * 60000;
+    S.link = { kind, device: 'MacBook Pro', os: 'macOS 15.2', exp: kind === 'expired' ? Date.now() - 1000 : Date.now() + life, step: 'confirm', busy: false, error: null };
+  }
+}
+function linkStepsHTML(cur) {
+  const steps = ['Đăng nhập', 'Xác nhận', 'Xong'];
+  return `<ol class="steps" aria-label="Các bước liên kết">${steps.map((s, i) => `<li class="${i < cur ? 'done' : i === cur ? 'cur' : ''}" ${i === cur ? 'aria-current="step"' : ''}>${i + 1}. ${s}</li>`).join('')}</ol>`;
+}
+function remain() { const ms = Math.max(0, S.link.exp - Date.now()); const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${pad(s % 60)}`; }
+function linkBodyHTML() {
+  const L = S.link;
+  if (L.kind === 'bad') return `<div class="empty" style="padding:0">${peek('attention', '', true)}<h2>Đường dẫn liên kết không đúng</h2><p>Đường dẫn này thiếu mã hoặc đã bị cắt mất một phần khi sao chép.</p>${howToReopen()}</div>`;
+  if (L.step !== 'done' && Date.now() >= L.exp) return `<div class="empty" style="padding:0">${peek('offline', '', true)}<h2>Đường dẫn đã hết hạn</h2><p>Mỗi đường dẫn liên kết chỉ dùng được trong 5 phút, để người khác không dùng lại được.</p>${howToReopen()}</div>`;
+  if (!S.session) return `${linkStepsHTML(0)}<h2>Đăng nhập để liên kết máy Mac</h2><p class="mute" style="margin-top:6px">App What's up trên Mac vừa mở trang này. Đăng nhập bằng Google để tiếp tục.</p><div id="clerk-slot">${clerkHTML()}</div>`;
+  if (L.step === 'cancelled') return `<div class="empty" style="padding:0">${peek('quiet', '', true)}<h2>Đã huỷ</h2><p>Máy Mac này chưa được liên kết. Bạn có thể đóng trang này.</p><button class="btn ghost" data-act="link-restart">Bắt đầu lại</button></div>`;
+  if (L.step === 'done') return `${linkStepsHTML(2)}<div class="link-stage" id="link-stage" style="--fly-w:100%">${WEB_SVG}<span class="token" aria-hidden="true"></span>${peek('idle', 'peek-big')}${MAC_SVG}</div>
+    <h2 tabindex="-1" id="link-done-h">Xong! Đã gửi về app</h2><p class="mute" style="margin-top:6px">Có thể đóng trang này. What's up trên <b>${esc(L.device)}</b> sẽ nhận thẻ đầu tiên trong ít phút.</p>
+    <p class="xs mute" style="margin-top:10px">Trang thật chuyển mã về app qua <code>whatsup://link?code=…</code> rồi hiện màn hình này.</p>
+    <div class="row" style="margin-top:16px"><a class="btn" href="#/me">Mở Trang của tôi</a></div>`;
+  return `${linkStepsHTML(1)}<div class="row nowrap" style="gap:14px;align-items:center"><span class="mac" style="width:56px;height:56px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--a2) 50%,var(--base));flex:none">${ICON.mac.replace('class="ico"', 'class="ico" style="width:30px;height:30px"')}</span>
+      <div><h2 style="font-size:var(--fs-l)">Liên kết máy Mac này với tài khoản <span style="overflow-wrap:anywhere">${esc(S.session.email)}</span>?</h2><p class="small mute" style="margin-top:4px">${esc(L.device)} · ${esc(L.os)}</p></div></div>
+    <p class="small" style="margin-top:16px">Máy này sẽ nhận thẻ theo cài đặt của bạn. Bạn có thể huỷ liên kết bất cứ lúc nào ở Trang của tôi.</p>
+    <p class="xs mute" style="margin-top:6px">Đường dẫn còn hiệu lực <span class="timer" id="link-timer" role="timer" aria-live="off">${remain()}</span></p>
+    ${L.error ? `<div class="errline" role="alert">Chưa liên kết được: ${esc(ERR[L.error] || ERR.server_error)} <button class="btn sm ghost" data-act="link-yes">Thử lại</button></div>` : ''}
+    <div class="row" style="margin-top:18px"><button class="btn" data-act="link-yes" ${L.busy ? 'disabled aria-busy="true"' : ''}>${L.busy ? '<span class="save" data-s="saving" style="color:inherit"><span class="spin" aria-hidden="true" style="border-color:color-mix(in srgb,var(--base) 30%,transparent);border-top-color:var(--base)"></span></span>Đang liên kết…' : 'Liên kết'}</button><button class="btn ghost" data-act="link-no" ${L.busy ? 'disabled' : ''}>Huỷ</button></div>`;
+}
+function howToReopen() { return `<ol class="small" style="text-align:left;margin:6px 0 0;padding-left:1.2em;color:var(--ink)"><li>Mở What's up trên thanh menu của Mac.</li><li>Chọn <b>Cài đặt</b> → <b>Liên kết tài khoản</b>.</li><li>Trình duyệt sẽ mở một đường dẫn mới, dùng trong 5 phút.</li></ol>`; }
+function renderLink(params) {
+  linkInit(params);
+  renderTopbar();
+  $('#app').innerHTML = `<div class="link-wrap"><section class="panel link-card" aria-labelledby="link-h"><h1 class="sr" id="link-h">Liên kết máy Mac</h1><div id="link-body">${linkBodyHTML()}</div></section></div>`;
+  const t = setInterval(() => {
+    const el = $('#link-timer');
+    if (!S.link || !location.hash.startsWith('#/link')) return clearInterval(t);
+    if (S.link.step === 'confirm' && Date.now() >= S.link.exp && S.session && !S.link.busy) { $('#link-body').innerHTML = linkBodyHTML(); announce('Đường dẫn đã hết hạn'); return; }
+    if (el) el.textContent = remain();
+  }, 1000);
+  S.timers.push(() => clearInterval(t));
+}
+async function linkYes() {
+  const L = S.link; L.busy = true; L.error = null; $('#link-body').innerHTML = linkBodyHTML();
+  try {
+    await api('POST', '/api/link/start', { device: L.device });
+    L.busy = false; L.step = 'done';
+    if (S.me) { S.me = null; S.meState = 'idle'; }
+    $('#link-body').innerHTML = linkBodyHTML();
+    $('#link-done-h').focus();
+    const stage = $('#link-stage');
+    stage.style.setProperty('--fly-w', stage.clientWidth + 'px');
+    requestAnimationFrame(() => stage.classList.add('fly'));
+    setTimeout(() => setPeek($('.peek-big', stage), 'new'), reduced() ? 0 : 250);
+    announce('Đã liên kết máy Mac. Có thể đóng trang này.');
+  } catch (e) { L.busy = false; L.error = e.error; $('#link-body').innerHTML = linkBodyHTML(); $('[data-act="link-yes"]').focus(); }
+}
+
+/* =====================================================================
+   ADMIN (components 13 to 18)
+   ===================================================================== */
+function adminTabs(cur) {
+  const t = [['users', 'Người dùng'], ['packs', 'Gói ngôn ngữ'], ['providers', 'Dịch vụ dịch']];
+  return `<nav class="tabs" aria-label="Quản trị">${t.map(([k, l]) => `<a href="#/admin/${k}" ${cur === k ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
+}
+function forbiddenHTML() {
+  return `<div class="wrap page"><div class="panel forbidden">${peek('attention', '', true)}<h1 style="margin-top:12px">Không có quyền</h1><p class="mute" style="margin:8px auto 0;max-width:46ch">Trang quản trị chỉ dành cho chủ dự án. Bạn đang đăng nhập bằng <b>${esc(S.session.email)}</b>.</p><a class="btn" style="margin-top:18px" href="#/me">Về Trang của tôi</a></div></div>`;
+}
+function adminShell(cur, inner) {
+  renderTopbar('admin');
+  if (!S.session.admin) { $('#app').innerHTML = forbiddenHTML(); return false; }
+  $('#app').innerHTML = `<div class="wrap page"><h1 style="margin-bottom:12px">Quản trị</h1>${adminTabs(cur)}<div id="admin-body">${inner}</div></div>`;
+  return true;
+}
+function adminErrorHTML(code, act) { return `<div class="panel"><div class="empty">${peek(code === 'network' ? 'offline' : 'attention')}<b>Không tải được dữ liệu</b><span>${esc(ERR[code] || ERR.server_error)}</span><button class="btn sm" data-act="${act}">Thử lại</button></div></div>`; }
+function tableSkeleton(cols, rows = 4) { return `<div class="tbl-wrap" aria-busy="true"><table class="tbl"><tbody>${Array.from({ length: rows }, () => `<tr>${Array.from({ length: cols }, () => '<td><div class="sk l3" style="margin:0"></div></td>').join('')}</tr>`).join('')}</tbody></table></div>`; }
+
+/* ---------- 13. users ---------- */
+const USER_COLS = [['email', 'Email'], ['created', 'Ngày tạo'], ['devices', 'Thiết bị', 'num'], ['packs', 'Gói đang bật'], ['last', 'Thẻ gần nhất']];
+function usersTableHTML(users, { q = '', sort = S.admin.sort, hoverRow = -1, disabled = false } = {}) {
+  const f = fold(q.trim());
+  let rows = users.filter(u => !f || fold(u.email).includes(f));
+  const k = sort.key, dir = sort.dir === 'asc' ? 1 : -1;
+  rows = rows.slice().sort((a, b) => { const va = k === 'packs' ? a.packs.length : a[k] ?? 0, vb = k === 'packs' ? b.packs.length : b[k] ?? 0; return (va > vb ? 1 : va < vb ? -1 : 0) * dir; });
+  if (!rows.length) return `<div class="panel"><div class="empty">${peek('unread')}<b>Không có người dùng khớp “${esc(q)}”</b><span>Tìm theo email, không phân biệt dấu.</span></div></div>`;
+  return `<div class="tbl-wrap"><table class="tbl cards"><caption class="sr">Người dùng, sắp theo ${USER_COLS.find(c => c[0] === k)[1]} ${sort.dir === 'asc' ? 'tăng dần' : 'giảm dần'}</caption>
+    <thead><tr>${USER_COLS.map(([key, label, c]) => `<th class="${c || ''}" aria-sort="${key === k ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button data-act="sort" data-k="${key}" ${disabled ? 'disabled' : ''}>${label}</button></th>`).join('')}</tr></thead>
+    <tbody>${rows.map((u, i) => `<tr class="${i === hoverRow ? 'is-hover' : ''}"><td data-label="Email"><b>${esc(u.email)}</b>${u.admin ? ' <span class="badge">admin</span>' : ''}</td><td data-label="Ngày tạo">${dmy(u.created)}</td><td data-label="Thiết bị" class="num">${u.devices}</td>
+      <td data-label="Gói đang bật">${u.packs.length ? u.packs.map(p => esc(PACK_INFO[p]?.name || p)).join(', ') : '<span class="mute">Chưa bật</span>'}</td><td data-label="Thẻ gần nhất">${esc(rel(u.last))}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function usersBody() {
+  const A = S.admin;
+  const top = `<div class="row" style="margin-bottom:12px"><div class="search" style="flex:1;min-width:200px;max-width:420px">${ICON.search}<input class="input" type="search" data-act="users-q" aria-label="Tìm người dùng theo email" placeholder="Tìm theo email" value="${esc(A.q)}" ${A.usersState !== 'ready' ? 'disabled' : ''}></div>
+    <label class="sortbar row small">Sắp theo <select class="input" style="width:auto;min-height:36px" data-act="sort-select">${USER_COLS.map(([k, l]) => `<option value="${k}" ${A.sort.key === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <span class="sp"></span><span class="small mute" id="users-count">${A.users ? A.users.length + ' người dùng' : ''}</span></div>`;
+  if (A.usersState === 'loading') return top + tableSkeleton(5);
+  if (A.usersState === 'error') return top + adminErrorHTML(A.usersErr, 'reload-users');
+  if (!A.users.length) return top + `<div class="panel"><div class="empty">${peek('idle')}<b>Chưa có người dùng nào</b><span>Người dùng xuất hiện ở đây sau lần đăng nhập đầu tiên.</span></div></div>`;
+  return top + `<div id="users-table">${usersTableHTML(A.users, { q: A.q })}</div>`;
+}
+async function renderUsers() {
+  const A = S.admin;
+  if (A.usersState === 'idle') A.usersState = 'loading';
+  if (!adminShell('users', usersBody())) return;
+  if (A.usersState === 'loading') {
+    try { A.users = await api('GET', '/api/admin/users'); A.usersState = 'ready'; } catch (e) { A.usersState = 'error'; A.usersErr = e.error; }
+    if (location.hash.startsWith('#/admin/users')) $('#admin-body').innerHTML = usersBody();
+  }
+}
+
+/* ---------- 14. packs table + create ---------- */
+const SRC_LANGS = ['en', 'ja', 'ko', 'zh', 'fr', 'de', 'es'];
+const TGT_LANGS = ['vi', 'en', 'ja', 'ko'];
+function statusBadge(s) { return s === 'published' ? '<span class="badge ok">Phát hành</span>' : '<span class="badge draft">Nháp</span>'; }
+function pct(a, b) { return b ? Math.round(a / b * 100) : 0; }
+function packsTableHTML(packs, { hoverRow = -1 } = {}) {
+  return `<div class="tbl-wrap"><table class="tbl cards"><caption class="sr">Gói ngôn ngữ</caption><thead><tr><th>Tên</th><th>Trạng thái</th><th>Gốc → đích</th><th class="num">Số từ</th><th>Làm giàu</th><th>Bản dịch</th></tr></thead>
+    <tbody>${packs.map((p, i) => `<tr class="${i === hoverRow ? 'is-hover' : ''} ${p.pendingCreate ? 'reverted' : ''}"><td data-label="Tên">${p.pendingCreate ? `<b>${esc(p.name)}</b> <span class="save" data-s="saving"><span class="spin"></span>Đang tạo…</span>` : `<a class="rowlink" href="#/admin/pack/${p.id}">${esc(p.name)}</a>`}</td>
+      <td data-label="Trạng thái">${statusBadge(p.status)}</td><td data-label="Gốc → đích">${esc(p.source_lang)} → ${p.targets.join(', ')}</td><td data-label="Số từ" class="num">${num(p.words)}</td>
+      <td data-label="Làm giàu">${p.words ? pct(p.enrich.done, p.words) + '%' : '—'}</td><td data-label="Bản dịch">${p.targets.map(t => `${t} ${p.enrich.done ? pct(p.tr[t].done, p.enrich.done) + '%' : '—'}`).join(' · ')}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function createFormHTML({ error = null, busy = false } = {}) {
+  return `<form class="panel" id="create-form" data-act="create" novalidate style="margin-bottom:16px" aria-labelledby="cf-h"><header><div class="sp"><h3 id="cf-h">Tạo gói mới</h3><p class="desc">Gói mới luôn ở trạng thái nháp. Người dùng chỉ thấy gói sau khi phát hành.</p></div></header>
+    <div class="grid2"><label class="field"><span>Tên gói</span><input class="input" name="name" required placeholder="Ví dụ: Tiếng Anh du lịch" ${busy ? 'disabled' : ''}></label>
+      <label class="field"><span>Ngôn ngữ gốc</span><select class="input" name="source" ${busy ? 'disabled' : ''}>${SRC_LANGS.map(l => `<option value="${l}">${langName(l)} (${l})</option>`).join('')}</select></label></div>
+    <fieldset style="border:0;padding:0;margin:14px 0 0"><legend class="small" style="font-weight:600;margin-bottom:6px">Ngôn ngữ đích</legend><div class="chips">${TGT_LANGS.map(l => `<label class="chip"><input type="checkbox" name="tgt" value="${l}" ${l === 'vi' ? 'checked' : ''} ${busy ? 'disabled' : ''}> ${langName(l)}</label>`).join('')}</div></fieldset>
+    <div class="grid2" style="margin-top:14px"><label class="field"><span>Nguồn dữ liệu</span><input class="input" name="src" placeholder="Ví dụ: Wiktionary" ${busy ? 'disabled' : ''}></label><label class="field"><span>Giấy phép</span><input class="input" name="lic" placeholder="Ví dụ: CC BY-SA 4.0" ${busy ? 'disabled' : ''}></label></div>
+    ${error ? `<div class="errline" role="alert" id="cf-err">${esc(error)}</div>` : ''}
+    <div class="row" style="margin-top:16px"><button class="btn" type="submit" ${busy ? 'disabled' : ''}>${busy ? 'Đang tạo…' : 'Tạo gói nháp'}</button><button class="btn ghost" type="button" data-act="create-cancel">Thôi</button></div></form>`;
+}
+function packsBody() {
+  const A = S.admin;
+  const top = `<div class="row" style="margin-bottom:12px"><span class="small mute">${A.packs ? A.packs.length + ' gói' : ''}</span><span class="sp"></span>${A.creating ? '' : `<button class="btn" data-act="create-open" ${A.packsState !== 'ready' ? 'disabled' : ''}>${ICON.plus}Tạo gói</button>`}</div>${A.creating ? createFormHTML() : ''}`;
+  if (A.packsState === 'loading') return top + tableSkeleton(6, 3);
+  if (A.packsState === 'error') return top + adminErrorHTML(A.packsErr, 'reload-packs');
+  if (!A.packs.length) return top + `<div class="panel"><div class="empty">${peek('idle')}<b>Chưa có gói nào</b><span>Tạo gói đầu tiên, thêm từ rồi chạy làm giàu và dịch.</span></div></div>`;
+  return top + packsTableHTML(A.packs);
+}
+async function renderPacks() {
+  const A = S.admin;
+  A.packsState = A.packs ? 'ready' : 'loading';
+  if (!adminShell('packs', packsBody())) return;
+  try { A.packs = await api('GET', '/api/admin/pipeline/packs'); A.packsState = 'ready'; } catch (e) { if (!A.packs) { A.packsState = 'error'; A.packsErr = e.error; } }
+  if (location.hash === '#/admin/packs' && !A.creating) $('#admin-body').innerHTML = packsBody();
+}
+async function createPack(form) {
+  const fd = new FormData(form), name = String(fd.get('name') || '').trim(), source_lang = fd.get('source'), targets = fd.getAll('tgt').filter(t => t !== source_lang);
+  const fail = msg => { form.outerHTML = createFormHTML({ error: msg }); const f = $('#create-form'); f.name.value = name; f.source.value = source_lang; $$('input[name=tgt]', f).forEach(c => { c.checked = fd.getAll('tgt').includes(c.value); }); f.src.value = fd.get('src'); f.lic.value = fd.get('lic'); (name ? $('[name=tgt]', f) : f.name).focus(); if (!name) f.name.setAttribute('aria-invalid', 'true'); };
+  if (!name) return fail('Cần đặt tên gói.');
+  if (!targets.length) return fail('Chọn ít nhất một ngôn ngữ đích khác ngôn ngữ gốc.');
+  const A = S.admin, temp = { id: 'tmp', name, status: 'draft', source_lang, targets, words: 0, enrich: { done: 0 }, tr: {}, pendingCreate: true };
+  A.creating = false; A.packs.unshift(temp); $('#admin-body').innerHTML = packsBody();
+  try {
+    const p = await api('POST', '/api/admin/pipeline/packs', { name, source_lang, targets, source: fd.get('src'), licence: fd.get('lic') });
+    A.packs[0] = p; toast(`Đã tạo gói nháp “${name}”`);
+    location.hash = '#/admin/pack/' + p.id;
+  } catch (e) {
+    A.packs.shift(); A.creating = true; $('#admin-body').innerHTML = packsBody();
+    fail('Chưa tạo được gói: ' + (ERR[e.error] || ERR.server_error) + ' Bấm “Tạo gói nháp” để thử lại.');
+  }
+}
+
+/* ---------- pack page: 14 detail, 15 add words, 16 pipeline, 18 CSV ---------- */
+const SAMPLE_PASTE = 'serendipity\nlaconic, quixotic, perfunctory\nwanderlust\nobfuscate\npragmatic\nzealous\nvoracious\nlucid\nmundane\nnostalgia\noblivious\npensive\nquaint\nreverie\nsanguine\nstoic\ntacit\nverbose\nwhimsical\nzenith\naloof\nbenign\ncogent\ndiligent\nempathy\nfervent\ngregarious\nhubris\nimpeccable\njuxtapose\nlethargic\nmellifluous\nnuance\nopulent\nplacid\nresolute\nsolace\ntrepidation\nh3llo\nlaconic\n#hashtag\nbrrr\nan extremely long phrase that is clearly not a single dictionary headword';
+function parseWords(text, pack) {
+  const have = new Set((pack.wordsetLower || []));
+  const seen = new Set(), ok = [], dup = [], bad = [];
+  const re = pack.source_lang === 'en' ? /^[a-z][a-z'’-]*( [a-z][a-z'’-]*){0,2}$/i : /^[\p{L}\p{M}ー々]+$/u;
+  for (const raw of text.split(/[\n,;\t]+/)) {
+    const w = raw.trim(); if (!w) continue;
+    const k = w.toLowerCase();
+    if (w.length > 40) bad.push({ w, why: 'dài quá 40 ký tự' });
+    else if (!re.test(w)) bad.push({ w, why: /\d/.test(w) ? 'có chữ số' : 'có ký tự lạ' });
+    else if (seen.has(k) || have.has(k)) dup.push(w);
+    else { seen.add(k); ok.push(w); }
+  }
+  return { ok, dup, bad };
+}
+function tallyHTML(t) {
+  return `<div class="tally" aria-live="polite"><div class="ok"><b data-count="${t.ok.length}">${t.ok.length}</b><span>từ hợp lệ</span></div><div class="dup"><b>${t.dup.length}</b><span>từ trùng, sẽ bỏ qua</span></div><div class="bad"><b>${t.bad.length}</b><span>từ bị loại</span></div></div>
+    ${t.bad.length || t.dup.length ? `<p class="tally-detail">${t.bad.slice(0, 4).map(b => `<b>${esc(b.w.length > 24 ? b.w.slice(0, 24) + '…' : b.w)}</b> ${esc(b.why)}`).join(' · ')}${t.bad.length > 4 ? ` · và ${t.bad.length - 4} từ khác` : ''}${t.dup.length ? `${t.bad.length ? ' · ' : ''}Trùng: ${t.dup.slice(0, 5).map(esc).join(', ')}` : ''}</p>` : ''}`;
+}
+function addWordsHTML(pack, { text = '', busy = false, disabled = false, error = null, over = false } = {}) {
+  const t = parseWords(text, pack);
+  return `<section class="panel" aria-labelledby="aw-h"><header><div class="sp"><h3 id="aw-h">Thêm từ</h3><p class="desc">Dán danh sách, mỗi từ một dòng hoặc cách nhau bằng dấu phẩy. Hoặc kéo thả file .txt.</p></div>${saveHTML('words')}</header>
+    <div class="drop ${over ? 'over' : ''}" id="drop"><label class="sr" for="aw-text">Danh sách từ</label><textarea class="input" id="aw-text" data-act="paste" placeholder="serendipity&#10;meticulous&#10;garrulous" ${busy || disabled ? 'disabled' : ''}>${esc(text)}</textarea><span class="dz-hint">Thả file .txt vào đây</span></div>
+    <div id="tally">${tallyHTML(t)}</div>
+    ${error ? `<div class="errline" role="alert">${esc(error)}</div>` : ''}
+    <div class="row" style="margin-top:12px"><button class="btn" data-act="add-words" ${!t.ok.length || busy || disabled ? 'disabled' : ''}>${busy ? 'Đang thêm…' : `Thêm ${t.ok.length} từ`}</button>
+      <label class="btn ghost" ${disabled ? 'aria-disabled="true"' : ''}>${ICON.file}Chọn file .txt<input type="file" accept=".txt,text/plain" class="sr" data-act="file" ${disabled ? 'disabled' : ''}></label>
+      <button class="btn soft sm" data-act="sample" ${disabled ? 'disabled' : ''}>Dán ví dụ</button></div></section>`;
+}
+function stepModel(p, step) {
+  const j = p.jobs[step] || { state: 'idle' };
+  if (step === 'enrich') return { step, title: 'Làm giàu', desc: 'Lấy phiên âm, từ loại, định nghĩa và ví dụ từ nguồn dữ liệu.', total: p.words, done: p.enrich.done, failed: p.enrich.failed, pending: p.enrich.pending, job: j, blocked: p.words ? null : 'Chưa có từ. Thêm từ ở mục bên trên.' };
+  const t = p.tr[step];
+  return { step, title: 'Dịch sang ' + langName(step), desc: 'Dịch nghĩa ngắn, định nghĩa và ví dụ bằng dịch máy (không dùng mô hình ngôn ngữ).', total: p.enrich.done, done: t.done, failed: t.failed, pending: t.pending, job: j, blocked: p.enrich.done ? null : 'Cần làm giàu ít nhất một từ trước.' };
+}
+function stepHTML(m, { failOpen = false, cls = '' } = {}) {
+  const j = m.job, running = j.state === 'running', waiting = j.state === 'waiting_batch', quota = j.state === 'quota_wait';
+  let state, badge = '';
+  if (m.blocked) { state = m.blocked; badge = '<span class="badge draft">Chưa chạy được</span>'; }
+  else if (running) { state = `<span class="dotlive" aria-hidden="true"></span>Đang chạy lô ${j.batch} · khoảng 9 từ mỗi giây`; badge = '<span class="badge">Đang chạy</span>'; }
+  else if (waiting) { const s = Math.max(0, Math.ceil((j.next_at - Date.now()) / 1000)); state = `Lô ${j.batch - 1} xong. Lô tiếp tự chạy sau <span data-countdown="${j.next_at}">0:${pad(s)}</span> (bản thật chạy theo lịch, vài phút một lô).`; badge = '<span class="badge">Chờ lô tiếp</span>'; }
+  else if (quota) { state = `Mọi dịch vụ dịch đã chạm ngưỡng 95% hạn mức tháng. Tự chạy lại từ <b>${dmy(j.until)}</b>, hoặc bật thêm dịch vụ ở tab Dịch vụ dịch.`; badge = '<span class="badge warn">Chờ hạn mức</span>'; }
+  else if (m.pending === 0 && m.total) { state = `${ICON.check} Xong ${num(m.done)} trên ${num(m.total)} từ.`; badge = '<span class="badge ok">Xong</span>'; }
+  else state = `Sẵn sàng · ${num(m.pending)} từ đang chờ.`;
+  const total = Math.max(1, m.total), id = 'fl-' + m.step + (cls ? '-ks' : '');
+  return `<div class="step ${running ? 'running' : ''}" data-step="${m.step}">
+    <h4>${esc(m.title)} ${badge}</h4><p class="xs mute">${esc(m.desc)}</p>
+    <div class="progress" role="progressbar" aria-label="Tiến độ ${esc(m.title)}" aria-valuemin="0" aria-valuemax="${m.total}" aria-valuenow="${m.done + m.failed}" aria-valuetext="${num(m.done)} xong, ${num(m.failed)} lỗi, ${num(m.pending)} chờ"><i class="done" style="width:${m.done / total * 100}%"></i><i class="fail" style="width:${m.failed / total * 100}%"></i></div>
+    <div class="counts"><span class="c">Chờ <b>${num(m.pending)}</b></span><span class="c">Xong <b>${num(m.done)}</b></span>
+      ${m.failed ? `<button class="c ${cls}" data-act="fail-toggle" data-step="${m.step}" aria-expanded="${failOpen}" aria-controls="${id}">Lỗi <b>${num(m.failed)}</b> ${failOpen ? '▾' : '▸'}</button>` : '<span class="c">Lỗi <b>0</b></span>'}</div>
+    <div class="state" role="status">${state}</div>
+    <div class="row"><button class="btn sm" data-act="run" data-step="${m.step}" ${m.blocked || running || waiting || quota || !m.pending ? 'disabled' : ''}>${running ? 'Đang chạy…' : 'Chạy'}</button>
+      <button class="btn ghost sm" data-act="run-next" data-step="${m.step}" ${waiting ? '' : 'disabled'}>Chạy lô tiếp ngay</button></div>
+    ${failOpen ? `<ul class="failist" id="${id}" aria-label="Từ lỗi và lý do">${(m.failures || []).map(f => `<li><b>${esc(f.word)}</b> · ${esc(f.reason)}</li>`).join('') || '<li class="mute">Chưa có chi tiết lỗi.</li>'}</ul>` : ''}
+  </div>`;
+}
+function csvHTML(p, { disabled = false, busy = null } = {}) {
+  return `<section class="panel" aria-labelledby="csv-h"><header><div class="sp"><h3 id="csv-h">Xuất CSV để duyệt bản dịch</h3><p class="desc">Tải file của một ngôn ngữ, sửa trong bảng tính, rồi nhập lại bằng CLI: <code>pack import ${esc(p.id)} --lang vi &lt;file&gt;</code>. Web không có chức năng nhập; dòng đã sửa được đánh dấu đã duyệt và không bị ghi đè.</p></div></header>
+    <div class="row">${p.targets.map(l => `<button class="btn ghost" data-act="csv" data-lang="${l}" ${disabled || !p.tr[l].done ? 'disabled' : ''}>${busy === l ? '<span class="save" data-s="saving"><span class="spin"></span></span>Đang tạo file…' : ICON.down + 'Tải CSV ' + esc(langName(l))}</button>`).join('')}
+      ${p.targets.some(l => !p.tr[l].done) ? '<span class="xs mute">Ngôn ngữ chưa có bản dịch nào thì chưa tải được.</span>' : ''}</div></section>`;
+}
+function packPageHTML() {
+  const A = S.admin, p = A.pack;
+  if (A.packState === 'loading' && !p) return `<div class="panel"><div class="sk l2"></div><div class="sk l3"></div><div class="sk l4"></div></div>`;
+  if (A.packState === 'error' && !p) return adminErrorHTML(A.packErr, 'reload-pack');
+  const wordsetLower = p.wordsetLower;
+  const publishBlock = S.confirm === 'publish'
+    ? `<div class="confirm-inline" role="group" aria-label="Xác nhận đổi trạng thái"><span>${p.status === 'draft' ? `Phát hành “${esc(p.name)}”? Người dùng sẽ thấy gói này và bật được ngay.` : `Chuyển “${esc(p.name)}” về nháp? Người dùng đang bật gói sẽ ngừng nhận thẻ từ gói này.`}</span><span class="sp"></span>
+       <button class="btn sm ${p.status === 'draft' ? '' : 'danger'}" data-act="status-yes">${p.status === 'draft' ? 'Phát hành' : 'Chuyển về nháp'}</button><button class="btn ghost sm" data-act="status-no">Thôi</button></div>` : '';
+  return `<div id="pk-head">${packHeadHTML(p, publishBlock)}</div>
+    <div class="grid2" style="margin-bottom:16px">
+      <section class="panel" aria-labelledby="info-h"><header><h3 id="info-h">Thông tin</h3></header><dl class="kv" id="pk-kv">${packKvHTML(p)}</dl>
+        <hr class="sep"><h4 style="margin-bottom:8px">Nguồn và giấy phép</h4>${p.sources.length ? `<ul class="small" style="margin:0;padding-left:1.1em">${p.sources.map(s => `<li><b>${esc(s.name)}</b> · ${esc(s.licence)}</li>`).join('')}</ul>` : '<p class="small mute">Chưa ghi nguồn. Cần ghi nguồn và giấy phép trước khi bán gói.</p>'}</section>
+      <div id="aw-slot">${addWordsHTML(p, { text: A.paste })}</div>
+    </div>
+    <section class="panel" aria-labelledby="pl-h" style="margin-bottom:16px"><header><div class="sp"><h3 id="pl-h">Tiến độ pipeline</h3><p class="desc">Số liệu cập nhật trực tiếp khi đang chạy. Mỗi lô 25 từ.</p></div><span class="small mute" id="pl-upd"></span></header>
+      <div class="grid2" id="steps">${stepsHTML(p)}</div></section>
+    <div id="csv-slot">${csvHTML(p)}</div>`;
+}
+function packKvHTML(p) { return `<dt>Ngôn ngữ gốc</dt><dd>${esc(langName(p.source_lang))}</dd><dt>Ngôn ngữ đích</dt><dd>${p.targets.map(langName).map(esc).join(', ')}</dd><dt>Số từ</dt><dd>${num(p.words)}</dd><dt>Trạng thái</dt><dd>${p.status === 'draft' ? 'Nháp, người dùng chưa thấy' : 'Đã phát hành'}</dd>`; }
+function packHeadHTML(p, publishBlock) {
+  return `<a href="#/admin/packs" class="small row" style="text-decoration:none;margin-bottom:8px;display:inline-flex">${ICON.back.replace('class="ico"', 'class="ico" style="width:16px;height:16px"')}Gói ngôn ngữ</a>
+    <div class="pk-head-row"><div style="flex:1;min-width:220px"><h2>${esc(p.name)}</h2><p class="small mute" style="margin-top:4px">${statusBadge(p.status)} · ${esc(langName(p.source_lang))} → ${p.targets.map(langName).map(esc).join(', ')} · tạo ${dmy(p.created)}</p></div>
+      <div class="row">${saveHTML('status')}<button class="btn ${p.status === 'draft' ? '' : 'ghost'}" data-act="status" aria-expanded="${S.confirm === 'publish'}" ${p.status === 'draft' && !p.enrich.done ? 'disabled aria-describedby="pub-why"' : ''}>${p.status === 'draft' ? 'Phát hành' : 'Chuyển về nháp'}</button></div>
+      ${p.status === 'draft' && !p.enrich.done ? '<p class="xs mute" id="pub-why" style="flex-basis:100%;text-align:right">Cần ít nhất một từ đã làm giàu mới phát hành được.</p>' : ''}
+      ${publishBlock}</div>`;
+}
+function stepsHTML(p) {
+  return ['enrich', ...p.targets].map(s => { const m = stepModel(p, s); m.failures = p.failures.filter(f => f.step === s); return stepHTML(m, { failOpen: !!S.admin.openFail[s] }); }).join('');
+}
+async function renderPack(id) {
+  const A = S.admin;
+  if (!A.pack || A.pack.id !== id) { A.pack = null; A.paste = ''; A.openFail = {}; }
+  A.packState = 'loading'; S.confirm = null;
+  if (!adminShell('packs', packPageHTML())) return;
+  await refreshPack(id, true);
+  const tick = setInterval(() => {
+    if (!location.hash.startsWith('#/admin/pack/')) return clearInterval(tick);
+    const active = A.pack && Object.values(A.pack.jobs).some(j => j.state === 'running' || j.state === 'waiting_batch' || j.state === 'quota_wait');
+    if (active) refreshPack(id);
+    $$('[data-countdown]').forEach(el => { const s = Math.max(0, Math.ceil((+el.dataset.countdown - Date.now()) / 1000)); el.textContent = '0:' + pad(s); });
+  }, 700);
+  S.timers.push(() => clearInterval(tick));
+}
+async function refreshPack(id, full) {
+  const A = S.admin;
+  try {
+    const p = await api('GET', '/api/admin/pipeline/packs/' + id);
+    const known = (A.pack && A.pack.wordsetLower) || [];
+    A.pack = { ...p, wordsetLower: known.length ? known : (M.WORDS.filter(w => w.pack === id).map(w => w.word.toLowerCase())) };
+    A.packState = 'ready';
+  } catch (e) { if (!A.pack) { A.packState = 'error'; A.packErr = e.error; } else { const u = $('#pl-upd'); if (u) u.textContent = 'Mất kết nối, đang thử lại…'; return; } }
+  if (!location.hash.startsWith('#/admin/pack/' + id) || !$('#admin-body')) return;
+  if (full || !$('#steps')) { $('#admin-body').innerHTML = packPageHTML(); return; }
+  const focusKey = document.activeElement && document.activeElement.closest('#steps') ? document.activeElement.dataset.act + ':' + document.activeElement.dataset.step : null;
+  $('#steps').innerHTML = stepsHTML(A.pack);
+  if (focusKey) { const [a, s] = focusKey.split(':'); const el = $(`#steps [data-act="${a}"][data-step="${s}"]`); if (el && !el.disabled) el.focus(); else { const any = $(`#steps [data-step="${s}"] button:not(:disabled)`); if (any) any.focus(); } }
+  const u = $('#pl-upd'); if (u) u.textContent = 'Cập nhật ' + hhmm(new Date()) + ':' + pad(new Date().getSeconds());
+  const head = $('#pk-head'); if (head && S.confirm !== 'publish' && !head.contains(document.activeElement)) head.innerHTML = packHeadHTML(A.pack, '');
+  const kv = $('#pk-kv'); if (kv) kv.innerHTML = packKvHTML(A.pack);
+  $('#csv-slot').innerHTML = csvHTML(A.pack);
+}
+function updateTally() {
+  const t = parseWords(S.admin.paste, S.admin.pack);
+  const host = $('#tally'); if (!host) return;
+  const prev = $$('b', host).map(b => +b.textContent);
+  host.innerHTML = tallyHTML(t);
+  $$('b', host).slice(0, 3).forEach((b, i) => { const to = +b.textContent; b.textContent = prev[i] ?? 0; countSmall(b, to); });
+  const btn = $('[data-act="add-words"]'); btn.disabled = !t.ok.length; btn.textContent = `Thêm ${t.ok.length} từ`;
+}
+function countSmall(el, to) { const from = +el.textContent || 0; if (reduced() || from === to) { el.textContent = to; return; } const t0 = performance.now(); const st = t => { const k = Math.min(1, (t - t0) / 220); el.textContent = Math.round(from + (to - from) * k); if (k < 1) requestAnimationFrame(st); }; requestAnimationFrame(st); }
+async function addWords() {
+  const A = S.admin, p = A.pack, t = parseWords(A.paste, p);
+  if (!t.ok.length) return;
+  const text = A.paste;
+  $('#aw-slot').innerHTML = addWordsHTML(p, { text, busy: true });
+  setSave('words', 'saving');
+  try {
+    const r = await api('POST', `/api/admin/pipeline/packs/${p.id}/words`, { words: t.ok });
+    p.wordsetLower = [...(p.wordsetLower || []), ...t.ok.map(w => w.toLowerCase())];
+    A.paste = ''; setSave('words', 'saved');
+    A.pack = { ...r.pack, wordsetLower: p.wordsetLower };
+    $('#aw-slot').innerHTML = addWordsHTML(A.pack, { text: '' });
+    $('#steps').innerHTML = stepsHTML(A.pack);
+    toast(`Đã thêm ${r.added} từ vào hàng chờ làm giàu`);
+    $('#aw-text').focus();
+  } catch (e) {
+    setSave('words', 'error', { code: e.error, retry: addWords });
+    $('#aw-slot').innerHTML = addWordsHTML(p, { text, error: 'Chưa thêm được: ' + (ERR[e.error] || ERR.server_error) + ' Danh sách vẫn còn nguyên, bấm Thêm để thử lại.' });
+  }
+}
+async function runStep(step, next) {
+  const A = S.admin, p = A.pack;
+  const st = p.jobs[step] || {}; const prev = { ...st };
+  p.jobs[step] = { ...st, state: 'running', batch: next ? (st.batch || 1) : 1 };
+  $('#steps').innerHTML = stepsHTML(p);
+  try { const r = await api('POST', `/api/admin/pipeline/packs/${p.id}/run`, { step }); A.pack = { ...r, wordsetLower: p.wordsetLower }; $('#steps').innerHTML = stepsHTML(A.pack); announce((next ? 'Đã chạy lô tiếp. ' : 'Đã bắt đầu. ') + stepModel(A.pack, step).title); }
+  catch (e) { p.jobs[step] = prev; $('#steps').innerHTML = stepsHTML(p); toast('Chưa chạy được: ' + (ERR[e.error] || ERR.server_error), { err: true }); }
+  const b = $(`#steps [data-step="${step}"] button:not(:disabled)`); if (b) b.focus();
+}
+async function setStatus() {
+  const A = S.admin, p = A.pack, prev = p.status, to = prev === 'draft' ? 'published' : 'draft';
+  S.confirm = null;
+  await commit({ key: 'status',
+    apply: () => { p.status = to; $('#admin-body').innerHTML = packPageHTML(); $('[data-act="status"]').focus(); },
+    revert: () => { p.status = prev; $('#admin-body').innerHTML = packPageHTML(); $('[data-act="status"]').focus(); },
+    call: () => api('PUT', `/api/admin/pipeline/packs/${p.id}/status`, { status: to }),
+    done: () => toast(to === 'published' ? `Đã phát hành “${p.name}”` : `Đã chuyển “${p.name}” về nháp`) });
+  if (A.packs) { const row = A.packs.find(x => x.id === p.id); if (row) row.status = p.status; }
+}
+async function downloadCsv(lang) {
+  const p = S.admin.pack; $('#csv-slot').innerHTML = csvHTML(p, { busy: lang });
+  try {
+    const r = await api('GET', `/api/admin/pipeline/packs/${p.id}/export/${lang}`);
+    const url = URL.createObjectURL(new Blob(['﻿' + r.csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = r.filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast('Đã tải ' + r.filename);
+  } catch (e) { toast('Chưa tải được CSV: ' + (ERR[e.error] || ERR.server_error), { err: true }); }
+  $('#csv-slot').innerHTML = csvHTML(p);
+}
+
+/* ---------- 17. quota meters ---------- */
+function meterColor(ratio) {
+  const t = Math.min(1, Math.max(0, (ratio - .6) / .35));
+  if (t === 0) return 'var(--ink)';
+  return t < .5 ? `color-mix(in srgb, var(--warn) ${Math.round(t * 200)}%, var(--ink))` : `color-mix(in srgb, var(--err) ${Math.round((t - .5) * 200)}%, var(--warn))`;
+}
+function meterHTML(v, { cls = '', disabled = false, loading = false } = {}) {
+  if (loading) return `<div class="meter" aria-busy="true"><div class="sk l3" style="margin:0"></div><div class="sk l2" style="height:12px"></div><div class="sk l4"></div></div>`;
+  const r = v.used / v.cap, ex = !!v.exhausted_until, col = meterColor(r);
+  let status;
+  if (!v.enabled) status = '<span class="badge draft">Đã tắt</span> Pipeline bỏ qua dịch vụ này.';
+  else if (ex) status = `<span class="badge err">Hết hạn mức</span> tới ${dmy(v.exhausted_until)}`;
+  else if (r >= .8) status = `<span class="badge warn">Gần ngưỡng</span> còn ${num(Math.round(v.cap * .95 - v.used))} ký tự`;
+  else status = `<span class="badge ok">Đang dùng</span> còn ${num(Math.round(v.cap * .95 - v.used))} ký tự trước ngưỡng`;
+  return `<article class="meter ${v.enabled ? '' : 'off'} ${cls === 'is-hover' ? 'is-hover' : ''}" style="--meter:${col};--meter-text:${col}" aria-labelledby="mt-${v.id}${cls}">
+    <div class="row nowrap"><h4 id="mt-${v.id}${cls}" style="flex:1">${esc(v.name)}</h4><label class="switch ${cls === 'is-focus' ? 'is-focus' : ''}"><input type="checkbox" role="switch" data-act="provider" data-id="${v.id}" ${v.enabled ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="Dùng ${esc(v.name)}"><span class="track"></span></label></div>
+    <div class="nums"><b>${Math.round(r * 100)}%</b> · ${num(v.used)} / ${num(v.cap)} ký tự tháng này</div>
+    <div class="bar" role="meter" aria-label="Hạn mức ${esc(v.name)}" aria-valuemin="0" aria-valuemax="${v.cap}" aria-valuenow="${v.used}" aria-valuetext="${Math.round(r * 100)} phần trăm, ngưỡng dừng 95 phần trăm"><i style="width:${Math.min(100, r * 100)}%"></i><span class="th" title="Ngưỡng dừng 95%"></span></div>
+    <div class="small">${status}</div>
+    ${v.last_error ? `<div class="xs mute">Lỗi gần nhất: ${esc(v.last_error)}</div>` : ''}
+    ${saveHTML('prov:' + v.id)}
+  </article>`;
+}
+function providersBody() {
+  const A = S.admin;
+  const intro = `<p class="small mute" style="margin-bottom:12px;max-width:80ch">Pipeline dùng lần lượt Azure, Google rồi DeepL, dừng mỗi dịch vụ ở 95% hạn mức miễn phí của tháng nên không bao giờ phát sinh phí. Hạn mức đặt lại vào ngày 1 hằng tháng.</p>`;
+  if (A.provState === 'loading' && !A.providers) return intro + `<div class="meters">${[1, 2, 3].map(() => meterHTML(null, { loading: true })).join('')}</div>`;
+  if (A.provState === 'error' && !A.providers) return intro + adminErrorHTML(A.provErr, 'reload-providers');
+  return intro + `<div class="meters" id="meters">${A.providers.map(v => meterHTML(v)).join('')}</div>
+    <div class="panel" style="margin-top:16px;border-style:dashed"><p class="small"><b>Chỉ có trong prototype:</b> giả lập các dịch vụ chạm ngưỡng để xem trạng thái “Chờ hạn mức” ở trang gói.</p><div class="row" style="margin-top:8px"><button class="btn sm ghost" data-act="drain">Cho mọi dịch vụ chạm ngưỡng</button><button class="btn sm ghost" data-act="refill">Đặt lại số liệu</button></div></div>`;
+}
+async function renderProviders() {
+  const A = S.admin; A.provState = 'loading';
+  if (!adminShell('providers', providersBody())) return;
+  const load = async () => {
+    try { A.providers = await api('GET', '/api/admin/pipeline/providers'); A.provState = 'ready'; } catch (e) { A.provState = 'error'; A.provErr = e.error; }
+    if (location.hash !== '#/admin/providers') return;
+    const m = $('#meters');
+    if (m && !m.contains(document.activeElement) && !Object.keys(S.saves).some(k => k.startsWith('prov:') && S.saves[k].s !== 'idle')) m.innerHTML = A.providers.map(v => meterHTML(v)).join('');
+    else if (!m && $('#admin-body')) $('#admin-body').innerHTML = providersBody();
+  };
+  await load();
+  const t = setInterval(() => { if (location.hash !== '#/admin/providers') return clearInterval(t); load(); }, 2000);
+  S.timers.push(() => clearInterval(t));
+}
+function setProvider(id, on) {
+  const v = S.admin.providers.find(x => x.id === id);
+  const redraw = () => { const el = $(`#meters [aria-labelledby="mt-${id}"]`); const tmp = document.createElement('div'); tmp.innerHTML = meterHTML(v); el.replaceWith(tmp.firstElementChild); $(`#meters [data-id="${id}"]`).focus(); };
+  commit({ key: 'prov:' + id, apply: () => { v.enabled = on; redraw(); }, revert: () => { v.enabled = !on; redraw(); },
+    call: () => api('PUT', '/api/admin/pipeline/providers/' + id, { enabled: on }) });
+}
+</script>
+<script>
+'use strict';
+/* =====================================================================
+   KITCHEN SINK: every component in every state. Cells are inert snapshots;
+   the real behaviour lives on the product pages.
+   ===================================================================== */
+const STATES = [['default', 'Mặc định'], ['hover', 'Hover'], ['focus', 'Focus'], ['loading', 'Đang tải'], ['empty', 'Rỗng'], ['error', 'Lỗi'], ['disabled', 'Tắt']];
+const na = why => `<p class="xs mute">Không áp dụng: ${esc(why)}</p>`;
+function saveStatic(s) { const k = '__ks' + s; S.saves[k] = { s }; const h = saveHTML(k).replace('data-s="saved"', 'data-s="saved" style="animation:none"'); delete S.saves[k]; return h; }
+function withState(tmp, fn) { const keep = {}; for (const k in tmp) { keep[k] = S[k]; S[k] = tmp[k]; } try { return fn(); } finally { Object.assign(S, keep); } }
+const KS_ME = () => ({ settings: { enabled: true, interval: 60, translation_lang: 'vi' }, packs: { 'en-core': true, 'en-academic': false, 'ja-n5': false }, recent: [{ id: 'w1', at: Date.now() - 12 * 60000 }, { id: 'w2', at: Date.now() - 72 * 60000 }, { id: 'w3', at: Date.now() - 132 * 60000 }], known: [{ id: 'w12', at: Date.now() - 2 * 86400000 }, { id: 'w10', at: Date.now() - 3 * 86400000 }], devices: [{ id: 'k1', name: 'MacBook Air', os: 'macOS 15.2', linked: Date.now() - 21 * 86400000, last: Date.now() - 5 * 60000 }] });
+function pvWrap(inner, extra = '') { return `<article class="pv ${extra}"><div class="layers"><div class="layer">${inner}</div></div>${extra.includes('paused') ? `<div class="pause-note">${peek('quiet')}<span><b>Đang tạm dừng.</b> Mac sẽ không nhận thẻ mới.</span></div>` : ''}</article>`; }
+function ksPack() { return { id: 'ks', name: 'Tiếng Anh du lịch', status: 'draft', source_lang: 'en', targets: ['vi'], created: Date.now(), sources: [], words: 42, enrich: { pending: 12, done: 28, failed: 2 }, tr: { vi: { pending: 20, done: 8, failed: 0 } }, jobs: {}, failures: [{ word: 'brrr', step: 'enrich', reason: 'Không giống một từ tiếng Anh (không có nguyên âm)' }, { word: 'sonder', step: 'enrich', reason: 'Wiktionary không có mục từ này' }], wordsetLower: ['serendipity'] }; }
+
+function ksComponents() {
+  const me = KS_ME();
+  const W = id => WORD[id];
+  const C = [];
+  const add = (id, title, desc, cells, cell) => C.push({ id, title, desc, cells, cell });
+  const loginBox = (h, st = 'idle') => `<div style="text-align:center">${peek(st)}<p class="round" style="margin:6px 0 0">Yo!</p>${h}</div>`;
+  add('c1', '1. Màn hình đăng nhập', 'Chỉ có khung Clerk với một nút Google. Bao quanh là lời chào ngẫu nhiên, Peek và nền theo giờ.', {
+    default: loginBox(clerkHTML()), hover: loginBox(clerkHTML({ cls: 'is-hover' })), focus: loginBox(clerkHTML({ cls: 'is-focus' })),
+    loading: loginBox(clerkHTML({ state: 'loading' })), empty: na('khung đăng nhập luôn có nút Google'),
+    error: loginBox(clerkHTML({ state: 'error' }), 'attention'), disabled: loginBox(clerkHTML({ state: 'disabled' })) + '<p class="xs mute">Khi script Clerk chưa tải xong.</p>' });
+  const tb = (u, o) => `<div class="topbar" style="position:static">${topbarHTML(u, o)}</div>`;
+  const admin = { email: 'chu.du.an@example.com', admin: true }, user = { email: 'lan.nguyen@example.com', admin: false };
+  add('c2', '2. Thanh trên cùng', 'Avatar, email, nút đăng xuất; liên kết “Quản trị” chỉ admin thấy. Peek ở logo phản ánh trạng thái chung.', {
+    default: tb(admin, {}), hover: tb(admin, { opts: { hover: 'nav' } }), focus: tb(admin, { opts: { focus: true } }),
+    loading: `<div class="topbar" style="position:static"><div class="inner"><span class="brand">${peek('idle')}What's up</span><div class="user"><div class="sk" style="width:32px;height:32px;border-radius:50%"></div><div class="sk l3" style="width:140px;margin:0"></div></div></div></div>`,
+    empty: tb(user, {}) + '<p class="xs mute">Người dùng thường: không có “Quản trị”.</p>', error: tb(admin, { opts: { peek: 'offline' } }) + '<p class="xs mute">Mất kết nối: Peek ở logo chuyển sang mất kết nối.</p>',
+    disabled: tb(admin, { opts: { disabled: true, peek: 'quiet' } }) + '<p class="xs mute">Đang đăng xuất; Peek yên lặng khi tắt gửi thẻ.</p>' }, '560px');
+  add('c3', '3. Thông báo lưu và lỗi chung', 'Dấu lưu nhỏ cạnh điều khiển; toast cho việc đã làm (có Hoàn tác); banner cho mất mạng và hết phiên.', {
+    default: saveStatic('saved') + toastS('Đã chuyển “serendipity” sang Từ đã thuộc', { undo: true }), hover: toastS('Đã huỷ liên kết MacBook Air', { undo: true, cls: 'is-hover' }),
+    focus: toastS('“frugal” đã quay lại hàng chờ', { undo: true, cls: 'is-focus' }), loading: saveStatic('saving'),
+    empty: saveStatic('idle') + '<p class="xs mute">Không có gì đang lưu: dấu ẩn đi, vẫn giữ chỗ để bố cục không nhảy.</p>',
+    error: saveStatic('error') + `<div class="banner" style="animation:none;margin-top:8px">${peek('offline')}<span><b>Mất kết nối mạng.</b></span><button class="btn sm"><span>Thử kết nối lại</span></button></div><div class="banner warn" style="animation:none;margin-top:8px">${peek('attention')}<span><b>Phiên đăng nhập đã hết.</b></span><button class="btn sm"><span>Đăng nhập lại</span></button></div>` + toastS('Máy chủ gặp lỗi khi lưu. Bấm Thử lại.', { err: true }),
+    disabled: na('thông báo không có trạng thái tắt') }, '340px');
+  const pv = (w, setting, o = {}) => withState({ me }, () => pvWrap(previewInner(cardModel(w, setting), { setting, nextText: 'Thẻ tiếp theo khoảng 20:45', ...o }), o.extra || ''));
+  add('c4', '4. Thẻ xem trước', 'Bản sao thẻ trên Mac; đổi ngôn ngữ dịch thì mờ chéo sang bản mới. “Dịch bởi Google” khi bản dịch đến từ Google.', {
+    default: pv(W('w2'), 'vi'), hover: pv(W('w1'), 'vi', { cls: 'is-hover' }), focus: pv(W('w5'), 'vi', { cls: 'is-focus' }),
+    loading: pvLoadingHTML(), empty: pvEmptyHTML(), error: pvErrorHTML('network'),
+    disabled: pv(W('w4'), 'vi', { extra: 'paused', peekState: 'quiet' }),
+    'Bản gốc (Theo máy, macOS English)': withState({ demo: { ...S.demo, macLang: 'en' } }, () => pv(W('w3'), 'system')),
+    'Thiếu bản dịch': pv(W('w6'), 'vi'), 'Tiếng Nhật': pv(W('w1'), 'ja') }, '320px');
+  add('c5', '5. Công tắc “Gửi thẻ từ”', 'Tắt thì thẻ xem trước xám đi và Peek chuyển sang yên lặng.', {
+    default: sendHTML({ on: true, key: '__k' }), hover: sendHTML({ on: true, cls: 'is-hover', key: '__k' }), focus: sendHTML({ on: false, cls: 'is-focus', key: '__k' }),
+    loading: sendHTML({ on: false, key: '__k' }).replace(saveHTML('__k'), saveStatic('saving')), empty: na('công tắc luôn có giá trị'),
+    error: sendHTML({ on: true, key: '__k' }).replace(saveHTML('__k'), saveStatic('error')), disabled: sendHTML({ on: false, disabled: true, key: '__k' }) });
+  add('c6', '6. Chọn chu kỳ', 'Thanh trượt thang log 5 phút tới 24 giờ cùng bốn mốc gợi ý. Câu diễn giải đổi theo tay kéo.', {
+    default: intervalBody({ m: 60, queue: 2988 }), hover: intervalBody({ m: 30, queue: 2988 }).replace('class="chip"', 'class="chip is-hover"'), focus: intervalBody({ m: 120, queue: 2988, cls: 'is-focus' }),
+    loading: '<div class="sk l2"></div><div class="sk l3"></div><div class="sk l4"></div>', empty: na('chu kỳ luôn có giá trị, mặc định 60 phút'),
+    error: saveStatic('error') + intervalBody({ m: 60, queue: 2988 }), disabled: intervalBody({ m: 1440, queue: 2988, disabled: true }) }, '300px');
+  const lang = o => withState({ me }, () => langsHTML(o));
+  add('c7', '7. Chọn ngôn ngữ dịch', '“Theo máy” cùng các ngôn ngữ mà gói có bản dịch; mỗi lựa chọn có một dòng giải thích.', {
+    default: lang({ value: 'system' }), hover: lang({ value: 'system', hover: 'vi' }), focus: lang({ value: 'vi', focus: 'ja' }),
+    loading: '<div class="sk l2"></div><div class="sk l2"></div>', empty: withState({ me: { ...me, packs: {} } }, () => langsHTML({ value: 'system' })) + '<p class="xs mute">Chưa bật gói nào: vẫn chọn được, mỗi dòng nói rõ chưa có bản dịch.</p>',
+    error: saveStatic('error') + lang({ value: 'system' }), disabled: lang({ value: 'vi', disabled: true }) }, '320px');
+  const P = M.PACKS[0], P2 = M.PACKS[2];
+  add('c8', '8. Thẻ gói ngôn ngữ', 'Bật gói thì thẻ sáng lên và số từ trong hàng chờ tăng. Góc phải chừa chỗ cho “Đã mua / Chưa mua”.', {
+    default: packCardHTML(P2, false, { cls: 'ks1' }), hover: packCardHTML(P2, false, { cls: 'is-hover' }), focus: packCardHTML(P, true, { cls: 'ks2' }).replace('class="switch"', 'class="switch is-focus"'),
+    loading: packCardHTML(P, false, { loading: true }), empty: `<div class="empty">${peek('idle')}<b>Chưa có gói nào được phát hành</b><span>Gói mới sẽ hiện ở đây.</span></div>`,
+    error: packCardHTML(P2, false, { cls: 'ks3', error: 'Chưa bật được gói: ' + ERR.network }), disabled: packCardHTML(P2, false, { cls: 'ks4', disabled: true }),
+    'Bật': packCardHTML(P, true, { cls: 'ks5' }), 'Chừa chỗ: đã mua': packCardHTML(P2, true, { cls: 'ks6', access: 'owned' }), 'Chừa chỗ: chưa mua': packCardHTML(M.PACKS[1], false, { cls: 'ks7', access: 'locked', disabled: true }) });
+  const list = (kind, rows, o) => withState({ me }, () => `<ul class="wlist">${rows.map(r => wordRowHTML(W(r.id), kind, r.at, o)).join('')}</ul>`);
+  const withMe = (st, fn) => withState({ me, meState: st, meError: 'network' }, fn);
+  add('c9', '9. Từ gần đây', 'Bấm “Đã thuộc”: dòng bay sang Từ đã thuộc, có Hoàn tác vài giây (cả Ctrl Z).', {
+    default: list('recent', me.recent), hover: list('recent', me.recent.slice(0, 1), { cls: 'is-hover' }), focus: list('recent', me.recent.slice(0, 1), { cls: 'is-focus' }),
+    loading: withMe('loading', recentHTML), empty: withState({ me: { ...me, recent: [] }, meState: 'ready' }, recentHTML), error: withMe('error', recentHTML), disabled: list('recent', me.recent.slice(0, 2), { disabled: true }) }, '320px');
+  add('c10', '10. Từ đã thuộc', 'Tìm kiếm không phân biệt dấu; “Bỏ đánh dấu” đưa từ bay ngược về hàng chờ.', {
+    default: list('known', me.known), hover: list('known', me.known.slice(0, 1), { cls: 'is-hover' }), focus: list('known', me.known.slice(0, 1), { cls: 'is-focus' }),
+    loading: withMe('loading', knownHTML), empty: withState({ me: { ...me, known: [] }, meState: 'ready' }, knownHTML), error: withMe('error', knownHTML), disabled: list('known', me.known, { disabled: true }),
+    'Tìm không thấy': withState({ me, meState: 'ready', knownQ: 'xyz' }, knownHTML) }, '320px');
+  const d = me.devices[0];
+  add('c11', '11. Danh sách thiết bị', 'Tên máy, ngày liên kết, lần dùng cuối. “Huỷ liên kết” xác nhận ngay tại dòng, không dùng hộp thoại.', {
+    default: deviceRowHTML(d), hover: deviceRowHTML(d, { cls: 'is-hover' }), focus: deviceRowHTML(d, { cls: 'is-focus' }), loading: withMe('loading', devicesHTML),
+    empty: withState({ me: { ...me, devices: [] }, meState: 'ready' }, devicesHTML), error: withMe('error', devicesHTML), disabled: deviceRowHTML(d, { disabled: true }),
+    'Xác nhận tại dòng': deviceRowHTML(d, { confirm: true }) }, '360px');
+  const L = o => withState({ session: admin, link: { kind: 'ok', device: 'MacBook Pro', os: 'macOS 15.2', exp: Date.now() + 272000, step: 'confirm', busy: false, error: null, ...o } }, linkBodyHTML);
+  add('c12', '12. Luồng liên kết', 'Ba bước: đăng nhập, xác nhận, xong. Bước xong có Peek ló lên và một mảnh thẻ bay từ trang web về máy Mac.', {
+    default: L({}), hover: L({}).replace('class="btn" data-act="link-yes"', 'class="btn is-hover" data-act="link-yes"'), focus: L({}).replace('class="btn ghost" data-act="link-no"', 'class="btn ghost is-focus" data-act="link-no"'),
+    loading: L({ busy: true }), empty: withState({ session: null, link: { kind: 'ok', exp: Date.now() + 1e5, step: 'confirm' } }, linkBodyHTML) + '<p class="xs mute">Chưa đăng nhập: bước 1.</p>',
+    error: L({ kind: 'bad' }), disabled: L({ exp: Date.now() - 1 }) + '<p class="xs mute">Đường dẫn hết hạn (5 phút).</p>',
+    'Lỗi khi liên kết': L({ error: 'server_error' }), 'Xong': L({ step: 'done' }), 'Đã huỷ': L({ step: 'cancelled' }) }, '360px');
+  const users = [{ email: 'chu.du.an@example.com', created: Date.now() - 40 * 864e5, devices: 2, packs: ['en-core'], last: Date.now() - 12 * 6e4, admin: true }, { email: 'lan.nguyen@example.com', created: Date.now() - 18 * 864e5, devices: 1, packs: ['en-core', 'en-academic'], last: Date.now() - 47 * 6e4 }, { email: 'quang.le@example.com', created: Date.now() - 4 * 864e5, devices: 0, packs: [], last: null }];
+  add('c13', '13. Bảng người dùng', 'Sắp xếp theo từng cột, tìm theo email. Dưới 720 px bảng thành thẻ, có ô chọn sắp xếp.', {
+    default: usersTableHTML(users, { sort: { key: 'created', dir: 'desc' } }), hover: usersTableHTML(users, { hoverRow: 1, sort: { key: 'email', dir: 'asc' } }),
+    focus: usersTableHTML(users, { sort: { key: 'devices', dir: 'desc' } }).replace('data-k="devices"', 'data-k="devices" class="is-focus"'), loading: tableSkeleton(5, 3),
+    empty: usersTableHTML(users, { q: 'zzz' }), error: adminErrorHTML('server_error', 'noop'), disabled: withState({ session: user }, forbiddenHTML).replace('class="wrap page"', '') }, '560px');
+  const packs = [{ id: 'en-core', name: 'Tiếng Anh thông dụng', status: 'published', source_lang: 'en', targets: ['vi', 'ja'], words: 3000, enrich: { done: 2986 }, tr: { vi: { done: 2971 }, ja: { done: 1840 } } }, { id: 'ks', name: 'Tiếng Anh du lịch', status: 'draft', source_lang: 'en', targets: ['vi'], words: 42, enrich: { done: 28 }, tr: { vi: { done: 8 } } }];
+  const kp = ksPack();
+  add('c14', '14. Bảng và trang chi tiết gói', 'Tạo gói (luôn là nháp), đổi nháp/phát hành có xác nhận tại chỗ, ngôn ngữ gốc và đích, nguồn và giấy phép.', {
+    default: packsTableHTML(packs), hover: packsTableHTML(packs, { hoverRow: 0 }), focus: createFormHTML().replace('class="input" name="name"', 'class="input is-focus" name="name"'),
+    loading: tableSkeleton(6, 2) + packsTableHTML([{ ...packs[1], name: 'Tiếng Hàn sơ cấp', pendingCreate: true, words: 0, enrich: { done: 0 } }]), empty: `<div class="empty">${peek('idle')}<b>Chưa có gói nào</b><span>Tạo gói đầu tiên, thêm từ rồi chạy làm giàu và dịch.</span></div>`,
+    error: createFormHTML({ error: 'Cần đặt tên gói.' }), disabled: withState({ admin: { ...S.admin, pack: { ...kp, enrich: { pending: 0, done: 0, failed: 0 }, words: 0 } }, confirm: null }, packPageHTML).split('<div class="grid2"')[0],
+    'Xác nhận phát hành': withState({ admin: { ...S.admin, pack: kp }, confirm: 'publish' }, packPageHTML).split('<div class="grid2"')[0] }, '560px');
+  const aw = o => addWordsHTML(kp, o).replace(saveHTML('words'), o.save ? saveStatic(o.save) : saveStatic('idle'));
+  add('c15', '15. Ô thêm từ', 'Dán hoặc kéo thả file; số từ hợp lệ, trùng và bị loại hiện ngay khi dán, trước khi gửi.', {
+    default: aw({ text: 'serendipity\nmeticulous, garrulous\nlaconic\nh3llo\nlaconic\n#tag' }), hover: aw({ text: '' }).replace('class="btn ghost"', 'class="btn ghost is-hover"'),
+    focus: aw({ text: 'wanderlust' }).replace('class="input" id="aw-text"', 'class="input is-focus" id="aw-text"'), loading: aw({ text: 'laconic\nquixotic', busy: true, save: 'saving' }),
+    empty: aw({ text: '' }), error: aw({ text: 'laconic\nquixotic', error: 'Chưa thêm được: ' + ERR.network + ' Danh sách vẫn còn nguyên.', save: 'error' }), disabled: aw({ text: '', disabled: true }),
+    'Đang kéo file vào': aw({ text: '', over: true }) }, '340px');
+  const step = (s, job, o = {}) => { const p = { ...kp, jobs: { [s]: job } }; const m = stepModel(p, s); m.failures = kp.failures; return stepHTML(m, { cls: o.cls || '', failOpen: o.open }); };
+  add('c16', '16. Tiến độ pipeline', 'Hai bước “Làm giàu” và “Dịch sang …”: nút chạy, “Chạy lô tiếp ngay”, đếm chờ/xong/lỗi, thanh tiến độ cập nhật trực tiếp.', {
+    default: step('enrich', { state: 'idle' }), hover: step('enrich', { state: 'idle' }).replace('class="btn sm" data-act="run"', 'class="btn sm is-hover" data-act="run"'),
+    focus: step('enrich', { state: 'idle' }, { cls: 'is-focus' }), loading: step('enrich', { state: 'running', batch: 2 }),
+    empty: stepHTML(stepModel({ ...kp, words: 0, enrich: { pending: 0, done: 0, failed: 0 }, jobs: {} }, 'enrich')), error: step('enrich', { state: 'idle' }, { open: true }),
+    disabled: stepHTML(stepModel({ ...kp, enrich: { pending: 42, done: 0, failed: 0 }, tr: { vi: { pending: 0, done: 0, failed: 0 } }, jobs: {} }, 'vi')),
+    'Chờ lô tiếp': step('enrich', { state: 'waiting_batch', batch: 3, next_at: Date.now() + 5000 }), 'Chờ hạn mức': step('vi', { state: 'quota_wait', until: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1).getTime() }),
+    'Xong': stepHTML(stepModel({ ...kp, tr: { vi: { pending: 0, done: 28, failed: 0 } }, jobs: {} }, 'vi')) }, '320px');
+  const pv0 = { id: 'azure', name: 'Azure Translator', used: 1214300, cap: 2000000, enabled: true }, pvNear = { id: 'google', name: 'Google Cloud Translation', used: 451200, cap: 500000, enabled: true };
+  add('c17', '17. Đồng hồ hạn mức dịch vụ dịch', 'Số ký tự đã dùng trên hạn mức tháng, vạch ngưỡng 95%. Màu đổi dần từ chữ thường sang hổ phách rồi đỏ khi gần ngưỡng, không nhấp nháy.', {
+    default: meterHTML(pv0, { cls: 'a' }), hover: meterHTML(pvNear, { cls: 'is-hover' }), focus: meterHTML(pv0, { cls: 'is-focus' }), loading: meterHTML(null, { loading: true }),
+    empty: meterHTML({ ...pv0, id: 'e', used: 0 }, { cls: 'e' }) + '<p class="xs mute">Đầu tháng, chưa dùng ký tự nào.</p>',
+    error: meterHTML({ id: 'deepl', name: 'DeepL API Free', used: 476800, cap: 500000, enabled: true, exhausted_until: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1).getTime(), last_error: 'Đã chạm ngưỡng 95%, tạm dừng tới đầu tháng sau' }, { cls: 'x' }),
+    disabled: meterHTML({ ...pv0, id: 'off', enabled: false }, { cls: 'off' }), 'Gần ngưỡng (82%)': meterHTML({ ...pvNear, id: 'n2', used: 410000 }, { cls: 'n2' }) }, '300px');
+  add('c18', '18. Xuất CSV để duyệt bản dịch', 'Nút tải CSV theo ngôn ngữ và một dòng hướng dẫn nhập lại bằng CLI. Web không có chức năng nhập.', {
+    default: csvHTML({ ...kp, targets: ['vi', 'ja'], tr: { vi: { done: 8 }, ja: { done: 3 } } }), hover: csvHTML(kp).replace('class="btn ghost"', 'class="btn ghost is-hover"'), focus: csvHTML(kp).replace('class="btn ghost"', 'class="btn ghost is-focus"'),
+    loading: csvHTML(kp, { busy: 'vi' }), empty: csvHTML({ ...kp, tr: { vi: { done: 0 } } }), error: toastS('Chưa tải được CSV: ' + ERR.server_error, { err: true }), disabled: csvHTML(kp, { disabled: true }) }, '420px');
+  return C;
+}
+function toastS(m, o = {}) { return `<div class="toast ${o.err ? 'err' : ''}" style="animation:none"><span>${esc(m)}</span>${o.undo ? `<button class="btn sm ${o.cls || ''}">Hoàn tác</button>` : ''}</div>`; }
+function renderKitchen() {
+  renderTopbar();
+  const comps = ksComponents();
+  $('#app').innerHTML = `<div class="wrap page">
+    <h1>Kitchen sink</h1><p class="mute" style="margin-top:6px;max-width:80ch">Mọi component ở mọi trạng thái. Dùng thanh Demo ở trên để đổi sáng/tối, khung giờ (năm bảng màu) và giảm chuyển động. Các ô ở đây là ảnh chụp trạng thái nên không bấm được; bấm thử ở các trang thật.</p>
+    <nav class="ks-toc" aria-label="Mục lục component"><a href="#ks-peek">Peek</a>${comps.map(c => `<a href="#${c.id}" data-anchor>${esc(c.title)}</a>`).join('')}</nav>
+    <section class="ks-sec" id="ks-peek"><h2>Peek, sáu trạng thái</h2><p>Mỗi lần đổi trạng thái chạy đúng một animation ngắn (tối đa 2 giây). Peek đứng yên thì chớp mắt mỗi 2 tới 3 phút. Bấm để chạy lại animation.</p>
+      <div class="peeks">${Object.entries(PEEK_LABEL).map(([k, l]) => `<figure>${peek(k, 'ks-pk', l)}<figcaption>${esc(l.replace('Peek: ', '').replace('Peek ', ''))}</figcaption><button class="btn soft sm" data-act="replay" data-state="${k}">Chạy lại</button></figure>`).join('')}
+      <figure>${peek('idle', 'ks-blink')}<figcaption>Chớp mắt (đứng yên)</figcaption><button class="btn soft sm" data-act="blink">Chớp mắt</button></figure></div></section>
+    ${comps.map(c => `<section class="ks-sec" id="${c.id}" style="--cell:${c.cell || '260px'}"><h2>${esc(c.title)}</h2><p>${esc(c.desc)}</p><div class="ks-grid">
+      ${[...STATES.map(([k, l]) => [l, c.cells[k]]), ...Object.entries(c.cells).filter(([k]) => !STATES.some(s => s[0] === k))].map(([l, h]) => `<div class="ks-cell"><span class="lbl">${esc(l)}</span><div class="box" inert>${h ?? na('chưa vẽ')}</div></div>`).join('')}
+    </div></section>`).join('')}
+  </div>`;
+}
+
+/* =====================================================================
+   TOKENS, MOTION SPEC, CONTRAST, FLOWS
+   ===================================================================== */
+const MOTION = [
+  ['Lưu: đang lưu', 'Bắt đầu một thao tác ghi', 'Vòng xoay cho tới khi máy chủ trả lời, 800 ms mỗi vòng', 'linear', 'Vòng chấm tĩnh, không xoay'],
+  ['Lưu: đã lưu', 'Máy chủ trả lời thành công', 'Dấu tick vẽ trong --dur-s (220 ms), tự mờ sau 1,8 s', '--ease-out', 'Hiện ngay, vẫn mờ đi (chỉ đổi độ mờ)'],
+  ['Lưu: lỗi', 'Máy chủ trả lỗi', 'Giá trị cũ trở lại, nền chớp màu lỗi --dur-l (400 ms)', '--ease-out', 'Giữ nguyên (chỉ đổi màu)'],
+  ['Toast vào/ra', 'Xong một việc có thể hoàn tác', 'Trượt lên 12 px + hiện --dur-s; ra --dur-xs', '--ease-out / --ease-in', 'Chỉ mờ dần --dur-xs'],
+  ['Banner lỗi chung', 'Mất mạng hoặc hết phiên', 'Trượt xuống từ trên --dur-m (320 ms)', '--ease-out', 'Chỉ mờ dần --dur-xs'],
+  ['Thẻ xem trước đổi nội dung', 'Đổi ngôn ngữ dịch, bật tắt gói, “Thẻ mẫu khác”', 'Mờ chéo + lệch 6 px, --dur-m', '--ease-in-out', 'Mờ chéo --dur-xs, không lệch'],
+  ['Thẻ xem trước sáng viền', 'Bật một gói', 'Vòng sáng lan ra 900 ms, một lần', '--ease-out', 'Bỏ'],
+  ['Thẻ xem trước tạm dừng', 'Tắt “Gửi thẻ từ”', 'Chuyển xám --dur-l', '--ease-out', 'Giữ (chỉ đổi màu)'],
+  ['Thẻ gói sáng lên', 'Bật gói', 'Nền gradient hiện --dur-l + vòng sáng 700 ms một lần', '--ease-out', 'Nền đổi màu; bỏ vòng sáng'],
+  ['Số đếm hàng chờ', 'Bật/tắt gói, đã thuộc, bỏ đánh dấu', 'Đếm dần --dur-count (600 ms), nhãn phồng nhẹ 500 ms', 'ease-out bậc ba', 'Đổi số ngay, không phồng'],
+  ['Dòng bay sang “Đã thuộc”', 'Bấm “Đã thuộc”', 'Bản sao dòng bay tới vị trí mới --dur-flight (420 ms); dòng cũ thu lại --dur-s', '--ease-in-out', 'Dòng cũ mờ đi, dòng mới hiện dần --dur-s'],
+  ['Dòng bay về hàng chờ', 'Bấm “Bỏ đánh dấu”', 'Bản sao thu nhỏ bay vào nhãn Hàng chờ --dur-flight', '--ease-in-out', 'Dòng mờ đi; số hàng chờ đổi ngay'],
+  ['Xác nhận tại dòng', 'Bấm “Huỷ liên kết”, “Phát hành”', 'Mở ra + lệch 4 px --dur-s', '--ease-out', 'Chỉ mờ dần --dur-xs'],
+  ['Công tắc', 'Bật/tắt', 'Núm trượt --dur-s', '--ease-out', 'Núm nhảy ngay, nền đổi màu'],
+  ['Liên kết thành công', 'Máy chủ xác nhận liên kết', 'Peek ló lên --dur-peek (1,2 s); mảnh thẻ bay từ web sang Mac 900 ms; dấu tick trên màn Mac hiện sau 1 s', '--ease-peek / --ease-in-out', 'Peek đổi trạng thái bằng mờ 200 ms; không bay; dấu tick hiện ngay'],
+  ['Đổi trạng thái Peek', 'Mỗi lần trạng thái đổi', 'Một animation ngắn theo trạng thái, 600–1200 ms, tối đa 2 s', '--ease-peek, --ease-in-out', 'Mờ 200 ms, không di chuyển'],
+  ['Peek chớp mắt', 'Peek đứng yên, mỗi 2–3 phút', '180 ms', '--ease-in-out', 'Bỏ'],
+  ['Đổi bảng màu theo giờ', 'Sang khung giờ mới', 'Nội suy màu --dur-palette (2,4 s)', '--ease-in-out', 'Giữ (chỉ đổi màu)'],
+  ['Thanh tiến độ pipeline', 'Mỗi lần số liệu cập nhật', 'Chiều rộng --dur-m', '--ease-out', 'Đổi ngay'],
+  ['Đồng hồ hạn mức', 'Số ký tự đổi', 'Chiều rộng + màu --dur-l; màu đổi dần theo tỉ lệ, không nhấp nháy', '--ease-out', 'Chỉ đổi màu'],
+  ['Khung xương lúc tải', 'Đang tải dữ liệu', 'Nhấp nháy độ mờ 1,4 s, chỉ trong lúc tải', '--ease-in-out', 'Tĩnh'],
+  ['Số đếm khi dán từ', 'Gõ hoặc dán vào ô thêm từ', 'Đếm dần 220 ms', 'linear', 'Đổi số ngay']
+];
+function hexRgb(h) { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); }
+function mix(a, b, t) { return a.map((v, i) => v * t + b[i] * (1 - t)); }
+function lum(c) { const f = v => v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); const [r, g, b] = c.map(f); return .2126 * r + .7152 * g + .0722 * b; }
+function ratio(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+const PAL_HEX = { mist: [['#b8d4c8', '#a9c1dc', '#c7bfe0'], ['#3d5a52', '#3b5170', '#4f4870']], matcha: [['#d6e2bf', '#a9c8a4', '#7fae9f'], ['#4a5a3c', '#3c5c4a', '#2f5752']], ocean: [['#c3dde3', '#9fc1d4', '#8aa6c6'], ['#2f5560', '#2f4c66', '#33456a']], dusty: [['#efcfd2', '#d6c3dd', '#b4c3dc'], ['#6a4a55', '#574a66', '#3f5068']], lavender: [['#e3d9ef', '#c5c3e6', '#a9b8dc'], ['#4d4366', '#424a6e', '#384f6c']] };
+const TONE = { light: { ink: '#1f2430', mute: '#464b58', base: '#ffffff', surf: ['#ffffff', .86], surf2: ['#ffffff', .66], ok: ['#1f6b47', '#e3f3ea'], err: ['#a1202e', '#fbe8ea'], warn: ['#8a4f00', '#fdf0dc'] },
+  dark: { ink: '#eef0f4', mute: '#bcc1cc', base: '#10131a', surf: ['#14171f', .86], surf2: ['#14171f', .62], ok: ['#9fdcbc', '#173327'], err: ['#ffb4bb', '#3b1a20'], warn: ['#f2c47b', '#3a2c12'] } };
+/** Worst-case contrast of text on the backgrounds it can sit on, for one palette and one mode. */
+function contrastRow(pal, mode) {
+  const T = TONE[mode], [s1, s2, s3] = PAL_HEX[pal][mode === 'dark' ? 1 : 0].map(hexRgb), base = hexRgb(T.base);
+  const page0 = mix(s2, base, .18);
+  const pages = [page0, mix(s1, page0, .75), mix(s2, page0, .55), mix(s3, page0, .65)];
+  const surf = pages.map(p => mix(hexRgb(T.surf[0]), p, T.surf[1]));
+  const surf2 = surf.map(sf => mix(hexRgb(T.surf2[0]), sf, T.surf2[1]));
+  const caps = [mix(s2, base, .6), s1, s3];
+  const min = (fg, bgs) => Math.min(...bgs.map(b => ratio(hexRgb(fg), b)));
+  return {
+    'Chữ trên nền trang': min(T.ink, pages), 'Chữ phụ trên nền trang': min(T.mute, pages), 'Chữ phụ trên thẻ': min(T.mute, surf.concat(surf2)),
+    'Chữ trên đầu thẻ xem trước': min(T.ink, caps), 'Nút (nền chữ, chữ nền)': ratio(hexRgb(T.base), hexRgb(T.ink)),
+    'Xanh “đã lưu”': ratio(hexRgb(T.ok[0]), hexRgb(T.ok[1])), 'Đỏ lỗi': ratio(hexRgb(T.err[0]), hexRgb(T.err[1])), 'Hổ phách cảnh báo': ratio(hexRgb(T.warn[0]), hexRgb(T.warn[1]))
+  };
+}
+function renderSpec() {
+  renderTopbar();
+  const cs = getComputedStyle(document.documentElement);
+  const tok = (names) => names.map(n => `<tr><td><code>${n}</code></td><td><code>${esc(cs.getPropertyValue(n).trim())}</code></td></tr>`).join('');
+  const order = paletteOrder(new Date());
+  const crow = [];
+  for (const p of PALETTES) for (const m of ['light', 'dark']) crow.push([p, m, contrastRow(p, m)]);
+  const keys = Object.keys(crow[0][2]);
+  $('#app').innerHTML = `<div class="wrap page">
+    <h1>Token, chuyển động và luồng</h1>
+    <p class="mute" style="margin-top:6px;max-width:80ch">Mọi giá trị dưới đây đọc trực tiếp từ CSS custom properties của trang, nên dev lấy lại được nguyên khối <code>:root</code>.</p>
+    <section class="panel" style="margin-top:20px" aria-labelledby="fl-h"><header><h2 id="fl-h">Ba luồng bấm thử</h2></header>
+      <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))">
+        <div><h3>a. Người dùng mới</h3><ol class="small"><li>Thanh Demo: “Đăng nhập là” → Người dùng thường.</li><li><a href="#/login" data-act="flow-a">Đăng nhập</a> → Tiếp tục với Google.</li><li>Bật gói “Tiếng Nhật N5” hoặc “Tiếng Anh học thuật”.</li><li>Ngôn ngữ dịch → Tiếng Việt, xem thẻ xem trước mờ chéo sang bản dịch.</li></ol></div>
+        <div><h3>b. Liên kết máy Mac</h3><ol class="small"><li><a href="#/link?code=ok" data-act="flow-b">Mở đường dẫn từ app</a> (đã đăng xuất sẽ qua bước đăng nhập).</li><li>Bấm Liên kết, xem Peek và mảnh thẻ bay về Mac.</li><li>Thử “Đường dẫn liên kết” → Sai / Đã hết hạn / Hết hạn sau 15 giây.</li></ol></div>
+        <div><h3>c. Admin chạy pipeline</h3><ol class="small"><li>Đăng nhập là chủ dự án, vào <a href="#/admin/packs">Quản trị → Gói</a>.</li><li>Tạo gói (nguồn tiếng Anh, đích Tiếng Việt).</li><li>“Dán ví dụ”, xem số hợp lệ/trùng/loại, bấm Thêm.</li><li>Chạy Làm giàu, rồi Dịch sang Tiếng Việt; xem lô, “Chạy lô tiếp ngay”, lỗi kèm lý do; tải CSV.</li></ol></div>
+      </div></section>
+    <section class="panel" style="margin-top:16px" aria-labelledby="pal-h"><header><div class="sp"><h2 id="pal-h">Năm bảng màu</h2><p class="desc">Cùng quy tắc với app Mac (PaletteSchedule.swift): mỗi ngày xáo năm bảng bằng SplitMix64 theo ngày, mỗi khung giờ một bảng. Hôm nay: ${SLOT_LABEL.map((l, i) => `${l} ${PAL_NAME[order[i]]}`).join(' · ')}.</p></div></header>
+      <div class="swatches">${PALETTES.map(p => `<div class="swatch"><div class="g" style="background:linear-gradient(100deg,${PAL_HEX[p][0].join(',')})"></div><div class="g" style="height:40px;background:linear-gradient(100deg,${PAL_HEX[p][1].join(',')})"></div><div class="t"><b>${PAL_NAME[p]}</b><br><code>${PAL_HEX[p][0].join(' ')}</code><br><code>${PAL_HEX[p][1].join(' ')}</code></div></div>`).join('')}</div></section>
+    <section class="panel" style="margin-top:16px" aria-labelledby="cr-h"><header><div class="sp"><h2 id="cr-h">Tương phản WCAG AA</h2><p class="desc">Tính trong trình duyệt trên nền xấu nhất mà mỗi loại chữ có thể nằm lên (điểm đậm nhất của từng vệt màu Aurora). Đạt khi từ 4,5 trở lên.</p></div></header>
+      <div class="tbl-wrap"><table class="spec"><thead><tr><th>Bảng màu</th>${keys.map(k => `<th>${k}</th>`).join('')}</tr></thead><tbody>${crow.map(([p, m, r]) => `<tr><td><b>${PAL_NAME[p]}</b> ${m === 'dark' ? 'tối' : 'sáng'}</td>${keys.map(k => `<td class="${r[k] >= 4.5 ? 'cr-pass' : 'cr-fail'}">${r[k].toFixed(2)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>
+    <section class="panel" style="margin-top:16px" aria-labelledby="mo-h"><header><div class="sp"><h2 id="mo-h">Đặc tả chuyển động</h2><p class="desc">Mỗi chuyển động nói lên một việc vừa xảy ra. Không có chuyển động trang trí lặp mãi; vòng xoay và khung xương chỉ chạy trong lúc chờ.</p></div></header>
+      <div class="tbl-wrap"><table class="spec"><thead><tr><th>Chuyển động</th><th>Tác nhân</th><th>Thời lượng</th><th>Easing</th><th>Khi giảm chuyển động</th></tr></thead><tbody>${MOTION.map(r => `<tr>${r.map((c, i) => `<td>${i === 0 ? '<b>' + esc(c) + '</b>' : esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>
+    <section class="panel" style="margin-top:16px" aria-labelledby="tk-h"><header><h2 id="tk-h">Token</h2></header>
+      <div class="grid2"><div class="tbl-wrap"><table class="spec"><thead><tr><th>Chuyển động</th><th>Giá trị</th></tr></thead><tbody>${tok(['--dur-instant', '--dur-xs', '--dur-s', '--dur-m', '--dur-l', '--dur-count', '--dur-flight', '--dur-peek', '--dur-palette', '--ease-out', '--ease-in-out', '--ease-in', '--ease-peek'])}</tbody></table></div>
+      <div class="tbl-wrap"><table class="spec"><thead><tr><th>Khoảng cách, bo góc, chữ, bóng</th><th>Giá trị</th></tr></thead><tbody>${tok(['--sp-1', '--sp-2', '--sp-3', '--sp-4', '--sp-5', '--sp-6', '--sp-7', '--r-s', '--r-m', '--r-l', '--r-xl', '--fs-xs', '--fs-s', '--fs-m', '--fs-l', '--fs-xl', '--fs-xxl', '--font', '--font-round', '--shadow-1', '--shadow-2'])}</tbody></table></div>
+      <div class="tbl-wrap"><table class="spec"><thead><tr><th>Màu theo chế độ hiện tại</th><th>Giá trị</th></tr></thead><tbody>${tok(['--ink', '--mute', '--base', '--surf', '--surf-2', '--line', '--ok', '--ok-bg', '--err', '--err-bg', '--warn', '--warn-bg', '--a1', '--a2', '--a3'])}</tbody></table></div></div></section>
+  </div>`;
+}
+
+/* =====================================================================
+   ROUTER
+   ===================================================================== */
+function route() {
+  S.timers.forEach(f => f()); S.timers = [];
+  const h = location.hash || '#/login';
+  const [path, qs] = h.slice(1).split('?');
+  const params = new URLSearchParams(qs || '');
+  $$('#demo nav a').forEach(a => { const ap = a.getAttribute('href').slice(1).split('?')[0]; a.toggleAttribute('aria-current', path === ap || (ap === '/admin/users' && path.startsWith('/admin'))); if (a.hasAttribute('aria-current')) a.setAttribute('aria-current', 'page'); });
+  S.confirm = null;
+  const needAuth = !['/login', '/kitchen', '/spec', '/link'].includes(path);
+  if (needAuth && !S.session) { renderLogin(h); return; }
+  if (path === '/login') { if (S.session) { location.hash = '#/me'; return; } renderLogin(S.loginReturn); }
+  else if (path === '/me') { if (S.meState === 'ready' && S.me) renderMe(); else loadMe(); }
+  else if (path === '/link') { if (!S.session) S.loginReturn = h; renderLink(params); }
+  else if (path === '/admin' || path === '/admin/users') { S.admin.usersState = S.admin.users ? 'ready' : 'idle'; renderUsers(); }
+  else if (path === '/admin/packs') renderPacks();
+  else if (path.startsWith('/admin/pack/')) renderPack(path.split('/')[3]);
+  else if (path === '/admin/providers') renderProviders();
+  else if (path === '/kitchen') renderKitchen();
+  else if (path === '/spec') renderSpec();
+  else { location.hash = '#/me'; return; }
+  const app = $('#app'); if (document.activeElement === document.body || !app.contains(document.activeElement)) app.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+
+/* =====================================================================
+   EVENTS (one delegated listener per event type)
+   ===================================================================== */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el || el.closest('[inert]')) return;
+  const a = el.dataset.act, id = el.dataset.id;
+  switch (a) {
+    case 'google': signIn(); break;
+    case 'signout': S.session = null; S.me = null; S.meState = 'idle'; S.admin.users = null; S.admin.packs = null; S.link = null; clearBanner(); S.greet = greeting(); location.hash = '#/login'; toast('Đã đăng xuất'); break;
+    case 'reconnect': el.disabled = true; api('GET', '/api/me').then(() => { clearBanner(); toast('Đã kết nối lại'); route(); }).catch(() => { el.disabled = false; }); break;
+    case 'relogin': { const back = location.hash; S.session = null; clearBanner(); S.loginReturn = back; renderLogin(back); break; }
+    case 'retry': { const st = S.saves[el.dataset.key]; if (st && st.retry) st.retry(); break; }
+    case 'undo': if (S.undo) S.undo.fn(); break;
+    case 'reload-me': loadMe(); break;
+    case 'speak': { const u = new SpeechSynthesisUtterance(el.dataset.word); u.lang = el.dataset.lang === 'ja' ? 'ja-JP' : 'en-US'; speechSynthesis.cancel(); speechSynthesis.speak(u); break; }
+    case 'pv-next': S.pvIdx++; renderPreview(true); $('[data-act="pv-next"]', $('.pv .layer:last-child')).focus(); break;
+    case 'iv-chip': setInterval_(+el.dataset.v); el.focus(); break;
+    case 'lang': setLang(el.dataset.v); break;
+    case 'known': markKnown(id); break;
+    case 'unknown': unmarkKnown(id); break;
+    case 'unlink': S.confirm = S.confirm === id ? null : id; $('#dev-slot').innerHTML = devicesHTML(); { const b = $(`#dev-slot [data-act="${S.confirm ? 'unlink-no' : 'unlink'}"][data-id="${id}"]`); if (b) b.focus(); } break;
+    case 'unlink-no': S.confirm = null; $('#dev-slot').innerHTML = devicesHTML(); $(`#dev-slot [data-act="unlink"][data-id="${id}"]`).focus(); break;
+    case 'unlink-yes': unlinkDevice(id); break;
+    case 'link-yes': linkYes(); break;
+    case 'link-no': S.link.step = 'cancelled'; $('#link-body').innerHTML = linkBodyHTML(); $('#link-body button').focus(); break;
+    case 'link-restart': S.link = null; route(); break;
+    case 'sort': { const k = el.dataset.k, s = S.admin.sort; S.admin.sort = { key: k, dir: s.key === k && s.dir === 'asc' ? 'desc' : 'asc' }; $('#users-table').innerHTML = usersTableHTML(S.admin.users, { q: S.admin.q }); $(`#users-table [data-k="${k}"]`).focus(); break; }
+    case 'reload-users': S.admin.usersState = 'idle'; renderUsers(); break;
+    case 'reload-packs': renderPacks(); break;
+    case 'reload-pack': renderPack(location.hash.split('/')[3]); break;
+    case 'reload-providers': renderProviders(); break;
+    case 'create-open': S.admin.creating = true; $('#admin-body').innerHTML = packsBody(); $('#create-form [name=name]').focus(); break;
+    case 'create-cancel': S.admin.creating = false; $('#admin-body').innerHTML = packsBody(); $('[data-act="create-open"]').focus(); break;
+    case 'status': S.confirm = S.confirm === 'publish' ? null : 'publish'; $('#admin-body').innerHTML = packPageHTML(); $(S.confirm ? '[data-act="status-no"]' : '[data-act="status"]').focus(); break;
+    case 'status-no': S.confirm = null; $('#admin-body').innerHTML = packPageHTML(); $('[data-act="status"]').focus(); break;
+    case 'status-yes': setStatus(); break;
+    case 'sample': S.admin.paste = SAMPLE_PASTE; $('#aw-text').value = SAMPLE_PASTE; updateTally(); $('#aw-text').focus(); break;
+    case 'add-words': addWords(); break;
+    case 'run': runStep(el.dataset.step, false); break;
+    case 'run-next': runStep(el.dataset.step, true); break;
+    case 'fail-toggle': { const s = el.dataset.step; S.admin.openFail[s] = !S.admin.openFail[s]; $('#steps').innerHTML = stepsHTML(S.admin.pack); $(`#steps [data-act="fail-toggle"][data-step="${s}"]`).focus(); break; }
+    case 'csv': downloadCsv(el.dataset.lang); break;
+    case 'drain': M.drainProviders(); renderProviders(); toast('Mọi dịch vụ đã chạm ngưỡng 95%'); break;
+    case 'refill': M.resetProviders(); renderProviders(); toast('Đã đặt lại số liệu'); break;
+    case 'replay': { const p = $('.ks-pk', el.closest('figure')); const st = el.dataset.state; p.dataset.state = st === 'idle' ? 'quiet' : 'idle'; setPeek(p, st); break; }
+    case 'blink': { const p = $('.ks-blink'); p.classList.add('blink'); setTimeout(() => p.classList.remove('blink'), 220); break; }
+    case 'flow-a': $('#d-role').value = 'user'; if (S.session) { S.session = null; S.me = null; S.meState = 'idle'; } break;
+  }
+});
+document.addEventListener('change', e => {
+  const el = e.target, a = el.dataset.act;
+  if (a === 'send') setSend(el.checked);
+  else if (a === 'pack') setPack(el.dataset.id, el.checked);
+  else if (a === 'provider') setProvider(el.dataset.id, el.checked);
+  else if (a === 'iv') setInterval_(ivFromPos(+el.value), { live: true });
+  else if (a === 'sort-select') { S.admin.sort = { key: el.value, dir: el.value === 'email' ? 'asc' : 'desc' }; $('#users-table').innerHTML = usersTableHTML(S.admin.users, { q: S.admin.q }); }
+  else if (a === 'file') readFile(el.files[0]);
+});
+document.addEventListener('input', e => {
+  const el = e.target, a = el.dataset.act;
+  if (a === 'iv') setInterval_(ivFromPos(+el.value), { live: true });
+  else if (a === 'known-q') { S.knownQ = el.value; $('#known-slot').innerHTML = knownHTML(); }
+  else if (a === 'users-q') { S.admin.q = el.value; $('#users-table').innerHTML = usersTableHTML(S.admin.users, { q: el.value }); }
+  else if (a === 'paste') { S.admin.paste = el.value; updateTally(); }
+});
+document.addEventListener('submit', e => { if (e.target.dataset.act === 'create') { e.preventDefault(); createPack(e.target); } });
+document.addEventListener('keydown', e => {
+  /* Arrow keys move inside radio groups (roving tabindex). */
+  const r = e.target.closest('[role="radio"]');
+  if (r && ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(e.key)) {
+    const all = $$('[role="radio"]:not(:disabled)', r.closest('[role="radiogroup"]')); const i = all.indexOf(r);
+    const n = all[(i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length];
+    e.preventDefault(); n.click(); n.focus?.(); return;
+  }
+  if (e.key === 'Escape') {
+    if (S.confirm && $('#dev-slot')) { const id = S.confirm; S.confirm = null; $('#dev-slot').innerHTML = devicesHTML(); const b = $(`#dev-slot [data-act="unlink"][data-id="${id}"]`); if (b) b.focus(); }
+    else if (S.confirm === 'publish') { S.confirm = null; $('#admin-body').innerHTML = packPageHTML(); $('[data-act="status"]').focus(); }
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && S.undo && !/INPUT|TEXTAREA/.test(e.target.tagName)) { e.preventDefault(); S.undo.fn(); }
+});
+/* Drag and drop a .txt file onto the add-words box. */
+document.addEventListener('dragover', e => { const d = e.target.closest && e.target.closest('#drop'); if (d) { e.preventDefault(); d.classList.add('over'); } });
+document.addEventListener('dragleave', e => { const d = e.target.closest && e.target.closest('#drop'); if (d && !d.contains(e.relatedTarget)) d.classList.remove('over'); });
+document.addEventListener('drop', e => { const d = e.target.closest && e.target.closest('#drop'); if (!d) return; e.preventDefault(); d.classList.remove('over'); readFile(e.dataTransfer.files[0]); });
+function readFile(f) {
+  if (!f) return;
+  if (!/\.txt$|^text\//.test(f.name + ' ' + f.type) && f.type !== 'text/plain') { toast('Chỉ nhận file .txt', { err: true }); return; }
+  const rd = new FileReader();
+  rd.onload = () => { S.admin.paste = (S.admin.paste ? S.admin.paste + '\n' : '') + rd.result; $('#aw-text').value = S.admin.paste; updateTally(); toast(`Đã đọc ${f.name}`); };
+  rd.readAsText(f);
+}
+
+/* =====================================================================
+   DEMO CONTROLS + INIT
+   ===================================================================== */
+$('#d-slot').addEventListener('change', e => { S.demo.slot = e.target.value; applyAppearance(); });
+$('#d-theme').addEventListener('change', e => { S.demo.theme = e.target.value; applyAppearance(); if (location.hash === '#/spec') renderSpec(); });
+$('#d-rm').addEventListener('change', e => { S.demo.rm = e.target.checked; applyAppearance(); });
+$('#d-fail').addEventListener('change', e => { M.failNext = e.target.value || null; });
+$('#d-slow').addEventListener('change', e => { M.slow = e.target.checked; });
+$('#d-role').addEventListener('change', e => { if (S.session) { S.session = { email: e.target.value === 'admin' ? 'chu.du.an@example.com' : 'lan.nguyen@example.com', admin: e.target.value === 'admin' }; route(); } });
+$('#d-maclang').addEventListener('change', e => { S.demo.macLang = e.target.value; if (location.hash.startsWith('#/me') && S.meState === 'ready') { $('#lang-slot').innerHTML = langsHTML({ value: S.me.settings.translation_lang }); renderPreview(true); refreshMeLive({ lists: true }); } else if (location.hash === '#/kitchen') renderKitchen(); });
+$('#d-link').addEventListener('change', e => { S.link = null; location.hash = '#/link?code=' + e.target.value; });
+$('#d-collapse').addEventListener('click', e => { const c = $('#demo').classList.toggle('collapsed'); e.target.textContent = c ? 'Mở rộng' : 'Thu gọn'; e.target.setAttribute('aria-expanded', !c); });
+new ResizeObserver(() => document.documentElement.style.setProperty('--demo-h', $('#demo').offsetHeight + 'px')).observe($('#demo'));
+/* Relative times ("5 phút trước") stay fresh. */
+setInterval(() => { $$('[data-rel]').forEach(el => { const fresh = Date.now() - +el.dataset.rel < 15 * 60000; el.innerHTML = (fresh ? '<span class="online" aria-hidden="true"></span>' : '') + 'Dùng lần cuối ' + rel(+el.dataset.rel); }); }, 30000);
+
+fillSlotSelect();
+applyAppearance();
+route();
+</script>
+</body>
+</html>

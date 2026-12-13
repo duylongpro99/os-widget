@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's up: icon thay thế Peek</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0f14);--ink:light-dark(#1f2430,#eef0f4);--mute:light-dark(#5d6270,#a3a8b4);--line:light-dark(#e5e7ec,#262a33);--panel:light-dark(#f6f7f9,#151820)}
+html[data-theme=light]{color-scheme:light}html[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding:clamp(22px,3.2vw,44px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:Fredoka,Inter,sans-serif;font-weight:600;letter-spacing:-.01em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,4.4vw,46px)}h2{font-size:clamp(22px,2.6vw,28px);margin-bottom:10px}h3{font-size:21px}
+.lede{color:var(--mute);max-width:74ch;margin:10px 0 0}
+.ctl{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+.ctl .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.ctl .lab{font-size:13px;color:var(--mute)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:500 14px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 13px;cursor:pointer;min-height:36px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,370px),1fr));gap:18px;margin-top:22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.card.base{border-style:dashed}
+.card .top{display:flex;gap:16px;align-items:center}
+.hero{--cut:var(--bg);width:112px;height:112px;flex:none;border-radius:26px;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink)}
+.hero svg{width:84px;height:84px}
+.tag{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.02em;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--mute);margin-bottom:6px}
+.pun{color:var(--mute);font-size:14px;margin-top:4px}
+.bars{display:grid;gap:6px}
+.bar{display:flex;align-items:center;justify-content:flex-end;gap:14px;height:26px;padding:0 12px;border-radius:8px;font:500 13px -apple-system,system-ui,sans-serif}
+.bar.l{--cut:#ececec;background:#ececec;color:#1d1d1f}.bar.d{--cut:#2a2a2c;background:#2a2a2c;color:#f5f5f7}
+.bar svg{width:18px;height:18px}.bar .ghost{opacity:.55;display:flex;gap:12px;align-items:center}
+.bar .ghost i{display:block;width:15px;height:10px;border:1.5px solid currentColor;border-radius:3px}
+.bar .ghost i.w{border-radius:50% 50% 0 0;border-bottom:0;height:8px}
+.states{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.st{--cut:var(--bg);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 2px 5px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--ink);cursor:pointer;font:inherit}
+.st svg{width:30px;height:30px}.st span{font-size:11px;color:var(--mute);white-space:nowrap}
+.st[aria-pressed=true]{border-color:var(--ink)}
+.wid{--cut:transparent;display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;color:#1f2430;background:radial-gradient(80% 140% at 0% 0%,#c3dde3 0,transparent 65%),radial-gradient(80% 160% at 100% 100%,#8aa6c6 0,transparent 65%),#9fc1d4;font:600 15px Fredoka,sans-serif}
+.wid svg{width:22px;height:22px}.wid small{margin-left:auto;font:500 12px Inter,sans-serif;opacity:.75}
+.wid.lav{background:radial-gradient(80% 140% at 0% 0%,#e3d9ef 0,transparent 65%),radial-gradient(80% 160% at 100% 100%,#a9b8dc 0,transparent 65%),#c5c3e6}
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:14px}
+.pc b{display:block;font-size:12px;letter-spacing:.03em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}
+.pc ul{margin:0;padding-left:18px}
+.story{font-size:14.5px;margin:0}
+.pick{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));margin-top:12px}
+.pick div{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-size:15px}
+.pick div b{font-family:Fredoka,sans-serif;font-size:18px;font-weight:600;display:block;margin-bottom:4px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em}
+.tw{overflow-x:auto}
+.dots{letter-spacing:2px;white-space:nowrap}
+
+/* icon strokes */
+svg.ic{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+svg.ic .fb{transform-box:fill-box;transform-origin:center}
+svg.ic .bot{transform-box:fill-box;transform-origin:50% 100%}
+svg.ic .vb{transform-box:view-box;transform-origin:12px 12px}
+.play .a-rise{animation:rise 1s cubic-bezier(.3,1.5,.5,1)}
+.play .a-rise-big{animation:riseBig 1.1s cubic-bezier(.3,1.4,.5,1)}
+.play .a-shake{animation:shake .7s ease-in-out}
+.play .a-blink{animation:blink .32s .5s}
+.play .a-zz{animation:zz 2.2s ease-in-out}
+.play .a-pulse{animation:pulse 1.6s ease-in-out}
+.play .a-pop{animation:pop .5s .75s both cubic-bezier(.3,1.8,.5,1)}
+.play .a-dot{animation:dot .9s ease-in-out 2}
+.play .a-dot.d2{animation-delay:.15s}.play .a-dot.d3{animation-delay:.3s}
+.play .a-grow{animation:grow .9s cubic-bezier(.3,1.4,.5,1)}
+.play .a-look{animation:look 1.4s ease-in-out}
+.play .a-look-late{animation:lookLate 1.6s ease-in-out}
+.play .a-jump{animation:jump .8s cubic-bezier(.3,1.6,.5,1)}
+.play .a-spin{animation:spin 1.3s cubic-bezier(.2,.8,.3,1.08)}
+.play .a-drift{animation:drift 2s ease-in-out}
+.play .a-lit{animation:lit .35s both}
+.play .a-lit.d1{animation-delay:.1s}.play .a-lit.d2{animation-delay:.35s}.play .a-lit.d3{animation-delay:.6s}.play .a-lit.d4{animation-delay:.85s}
+.play .a-unlit{animation:unlit .5s 1.5s both}
+.play .a-flick{animation:flick 1.2s}
+.play .a-fly{animation:fly 1s cubic-bezier(.2,.9,.3,1.1)}
+.play .a-draw{animation:draw 1s ease-out}
+.play .a-hover{animation:hover 2s ease-in-out}
+@keyframes rise{0%{transform:translateY(7px)}100%{transform:none}}
+@keyframes riseBig{0%{transform:translateY(10px)}100%{transform:none}}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-1.4px) rotate(-6deg)}40%{transform:translateX(1.4px) rotate(6deg)}60%{transform:translateX(-1px) rotate(-4deg)}80%{transform:translateX(1px) rotate(3deg)}}
+@keyframes blink{50%{transform:scaleY(.1)}}
+@keyframes zz{0%{opacity:0;transform:translate(-2px,3px)}30%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes pulse{50%{opacity:.25}}
+@keyframes pop{0%{transform:scale(0)}100%{transform:scale(1)}}
+@keyframes dot{0%,60%,100%{transform:none}30%{transform:translateY(-2.4px)}}
+@keyframes grow{0%{transform:scaleY(0)}100%{transform:none}}
+@keyframes look{0%,100%{transform:none}30%,45%{transform:scaleX(-1)}}
+@keyframes lookLate{0%,55%,100%{transform:none}70%,85%{transform:scaleX(-1)}}
+@keyframes jump{0%{transform:none}35%{transform:translateY(-3.5px)}100%{transform:none}}
+@keyframes spin{0%{transform:rotate(-400deg)}100%{transform:none}}
+@keyframes drift{50%{transform:rotate(-22deg)}}
+@keyframes lit{0%{opacity:0}100%{opacity:.9}}
+@keyframes unlit{0%{opacity:.9}100%{opacity:0}}
+@keyframes flick{0%,100%{opacity:0}20%,30%{opacity:.8}25%{opacity:.2}}
+@keyframes fly{0%{transform:translate(-12px,12px) scale(.4);opacity:0}60%{opacity:1}100%{transform:none}}
+@keyframes draw{0%{stroke-dashoffset:16;opacity:0}20%{opacity:1}100%{stroke-dashoffset:0}}
+@keyframes hover{50%{transform:translateY(-1.3px)}}
+@media (prefers-reduced-motion:reduce){.play *{animation:none!important}}
+@media (max-width:520px){.pc{grid-template-columns:1fr}.states{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1>Icon thay thế Peek</h1>
+  <p class="lede">Bảy hướng mới cho icon thanh menu của What's up, đặt cạnh Peek hiện tại để so. Mỗi hướng có đủ sáu trạng thái app đang dùng: bình thường, tin mới, chưa đọc, yên lặng, mất kết nối và cần chú ý. Tất cả là icon đơn sắc (template) nên tự đổi màu theo thanh menu sáng hay tối, và hiển thị ở đúng cỡ 18&nbsp;px như trên máy thật.</p>
+</div></section>
+
+<div class="ctl"><div class="wrap">
+  <span class="lab">Trạng thái</span>
+  <div class="seg" id="stateSeg"></div>
+  <span class="lab">Giao diện</span>
+  <div class="seg" id="themeSeg"></div>
+  <div class="seg"><button id="replay" type="button">Phát lại chuyển động</button></div>
+</div></div>
+
+<section class="band" style="padding-top:8px"><div class="wrap">
+  <div class="grid" id="grid"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>So nhanh</h2>
+  <div class="tw"><table id="cmp"><thead><tr><th>Hướng</th><th>Đọc rõ ở 18 px</th><th>Khác biệt</th><th>Kể chuyện</th><th>Cách báo tin chưa đọc</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Gợi ý của tôi</h2>
+  <div class="pick">
+    <div><b>1. Mắt ^ ^</b>Gọn nhất và có chơi chữ: dấu mũ ^ chính là chữ "up". Hai nét đơn đọc rõ ở 16 px, dễ nhận ra giữa hàng icon, và biểu cảm vẫn đủ cho sáu trạng thái mà không cần thêm hình phụ.</div>
+    <div><b>2. Mầm</b>Hợp nhất với phần học từ vựng: mỗi tin là một nụ hoa, ban đêm lá khép lại đúng như cây thật. Ấm áp, khác hẳn các app khác, nhưng chi tiết hơn nên cần thử kỹ ở cỡ nhỏ.</div>
+    <div><b>3. Quỹ đạo</b>Nếu muốn trưởng thành, ít "nhân vật" hơn. Mặt trăng chính là chấm báo tin, nên icon không cần huy hiệu riêng.</div>
+  </div>
+  <p class="lede">Muốn giữ tinh thần Peek nhưng làm mới hình, Kính tiềm vọng là lựa chọn nối tiếp tự nhiên nhất. Bạn chọn hướng nào (hoặc ghép, ví dụ mắt ^ ^ ló lên từ đường kẻ như Peek), tôi sẽ vẽ bản hoàn thiện với cả icon app và widget.</p>
+</div></section>
+
+<script>
+const STATES=[['idle','Bình thường'],['new','Tin mới'],['unread','Chưa đọc'],['quiet','Yên lặng'],['offline','Mất mạng'],['attention','Cần chú ý']];
+let gid=0;
+const badge=(x=20.2,y=4,anim)=>`<circle class="fb ${anim?'a-pop':''}" cx="${x}" cy="${y}" r="2.7" fill="currentColor" style="stroke:var(--cut)" stroke-width="1.8"/>`;
+const Z=(x=17,y=2.4)=>`<path class="a-zz" d="M${x} ${y}h3l-3 3.4h3" stroke-width="1.4"/>`;
+const BANG=(x=20.5,y=2)=>`<g><path d="M${x} ${y}v4.4" stroke-width="2"/><circle cx="${x}" cy="${y+7}" r="1.05" fill="currentColor" stroke="none"/></g>`;
+const dash='stroke-dasharray="1.8 2.2"';
+
+const C=[
+{id:'peek',name:'Peek',tag:'Hiện tại',pun:'Khuôn mặt ló lên qua đường kẻ.',base:true,
+ story:'Hướng đang có trong app, để làm mốc so sánh.',
+ pros:['Đáng yêu, đã có đủ chuyển động','Đã cài đặt và có test'],cons:['Ở 18 px, mắt nhỏ khó đọc','Nửa đầu dễ bị nhìn thành hình vòm'],
+ read:'Trung bình',diff:'Vừa',tell:'"Ló xem có gì"',dot:'Chấm riêng góc phải',
+ r(s){const id='pk'+(++gid),off=s==='quiet'?4.5:0;
+  const eyes={idle:'<circle cx="9.8" cy="17" r="1" fill="currentColor" stroke="none"/><circle cx="14.2" cy="17" r="1" fill="currentColor" stroke="none"/>',
+   happy:'<path d="M8.8 17.4q1-1.4 2 0M13.2 17.4q1-1.4 2 0"/>',closed:'<path d="M8.8 17h2M13.2 17h2"/>',wide:'<circle cx="9.8" cy="17" r="1.4" stroke-width="1.2"/><circle cx="14.2" cy="17" r="1.4" stroke-width="1.2"/>'};
+  const e={idle:eyes.idle,new:eyes.happy,unread:eyes.happy,quiet:eyes.closed,offline:eyes.idle,attention:eyes.wide}[s];
+  return `<defs><clipPath id="${id}"><rect x="-2" y="-4" width="28" height="23.9"/></clipPath></defs>
+  <g clip-path="url(#${id})"><g transform="translate(0 ${off})"><g class="fb ${s==='new'?'a-rise':s==='attention'?'a-shake':''}"><path d="M5.5 27v-7a6.5 6.5 0 0 1 13 0v7"/><g class="fb ${s==='idle'?'a-blink':''}">${e}</g></g></g></g>
+  <path d="M2 20h20" opacity=".55"/>
+  ${s==='offline'?`<path class="a-pulse" d="M4.5 10.5a7.5 7.5 0 0 1 15 0" ${dash} stroke-width="1.4"/>`:''}
+  ${s==='quiet'?Z():''}${s==='attention'?BANG(20.5,3):''}${s==='new'||s==='unread'?badge(20.2,4,s==='new'):''}`}},
+
+{id:'caret',name:'Mắt ^ ^',tag:'Chơi chữ',pun:'Dấu mũ ^ nghĩa là "up". Hai dấu mũ thành đôi mắt cười.',
+ story:'Kaomoji ^‿^ ai cũng hiểu là vui. Dấu ^ còn là mũi tên chỉ lên, đúng chữ "up" trong tên app. Khi có tin, đôi mắt nhảy lên; khi lỗi, mắt biến thành hai dấu chấm than.',
+ pros:['Đọc rõ nhất ở cỡ nhỏ','Gắn thẳng với tên app','Biểu cảm chỉ bằng hai nét'],cons:['Tối giản nên ít "nhân vật" hơn Peek','Có thể bị nhìn thành biểu tượng cảm xúc chung chung'],
+ read:'Rất tốt',diff:'Cao',tell:'"What\'s ^"',dot:'Chấm riêng góc phải',
+ r(s){const car='M3.5 13.5L7 9.5l3.5 4M13.5 13.5L17 9.5l3.5 4';
+  if(s==='idle')return `<g class="fb a-blink"><path d="${car}"/></g><path d="M10.8 17.5h2.4"/>`;
+  if(s==='new')return `<g class="a-jump"><path d="${car}"/></g><circle cx="12" cy="17.4" r="1.5"/>${badge(20.6,3.6,true)}`;
+  if(s==='unread')return `<path d="${car}"/><path d="M10 16.6q2 2 4 0"/>${badge(20.6,3.6)}`;
+  if(s==='quiet')return `<path d="M3.5 11.5q3.5 3 7 0M13.5 11.5q3.5 3 7 0"/><path d="M11 17.5h2"/>${Z(17,1.6)}`;
+  if(s==='offline')return `<path d="M3.5 12.2h7M13.5 12.2h7" opacity=".9"/><path class="a-pulse" d="M9.6 17.6q1.2-1.2 2.4 0t2.4 0"/>`;
+  return `<g class="fb a-shake"><path d="M7 7.3v4.6M17 7.3v4.6" stroke-width="2"/><circle cx="7" cy="15" r="1.1" fill="currentColor" stroke="none"/><circle cx="17" cy="15" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="18.6" r="1.25"/></g>`}},
+
+{id:'bubble',name:'Bong bóng Yo',tag:'Lời chào',pun:'Một bong bóng thoại có mặt, như ai đó vừa nói "Yo!".',
+ story:'App chào bạn bằng "What\'s up!", "Yo!", "Ê!", nên icon chính là bong bóng lời chào. Có tin mới thì ba chấm "đang gõ" nhảy lên, giống như có người sắp nhắn.',
+ pros:['Ai cũng hiểu là "có tin nhắn"','Ba chấm đang gõ là chuyển động quen thuộc'],cons:['Dễ lẫn với app nhắn tin (Messages, Slack)','Bong bóng chiếm gần hết ô 18 px'],
+ read:'Tốt',diff:'Thấp',tell:'"Có người chào"',dot:'Chấm riêng, đè góc bong bóng',
+ r(s){const body=`<path d="M8 4h8a5 5 0 0 1 5 5v3a5 5 0 0 1-5 5h-4l-4 3.8V17A5 5 0 0 1 3 12V9a5 5 0 0 1 5-5z" ${s==='offline'?dash:''}/>`;
+  const inner={idle:'<g class="fb a-blink"><circle cx="9.5" cy="10.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="14.5" cy="10.5" r="1.15" fill="currentColor" stroke="none"/></g>',
+   new:[8.5,12,15.5].map((x,i)=>`<circle class="a-dot d${i+1}" cx="${x}" cy="10.6" r="1.15" fill="currentColor" stroke="none"/>`).join(''),
+   unread:'<path d="M8.3 11.2q1.2-1.6 2.4 0M13.3 11.2q1.2-1.6 2.4 0"/>',
+   quiet:'<path d="M8.4 10.6h2.3M13.3 10.6h2.3"/>',
+   offline:'<g opacity=".5"><circle cx="8.5" cy="10.6" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="10.6" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="10.6" r="1" fill="currentColor" stroke="none"/></g>',
+   attention:'<path d="M12 7.2v3.6" stroke-width="2"/><circle cx="12" cy="13.6" r="1.1" fill="currentColor" stroke="none"/>'}[s];
+  return `<g class="fb ${s==='attention'?'a-shake':''}" ${s==='quiet'?'opacity=".6"':''}>${body}${inner}</g>${s==='new'||s==='unread'?badge(20.4,4,s==='new'):''}`}},
+
+{id:'sprout',name:'Mầm',tag:'Học từ vựng',pun:'Một mầm cây nhỏ. Tin mới là nụ hoa nở trên ngọn.',
+ story:'Mỗi từ bạn học là một giọt nước. Có tin mới, mầm vươn lên và nở nụ; ban đêm (yên lặng) hai lá khép lại, đúng như nhiều loài cây thật khép lá khi tối. Mất mạng thì lá rủ xuống.',
+ pros:['Hợp với phần học từ vựng','Ấm áp, không giống app nào trên thanh menu','Nụ hoa chính là chấm báo tin'],cons:['Nhiều chi tiết, cần thử kỹ ở 16 px','Dễ gợi app làm vườn hoặc thói quen'],
+ read:'Khá',diff:'Cao',tell:'"Lớn lên mỗi ngày"',dot:'Nụ hoa trên ngọn',
+ r(s){const L='M12 16c-.6-3.2-3.2-4.8-6.4-4.4c.3 3 2.9 4.9 6.4 4.4z',R='M12 13c.6-3.4 3.3-5 6.6-4.6c-.3 3.1-3 5-6.6 4.6z';
+  const la={quiet:38,offline:-34}[s]||0,ra={quiet:-40,offline:36}[s]||0;
+  const stem=s==='attention'?'M12 20.5c0-4.4 2.4-6.2 1.4-10.5':'M12 20.5V10';
+  const top=s==='attention'?13.4:12;
+  return `<path d="M4 20.5h16" opacity=".55"/>
+  <g class="bot ${s==='new'?'a-grow':s==='attention'?'a-shake':''}"><path d="${stem}" ${s==='offline'?dash:''}/>
+  <path d="${L}" transform="rotate(${la} 12 16)"/><path d="${R}" transform="rotate(${ra} 12 13)"/></g>
+  ${s==='new'||s==='unread'?`<circle class="fb ${s==='new'?'a-pop':''}" cx="${top}" cy="8" r="2.3" fill="currentColor" style="stroke:var(--cut)" stroke-width="1.2"/>`:''}
+  ${s==='idle'?'<path class="a-pulse" d="M12 10v-.01" stroke-width="2.4"/>':''}
+  ${s==='quiet'?Z(16.5,1.8):''}${s==='attention'?BANG(4.5,2.5):''}`}},
+
+{id:'periscope',name:'Kính tiềm vọng',tag:'Nối tiếp Peek',pun:'Vẫn là "ló lên xem", nhưng bằng một chiếc kính tiềm vọng nhô khỏi mặt nước.',
+ story:'Giữ đúng tinh thần Peek nhưng hình gọn hơn và dễ đọc hơn. Có tin, kính trồi lên rồi quay nhìn sang bạn; yên lặng thì lặn gần hết, chỉ còn đầu kính; mất mạng thì mặt nước phẳng lặng, đứt quãng.',
+ pros:['Giữ câu chuyện Peek người dùng đã quen','Hình khối rõ, đọc tốt ở cỡ nhỏ','Chuyển động "quay nhìn" rất có duyên'],cons:['Gợi tàu ngầm, hơi "quân sự"','Ít cảm xúc hơn khuôn mặt'],
+ read:'Tốt',diff:'Cao',tell:'"Ló lên xem có gì"',dot:'Chấm riêng góc trái',
+ r(s){const id='ps'+(++gid),off=s==='quiet'?7.5:0;
+  const water=s==='offline'?`<path d="M2 20h20" ${dash}/>`:'<path d="M2 20q2.5-1.8 5 0t5 0t5 0t5 0"/>';
+  const anim={new:'a-rise-big',attention:'a-shake'}[s]||'';
+  const inner=s==='new'?'a-look-late':s==='idle'?'a-look':'';
+  return `<defs><clipPath id="${id}"><rect x="-2" y="-4" width="28" height="23"/></clipPath></defs>
+  <g clip-path="url(#${id})"><g transform="translate(0 ${off})"><g class="${anim} fb"><g class="fb ${inner}">
+  <path d="M10 22V7.4a2.2 2.2 0 0 1 2.2-2.2H18v4h-4.3V22" ${s==='offline'?dash:''}/>${s==='offline'?'':'<path d="M20.2 5.9v2.6"/>'}
+  </g></g></g></g>${water}
+  ${s==='quiet'?Z(3.5,3):''}${s==='attention'?BANG(4.5,1.5):''}${s==='new'||s==='unread'?badge(4.4,4.4,s==='new'):''}`}},
+
+{id:'orbit',name:'Quỹ đạo',tag:'Tối giản',pun:'Một hành tinh và mặt trăng nhỏ. Mặt trăng ở trên đỉnh nghĩa là "up".',
+ story:'Tin tức xoay quanh bạn. Có tin mới, mặt trăng quay một vòng nhanh rồi dừng ở đỉnh và sáng lên; chính mặt trăng là chấm báo tin. Yên lặng thì hành tinh thành trăng khuyết; mất mạng thì quỹ đạo đứt quãng và mặt trăng biến mất.',
+ pros:['Trưởng thành, hợp mọi lứa tuổi','Chấm báo tin nằm sẵn trong hình','Chuyển động quay rất mượt'],cons:['Không có khuôn mặt, ít thân thiện hơn','Gần với các app thiên văn hoặc VPN'],
+ read:'Tốt',diff:'Vừa',tell:'"Mọi thứ quay quanh bạn"',dot:'Mặt trăng sáng lên',
+ r(s){const ring=`<circle cx="12" cy="12" r="8.6" stroke-width="1.15" opacity=".6" ${s==='offline'?'stroke-dasharray="1.4 2.4"':''}/>`;
+  const planet=s==='quiet'?'<path d="M14.6 8.4a4.4 4.4 0 1 0 0 7.2a3.7 3.7 0 0 1 0-7.2z"/>':'<circle cx="12" cy="12" r="4.3"/>';
+  const bang=s==='attention'?'<path d="M12 9.7v2.4" stroke-width="1.8"/><circle cx="12" cy="14.4" r=".85" fill="currentColor" stroke="none"/>':'';
+  let moon='';
+  if(s==='idle')moon=`<g transform="rotate(48 12 12)"><g class="vb a-drift"><circle cx="12" cy="3.4" r="2" style="fill:var(--cut)"/></g></g>`;
+  if(s==='new'||s==='unread')moon=`<g transform="rotate(40 12 12)"><g class="vb ${s==='new'?'a-spin':''}"><circle cx="12" cy="3.4" r="2.4" fill="currentColor" style="stroke:var(--cut)" stroke-width="1.6"/></g></g>`;
+  if(s==='attention')moon=`<g transform="rotate(48 12 12)"><circle cx="12" cy="3.4" r="2" style="fill:var(--cut)"/></g>`;
+  return `${ring}<g class="fb ${s==='attention'?'a-shake':''}">${planet}${bang}</g>${moon}`}},
+
+{id:'window',name:'Ô cửa sáng đèn',tag:'Ấm cúng',pun:'Một ô cửa sổ. Đèn bật là có ai đó, có chuyện gì đó.',
+ story:'Nhìn qua cửa sổ để biết "có gì không". Có tin mới, bốn ô kính lần lượt sáng đèn; chưa đọc thì một ô vẫn sáng; yên lặng thì trăng khuyết hiện trong ô kính.',
+ pros:['Ô kính sáng chính là chấm báo tin','Chuyển động bật đèn lần lượt dễ thương, không ồn','Hình vuông đứng vững cạnh icon hệ thống'],cons:['Có thể bị đọc thành icon "cửa sổ/ứng dụng"','Ít cá tính hơn khuôn mặt'],
+ read:'Tốt',diff:'Vừa',tell:'"Đèn còn sáng, có chuyện"',dot:'Một ô kính sáng',
+ r(s){const frame=`<rect x="4" y="3.5" width="16" height="17" rx="2.4" ${s==='offline'?dash:''}/>`;
+  const mull=`<path d="M12 3.5v17M4 12h16" ${s==='offline'?'opacity=".45"':''}/>`;
+  const P=[[5.7,5.2],[13.7,5.2],[5.7,13.7],[13.7,13.7]],pane=([x,y],c='',o='.9')=>`<rect class="${c}" x="${x}" y="${y}" width="4.6" height="5.1" rx="1" fill="currentColor" stroke="none" opacity="${o}"/>`;
+  if(s==='attention')return `<g class="fb a-shake">${frame}<path d="M12 7.6v5" stroke-width="2.1"/><circle cx="12" cy="16.2" r="1.15" fill="currentColor" stroke="none"/></g>`;
+  let lit='';
+  if(s==='idle')lit=pane(P[0],'a-flick','0');
+  if(s==='new')lit=pane(P[1],'a-lit d1')+[0,3,2].map((p,i)=>`<g class="a-unlit">${pane(P[p],`a-lit d${i+2}`)}</g>`).join('');
+  if(s==='unread')lit=pane(P[1]);
+  if(s==='quiet')lit='<path d="M17.4 6.2a2.2 2.2 0 1 0 0 3.8a1.8 1.8 0 0 1 0-3.8z" fill="currentColor" stroke-width="1"/>';
+  return frame+mull+lit}},
+
+{id:'plane',name:'Thư bay',tag:'Chuyển phát',pun:'Một chiếc máy bay giấy mang tin tới.',
+ story:'Mỗi tin là một lá thư gấp thành máy bay bay tới máy bạn. Có tin mới, máy bay vút vào để lại vệt bay; yên lặng thì đáp xuống đất nghỉ; mất mạng thì vệt bay đứt quãng.',
+ pros:['Chuyển động "bay tới" rất rõ nghĩa','Hình quen, đọc tốt'],cons:['Trùng với icon "Gửi" ở rất nhiều app (Telegram, nút gửi)','Khó tạo cảm xúc riêng'],
+ read:'Tốt',diff:'Thấp',tell:'"Có thư tới"',dot:'Chấm riêng góc trái',
+ r(s){const plane=`<path d="M20.5 3.5L3.5 10.6l6.2 2.7 2.7 6.2z" ${s==='offline'?dash:''}/><path d="M9.7 13.3l10.8-9.8" ${s==='offline'?'opacity=".5"':''}/>`;
+  if(s==='quiet')return `<path d="M2.5 20.5h19" opacity=".55"/><g transform="translate(3.2 7.6) scale(.68) rotate(42 12 12)">${plane}</g>${Z(4,2.2)}`;
+  if(s==='offline')return `<g transform="rotate(18 12 12)">${plane}</g><path d="M7.4 17.6q-2.4 1.6-4.4 4" ${dash} opacity=".7"/>`;
+  const trail=s==='new'?'<path class="a-draw" d="M8 16.5q-2.6 2-5 4.8" stroke-dasharray="1.8 2" opacity=".7"/>':'';
+  const anim={idle:'a-hover',new:'a-fly',attention:'a-shake'}[s]||'';
+  return `${trail}<g class="fb ${anim}">${plane}</g>${s==='attention'?BANG(4,1.4):''}${s==='new'||s==='unread'?badge(4.6,4.4,s==='new'):''}`}}
+];
+
+const svg=(c,s)=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${c.r(s)}</svg>`;
+let cur='new';
+const per={};
+function card(c){const s=per[c.id]||cur;return `<article class="card ${c.base?'base':''}" data-id="${c.id}">
+ <div class="top"><div class="hero play">${svg(c,s)}</div><div><span class="tag">${c.tag}</span><h3>${c.name}</h3><div class="pun">${c.pun}</div></div></div>
+ <div class="bars play"><div class="bar l"><span class="ghost"><i class="w"></i><i></i></span>${svg(c,s)}<span>Th 2 10:00</span></div><div class="bar d"><span class="ghost"><i class="w"></i><i></i></span>${svg(c,s)}<span>Th 2 10:00</span></div></div>
+ <div class="states">${STATES.map(([k,l])=>`<button type="button" class="st" data-c="${c.id}" data-s="${k}" aria-pressed="${k===s}">${svg(c,k)}<span>${l}</span></button>`).join('')}</div>
+ <div class="wid">${svg(c,'unread')}What's up<small>3 mới</small></div>
+ <p class="story">${c.story}</p>
+ <div class="pc"><div><b>Điểm mạnh</b><ul>${c.pros.map(p=>`<li>${p}</li>`).join('')}</ul></div><div><b>Điểm yếu</b><ul>${c.cons.map(p=>`<li>${p}</li>`).join('')}</ul></div></div>
+</article>`}
+function render(){document.getElementById('grid').innerHTML=C.map(card).join('');
+ document.getElementById('stateSeg').innerHTML=STATES.map(([k,l])=>`<button type="button" data-g="${k}" aria-pressed="${k===cur}">${l}</button>`).join('')}
+function replay(scope=document){scope.querySelectorAll('.play').forEach(el=>{el.classList.remove('play');void el.offsetWidth;el.classList.add('play')})}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-g]');if(g){cur=g.dataset.g;for(const k in per)delete per[k];render();return}
+ const st=e.target.closest('.st');if(st){per[st.dataset.c]=st.dataset.s;const el=document.querySelector(`.card[data-id="${st.dataset.c}"]`);el.outerHTML=card(C.find(c=>c.id===st.dataset.c));return}
+ if(e.target.id==='replay')replay()});
+const TH=[['auto','Theo máy'],['light','Sáng'],['dark','Tối']];let th='auto';
+function rTheme(){document.getElementById('themeSeg').innerHTML=TH.map(([k,l])=>`<button type="button" data-t="${k}" aria-pressed="${k===th}">${l}</button>`).join('');document.documentElement.dataset.theme=th==='auto'?'':th}
+document.getElementById('themeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){th=b.dataset.t;rTheme()}});
+document.querySelector('#cmp tbody').innerHTML=C.map(c=>`<tr><td><span style="display:inline-flex;align-items:center;gap:8px;--cut:var(--bg)">${svg(c,'unread').replace('<svg','<svg style="width:20px;height:20px"')}<b>${c.name}</b></span></td><td>${c.read}</td><td>${c.diff}</td><td>${c.tell}</td><td>${c.dot}</td></tr>`).join('');
+render();rTheme();
+setInterval(()=>{if(!document.hidden)replay()},3200);
+</script>
+</body>
+</html>
