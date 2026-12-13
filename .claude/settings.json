@@ -230,5 +230,19 @@
   "statusLine": {
     "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ak-engineer-statusline.cjs\"",
     "type": "command"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(herdr agent get *)",
+      "Bash(herdr pane read *)",
+      "Bash(log show *)",
+      "Bash(herdr pane list)",
+      "Bash(herdr pane list *)",
+      "Bash(supabase test db)",
+      "Bash(swift test)",
+      "Bash(npm test)",
+      "Bash(npm ls *)",
+      "Bash(supabase status)"
+    ]
   }
 }
