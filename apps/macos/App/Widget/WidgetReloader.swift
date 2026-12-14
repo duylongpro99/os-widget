@@ -7,9 +7,10 @@ import WidgetKit
 ///
 /// Every change to the store's items builds a `WidgetSnapshot`, with the actions still waiting in the
 /// inbox laid over it, and offers it to `WidgetReloadPolicy`. Sync rounds that change nothing the
-/// widget shows, and queue or cursor changes, produce an equal snapshot and no reload. Each request
-/// is logged at `notice` so `scripts/widget-reload-count.sh` can count them. Palette changes need no
-/// reload: each widget timeline already holds an entry for the next slot.
+/// widget shows, and queue or cursor changes, produce an equal snapshot and no reload. The snapshot
+/// carries the translation language as the widget reads it; Settings reloads the widgets itself when it
+/// changes. Each request is logged at `notice` so `scripts/widget-reload-count.sh` can count them.
+/// Palette changes need no reload: each widget timeline already holds an entry for the next slot.
 @MainActor
 final class WidgetReloader {
     private static let logger = Logger(subsystem: "local.oswidget.app", category: "widget")
@@ -66,7 +67,9 @@ final class WidgetReloader {
         // Read the inbox before taking the time, so the time is close to when the log line is written.
         let pending = inbox.pending()
         let time = now()
-        let snapshot = WidgetSnapshot.make(items: env.store.items, pending: pending, now: time)
+        let snapshot = WidgetSnapshot.make(
+            items: env.store.items, pending: pending, now: time, translationLang: AppConfig().translationLang
+        )
         let gap = policy.lastReloadAt
         let firstReload = gap == nil
         switch policy.offer(snapshot, at: time) {

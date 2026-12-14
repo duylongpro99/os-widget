@@ -29,6 +29,12 @@ public struct SyncLog: Sendable {
 /// still on its way. A full `GET /items` reconciliation follows the event fetch when the last one is
 /// more than six hours old or after a long sleep.
 ///
+/// The first round, every round with a full `GET /items` and the first round after the settings change end
+/// by fetching `GET /me`: the account goes to the store (its signal topic drives Realtime) and the
+/// Supabase URL and key to `AppConfig`. When the account's timezone differs from the Mac's, `PATCH /me` sets
+/// it, so the account's local day follows this Mac. A 401 means this Mac is not linked, or no longer: the
+/// store forgets the account and `onUnauthorized` deletes the token.
+///
 /// Rounds never overlap: a request that arrives during a round makes exactly one more round run after
 /// it. A round that fails for lack of network or a server error is retried after 2, 4, 8 … up to 60
 /// seconds; any other trigger runs a round straight away.
@@ -47,11 +53,15 @@ public actor SyncEngine {
 
     private let api: APIClient
     private let store: ItemStore
+    /// Where the Supabase values from `GET /me` go; `nil` keeps them out of `UserDefaults`.
+    private let config: AppConfig?
     private let now: @Sendable () -> Date
     private let sleep: @Sendable (Duration) async throws -> Void
     private let log: SyncLog
     private let networkUp: @Sendable () -> Bool
     private let jitter: @Sendable () -> Double
+    private let onUnauthorized: @Sendable () -> Void
+    private let timeZone: @Sendable () -> String
     private let statusContinuation: AsyncStream<SyncStatus>.Continuation
 
     /// The status after every round, newest kept when nobody reads. Meant for one reader.
@@ -63,6 +73,8 @@ public actor SyncEngine {
     private var running = false
     private var rerunRequested = false
     private var reconcileRequested = false
+    /// The next round ends by fetching `GET /me`.
+    private var accountDue = true
     private var loggedNotConfigured = false
     private var retryBackoff = ReconnectPolicy(initial: .seconds(2), maximum: .seconds(60))
     /// Bumped by every round, so a retry scheduled before it no longer fires.
@@ -80,15 +92,21 @@ public actor SyncEngine {
     public init(
         api: APIClient,
         store: ItemStore,
+        config: AppConfig? = nil,
         now: @escaping @Sendable () -> Date = { Date() },
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         log: SyncLog = .system,
         networkUp: @escaping @Sendable () -> Bool = { true },
         jitter: @escaping @Sendable () -> Double = CircuitBreaker.randomJitter,
-        budget: RequestBudget = RequestBudget()
+        budget: RequestBudget = RequestBudget(),
+        timeZone: @escaping @Sendable () -> String = { TimeZone.current.identifier },
+        onUnauthorized: @escaping @Sendable () -> Void = {}
     ) {
+        self.timeZone = timeZone
+        self.onUnauthorized = onUnauthorized
         self.api = api
         self.store = store
+        self.config = config
         self.now = now
         self.sleep = sleep
         self.log = log
@@ -132,6 +150,7 @@ public actor SyncEngine {
     public func settingsChanged() {
         updateBreaker { $0.reset() }
         retryBackoff.reset()
+        accountDue = true
     }
 
     /// The Mac woke from sleep: failures from before the sleep no longer count toward opening the circuit
@@ -183,6 +202,7 @@ public actor SyncEngine {
             try await sendQueue()
             let fresh = try await fetchEvents()
             try await reconcileIfDue()
+            try await refreshAccountIfDue()
             await announce(fresh)
             retryBackoff.reset()
             updateBreaker { $0.recordSuccess() }
@@ -193,6 +213,11 @@ public actor SyncEngine {
                 log("sync.rate_limited wait_ms=\(Int((wait * 1000).rounded(.up)))")
                 scheduleRetry(after: .milliseconds(Int((wait * 1000).rounded(.up))))
             case .api(let error):
+                if error == .status(401) {
+                    // The server does not know this Mac's token: it is not linked, or was unlinked.
+                    await store.setAccount(nil)
+                    onUnauthorized()
+                }
                 let networkUp = networkUp()
                 updateBreaker {
                     $0.recordFailure(error, retryAfter: error.retryAfter, networkUp: networkUp, now: now(), jitter: jitter())
@@ -249,6 +274,21 @@ public actor SyncEngine {
         statusContinuation.yield(status)
     }
 
+    /// Fetches `GET /me` when due and stores the account and the Supabase values. Sends the Mac's timezone
+    /// when the account has another one; a refused timezone is logged and not retried until the next `/me`.
+    private func refreshAccountIfDue() async throws(RoundStop) {
+        guard accountDue else { return }
+        let me = try await request { () async throws(APIError) in try await api.getMe() }
+        accountDue = false
+        config?.storeSupabase(url: me.supabaseURL, publishableKey: me.supabasePublishableKey)
+        await store.setAccount(me.account)
+        let zone = timeZone()
+        if let current = me.timezone, current != zone {
+            let status = try await request { () async throws(APIError) in try await api.updateTimezone(zone) }
+            log("sync.timezone status=\(status)")
+        }
+    }
+
     /// Sends the queued actions oldest first. Stops at the first action that cannot be sent now.
     private func sendQueue() async throws(RoundStop) {
         let actions = await store.queue
@@ -260,6 +300,8 @@ public actor SyncEngine {
                     status = try await request { () async throws(APIError) in try await api.patchRead(id: action.itemId, read: read) }
                 case .delete:
                     status = try await request { () async throws(APIError) in try await api.delete(id: action.itemId) }
+                case .known:
+                    status = try await request { () async throws(APIError) in try await api.markKnown(id: action.itemId) }
                 }
             } catch {
                 switch error {
@@ -273,7 +315,7 @@ public actor SyncEngine {
                     throw error
                 }
             }
-            let outcome = PendingAction.outcome(for: status)
+            let outcome = action.outcome(for: status)
             await store.complete(action, outcome: outcome)
             if let status {
                 log("sync.queue_sent id=\(action.itemId) status=\(status)")
@@ -327,6 +369,7 @@ public actor SyncEngine {
         let response = try await request { () async throws(APIError) in try await api.getItems() }
         await store.replaceAll(items: response.items, seq: response.seq)
         reconcileRequested = false
+        accountDue = true
         log("sync.reconcile items=\(response.items.count)")
     }
 

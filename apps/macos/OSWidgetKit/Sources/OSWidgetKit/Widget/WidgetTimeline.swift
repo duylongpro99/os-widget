@@ -30,12 +30,15 @@ public enum WidgetTimeline {
         pending: [WidgetAction],
         now: Date,
         limit: Int = WidgetSnapshot.maxItems,
+        translationLang: String = VocabDisplay.systemSetting,
         calendar: Calendar = .autoupdatingCurrent
     ) -> [WidgetTimelineEntry] {
         func entry(at date: Date) -> WidgetTimelineEntry {
             WidgetTimelineEntry(
                 date: date,
-                snapshot: WidgetSnapshot.make(items: items, pending: pending, now: date, limit: limit),
+                snapshot: WidgetSnapshot.make(
+                    items: items, pending: pending, now: date, limit: limit, translationLang: translationLang
+                ),
                 palette: PaletteSchedule.palette(at: date, calendar: calendar)
             )
         }

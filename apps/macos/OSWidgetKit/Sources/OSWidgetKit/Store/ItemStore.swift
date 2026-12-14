@@ -3,8 +3,8 @@ import Observation
 
 /// The local item store observed by the menu bar list and the popup.
 ///
-/// It holds the items, the event cursor, the queue of user actions not yet sent, the popup settings and
-/// the time of the last full sync, and persists them to one `store.json` in the `StoreLocation`
+/// It holds the items, the event cursor, the queue of user actions not yet sent, the popup settings, the
+/// time of the last full sync and the account this Mac is linked to, and persists them to one `store.json` in the `StoreLocation`
 /// directory after every change. Every way of applying server state is idempotent (architecture §5):
 /// applying the same or an overlapping page of events again gives the same result. After each one, the
 /// actions still queued are applied again so unsent user actions are not overwritten by older server
@@ -23,6 +23,11 @@ public final class ItemStore {
     public private(set) var queue: [PendingAction] = []
     public private(set) var popupSettings: PopupSettings = .default
     public private(set) var lastFullSyncAt: Date?
+    /// The account this Mac is linked to, as the server last reported it; `nil` when not linked.
+    public private(set) var account: Account?
+    /// How the last "Đã thuộc" sent for an item ended, by item id. While the mark is still queued,
+    /// `knownState(of:)` reports it as pending instead. Not persisted.
+    private var knownResults: [String: KnownState] = [:]
     /// The latest batch of new items for the popup. Not persisted.
     public private(set) var announcement: Announcement?
     /// The last few announcements, oldest first, so an observer that runs once after several announcements
@@ -251,6 +256,23 @@ public final class ItemStore {
         enqueue(itemId: id, operation: .delete)
     }
 
+    /// Marks a vocab item's word as known on the server ("Đã thuộc") and reads the item, as the read
+    /// button does. Nothing is hidden: the card shows the mark's state from `knownState(of:)`. Items
+    /// that are not vocab, local items and deleted items are left alone.
+    public func markKnown(_ id: String) {
+        guard let item = item(id: id), !item.isDeleted, item.canBeMarkedKnown else { return }
+        knownResults[id] = nil
+        if !item.isRead { enqueue(itemId: id, operation: .read(true)) }
+        enqueue(itemId: id, operation: .known)
+    }
+
+    /// Where the item's "Đã thuộc" stands: pending while queued, then done or failed; `nil` when it was
+    /// never pressed in this session.
+    public func knownState(of id: String) -> KnownState? {
+        if queue.contains(where: { $0.itemId == id && $0.operation == .known }) { return .pending }
+        return knownResults[id]
+    }
+
     /// Records the result of sending `action`. Done and rejected actions leave the queue; an action that
     /// was replaced while it was being sent is left alone.
     public func complete(_ action: PendingAction, outcome: QueueOutcome) {
@@ -259,6 +281,9 @@ public final class ItemStore {
         }
         guard outcome.removesAction, let position = queue.firstIndex(where: { $0.id == action.id }) else { return }
         queue.remove(at: position)
+        if action.operation == .known {
+            knownResults[action.itemId] = outcome == .done ? .done : .failed
+        }
         save()
     }
 
@@ -291,6 +316,28 @@ public final class ItemStore {
         return applied
     }
 
+    // MARK: - Account
+
+    /// Records the account the server reported, or `nil` when it refused this Mac. Saves only on a change.
+    public func setAccount(_ account: Account?) {
+        guard account != self.account else { return }
+        self.account = account
+        save()
+    }
+
+    /// Forgets the account and everything synced from it: the server items, the queued actions, the
+    /// cursor and the time of the last full sync, so another account linked later never inherits them.
+    /// Local reminder rows belong to this Mac and stay.
+    public func clearAccount() {
+        account = nil
+        items.removeAll { !$0.isLocal }
+        queue.removeAll()
+        knownResults.removeAll()
+        cursor = nil
+        lastFullSyncAt = nil
+        save()
+    }
+
     // MARK: - Popup settings
 
     public func setPopup(kind: String, enabled: Bool) {
@@ -319,14 +366,17 @@ public final class ItemStore {
             return
         }
         let pending = queue.filter { $0.itemId == itemId }
+        // A known mark is independent of the read state and of a later delete, so neither replaces it.
         switch operation {
         case .delete:
             if pending.contains(where: { $0.operation == .delete }) { return }
-            queue.removeAll { $0.itemId == itemId }
+            queue.removeAll { $0.itemId == itemId && $0.operation != .known }
         case .read:
             // Delete wins over read: nothing to send after a delete.
             if pending.contains(where: { $0.operation == .delete }) { return }
-            queue.removeAll { $0.itemId == itemId }
+            queue.removeAll { $0.itemId == itemId && $0.operation != .known }
+        case .known:
+            if pending.contains(where: { $0.operation == .known }) { return }
         }
         queue.append(PendingAction(itemId: itemId, operation: operation, createdAt: time ?? now()))
         reapplyQueue()
@@ -342,6 +392,8 @@ public final class ItemStore {
             items[position].readAt = nil
         case .delete:
             items[position].deletedAt = time
+        case .known:
+            break
         }
     }
 
@@ -355,6 +407,8 @@ public final class ItemStore {
                 items[position].readAt = nil
             case .delete:
                 if items[position].deletedAt == nil { items[position].deletedAt = action.createdAt }
+            case .known:
+                continue
             }
         }
     }
@@ -379,6 +433,7 @@ public final class ItemStore {
             queue = file.queue
             popupSettings = file.popupSettings
             lastFullSyncAt = file.lastFullSyncAt
+            account = file.account
         } catch {
             Log.store.error("store.file_corrupt starting_empty=true")
         }
@@ -389,7 +444,10 @@ public final class ItemStore {
         let now = now()
         items.removeAll { $0.isExpired(at: now) }
         guard let fileURL else { return }
-        let file = StoreFile(cursor: cursor, items: items, queue: queue, popupSettings: popupSettings, lastFullSyncAt: lastFullSyncAt)
+        let file = StoreFile(
+            cursor: cursor, items: items, queue: queue, popupSettings: popupSettings, lastFullSyncAt: lastFullSyncAt,
+            account: account
+        )
         do {
             let data = try file.encoded()
             try data.write(to: fileURL, options: .atomic)
@@ -400,6 +458,35 @@ public final class ItemStore {
 
     fileprivate nonisolated static func newestFirst(_ a: Item, _ b: Item) -> Bool {
         a.createdAt != b.createdAt ? a.createdAt > b.createdAt : a.id > b.id
+    }
+}
+
+/// Where an item's "Đã thuộc" stands.
+public enum KnownState: Sendable, Hashable {
+    /// Queued, not yet accepted by the server.
+    case pending
+    /// The server recorded the word as known.
+    case done
+    /// The server refused the mark, for example because the item is not this account's vocab item.
+    case failed
+}
+
+extension KnownState {
+    /// What the card shows in place of the "Đã thuộc" button.
+    public var label: String {
+        switch self {
+        case .pending: "Đang đánh dấu…"
+        case .done: "Đã thuộc ✓"
+        case .failed: "Không đánh dấu được từ này"
+        }
+    }
+}
+
+extension Item {
+    /// Whether the card offers "Đã thuộc": only a synced vocab item, never a local reminder row.
+    public var canBeMarkedKnown: Bool {
+        guard !isLocal, case .vocab = content else { return false }
+        return true
     }
 }
 

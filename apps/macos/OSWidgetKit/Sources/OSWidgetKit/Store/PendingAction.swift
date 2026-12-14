@@ -7,6 +7,8 @@ public struct PendingAction: Codable, Sendable, Hashable, Identifiable {
         case read(Bool)
         /// `DELETE /items/{id}`.
         case delete
+        /// `POST /items/{id}/known`: the vocab item's word is known and is never sent again.
+        case known
     }
 
     public let id: UUID
@@ -20,6 +22,14 @@ public struct PendingAction: Codable, Sendable, Hashable, Identifiable {
         self.itemId = itemId
         self.operation = operation
         self.createdAt = createdAt
+    }
+
+    /// Decides what happens to this action after one send attempt. As `outcome(for:)`, except that a 404
+    /// for `known` means the item is not this account's vocab item, so the mark failed: the action
+    /// leaves the queue as rejected and the card says so.
+    public func outcome(for status: Int?) -> QueueOutcome {
+        if operation == .known, status == 404 { return .rejected }
+        return Self.outcome(for: status)
     }
 
     /// Decides what happens to an action after one send attempt. `status` is the HTTP status code, or

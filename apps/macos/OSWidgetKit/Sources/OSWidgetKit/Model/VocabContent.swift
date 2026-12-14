@@ -16,18 +16,15 @@ public struct VocabContent: Sendable, Hashable {
         }
     }
 
-    /// The meanings in another language, as the server sent them.
+    /// The meanings in another language: one per source meaning, in the same order.
     public struct Translation: Sendable, Hashable {
         /// Short meaning of the word; one line.
         public var gloss: String
         public var meanings: [Meaning]
-        /// The service that translated it, such as `google`.
-        public var provider: String?
 
-        public init(gloss: String, meanings: [Meaning], provider: String? = nil) {
+        public init(gloss: String, meanings: [Meaning]) {
             self.gloss = gloss
             self.meanings = meanings
-            self.provider = provider
         }
     }
 
@@ -50,14 +47,8 @@ public struct VocabContent: Sendable, Hashable {
     public var context: String?
     public var synonyms: [String]
     public var antonyms: [String]
-    /// Translations keyed by language code, such as `vi`.
+    /// Translations keyed by language code, such as `vi`. Only usable ones are kept (see `init(json:)`).
     public var translations: [String: Translation]
-    /// The language `meanings` are in: English as sent, or the language `localized(to:)` chose.
-    public private(set) var language: VocabLanguage = .english
-    /// The service that translated `meanings`, or `nil` when they are the English source.
-    public private(set) var translationProvider: String?
-    /// The translation's one-line meaning, or `nil` when `meanings` are the English source.
-    public private(set) var gloss: String?
 
     public init(
         word: String,
@@ -83,36 +74,6 @@ public struct VocabContent: Sendable, Hashable {
         self.translations = translations
     }
 
-    /// This content with its meanings in `language` when the item carries a usable translation into it;
-    /// otherwise unchanged, in English. `language` then says which one the meanings are in, so the labels
-    /// around them can follow.
-    public func localized(to language: VocabLanguage) -> VocabContent {
-        guard language != .english,
-              let translation = translations[language.rawValue],
-              !translation.meanings.isEmpty
-        else { return self }
-        var copy = self
-        copy.meanings = translation.meanings
-        copy.language = language
-        copy.translationProvider = translation.provider
-        copy.gloss = translation.gloss
-        return copy
-    }
-
-    /// The tag shown where the part of speech goes: the part of speech when there is one, else the kind's
-    /// name in the language the meanings are shown in. `nil` only for a word without a part of speech,
-    /// which cannot be decoded from a body.
-    public var tag: String? {
-        pos ?? language.labels.name(of: kind)
-    }
-
-    /// "ipa · tag", with only the parts the item has, or `nil` when it has neither. A widget that shows the
-    /// tag elsewhere asks for the pronunciation alone.
-    public func pronunciationLine(withTag: Bool) -> String? {
-        let parts = [ipa, withTag ? tag : nil].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
     /// The content of `body`, or `nil` when a required field is missing or blank.
     public init?(json body: JSONValue?) {
         guard let body, let word = Self.nonBlank(body["word"]) else { return nil }
@@ -124,13 +85,18 @@ public struct VocabContent: Sendable, Hashable {
             Self.meaning(meaning)
         }
         guard !meanings.isEmpty else { return nil }
+        // A translation is kept only when it has a gloss and exactly one usable meaning per source
+        // meaning, so its meanings line up with the source; anything else in it, such as `provider`, is
+        // ignored.
         var translations: [String: Translation] = [:]
         if case .object(let entries) = body["translations"] {
             for (code, entry) in entries {
-                guard let gloss = Self.nonBlank(entry["gloss"]) else { continue }
-                let meanings = (entry["meanings"]?.arrayValue ?? []).compactMap(Self.meaning)
-                guard !meanings.isEmpty else { continue }
-                translations[code] = Translation(gloss: gloss, meanings: meanings, provider: Self.nonBlank(entry["provider"]))
+                guard let gloss = Self.nonBlank(entry["gloss"]),
+                      let sent = entry["meanings"]?.arrayValue, sent.count == meanings.count
+                else { continue }
+                let translated = sent.compactMap(Self.meaning)
+                guard translated.count == meanings.count else { continue }
+                translations[code] = Translation(gloss: gloss, meanings: translated)
             }
         }
         self.init(

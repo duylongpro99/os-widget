@@ -177,8 +177,8 @@ private struct DetailPane: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(ThemeClock.self) private var themeClock
-    @AppStorage(VocabLanguage.defaultsKey, store: VocabLanguage.defaults)
-    private var vocabLanguage: VocabLanguage = .default
+    @AppStorage(AppConfig.translationLangKey, store: AppConfig.sharedDefaults)
+    private var translationLang = VocabDisplay.systemSetting
 
     private var stops: [PaletteColor] { themeClock.palette.stops(for: colorScheme) }
     private var ink: Color { Palette.ink(for: colorScheme).color }
@@ -219,6 +219,7 @@ private struct DetailPane: View {
                 if item.isRead { badge("Đã đọc") }
             }
             if case .vocab(let vocab) = item.content {
+                let display = VocabDisplay.resolve(content: vocab, setting: translationLang)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: vocab.word)
                         .font(.system(size: 52, weight: .bold, design: .rounded))
@@ -226,11 +227,16 @@ private struct DetailPane: View {
                         .lineLimit(4)
                         .minimumScaleFactor(0.5)
                         .fixedSize(horizontal: false, vertical: true)
+                    if let gloss = display.gloss {
+                        Text(verbatim: gloss)
+                            .font(.system(size: 19, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     HStack(spacing: 8) {
                         iconButton("speaker.wave.2", label: "Phát âm") {
                             Pronouncer.shared.pronounce(word: vocab.word, audioURL: vocab.audioURL)
                         }
-                        VocabPronunciation(vocab: vocab.localized(to: vocabLanguage), size: 17)
+                        VocabPronunciation(display: display, size: 17)
                     }
                 }
             } else {
@@ -262,6 +268,9 @@ private struct DetailPane: View {
             } else {
                 pill("Đánh dấu đã đọc", prominent: true) { store.markRead(item.id) }
             }
+            if item.canBeMarkedKnown {
+                knownControl
+            }
             if let url = URLPolicy.openableURL(item.url) {
                 pill("Mở liên kết ↗", prominent: false) {
                     markRead()
@@ -284,6 +293,19 @@ private struct DetailPane: View {
             .background(base.color.opacity(0.5), in: Capsule())
             .lineLimit(1)
             .fixedSize()
+    }
+
+    /// "Đã thuộc" until pressed, then the mark's state.
+    @ViewBuilder private var knownControl: some View {
+        if let state = store.knownState(of: item.id) {
+            Text(state.label)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(state == .failed ? Color.red : ink.opacity(0.75))
+                .lineLimit(1)
+                .fixedSize()
+        } else {
+            pill("Đã thuộc", prominent: false) { store.markKnown(item.id) }
+        }
     }
 
     private func pill(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {

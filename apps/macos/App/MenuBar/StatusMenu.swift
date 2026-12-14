@@ -4,7 +4,7 @@ import OSWidgetKit
 /// The right-click menu of the menu bar icon: the sync status when it is not ok (with the time of the next
 /// try and a button to try again now while the client holds back, and a button to the settings when the
 /// token is refused), popup switches per kind (local reminders have their own, "Nhắc nhở"), quiet mode,
-/// launch at login, settings and quit. It is rebuilt every time it opens, so it always shows the current state.
+/// launch at login, the web sign-in code while this Mac is linked, settings and quit. It is rebuilt every time it opens, so it always shows the current state.
 @MainActor
 final class StatusMenu: NSObject, NSMenuDelegate {
     /// Popup keys always listed, even before any item with that key arrives.
@@ -80,6 +80,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         default: login.state = .off
         }
         menu.addItem(login)
+        if store.account != nil {
+            menu.addItem(item("Mã đăng nhập web…", #selector(showLoginCode)))
+        }
         menu.addItem(item("Cài đặt…", #selector(showSettings), key: ","))
         menu.addItem(.separator())
         menu.addItem(item("Thoát What's up", #selector(quit), key: "q"))
@@ -106,6 +109,10 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     @objc private func retrySync() {
         retryNow()
+    }
+
+    @objc private func showLoginCode() {
+        LoginCodeWindowController.shared.show()
     }
 
     @objc private func showSettings() {

@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import OSWidgetKit
+import Synchronization
 
 /// The sync status the menu bar icon, the status menu and the item list show. `nil` until the first
 /// round reported one.
@@ -18,8 +19,9 @@ final class SyncStatusModel {
 }
 
 /// Connects the sync engine to the app environment: the API client reads the Worker URL and the
-/// Keychain token on every call, the Realtime socket reads the Supabase URL and key on every connect,
-/// and system events, user actions and Realtime signals trigger sync rounds. The popup needs no wiring:
+/// Keychain token on every call, the Realtime socket reads the Supabase URL and key on every connect and
+/// joins the topic of the account in the store, and system events, user actions and Realtime signals
+/// trigger sync rounds. The popup needs no wiring:
 /// it observes the store's announcements. The engine's status after each round lands in `status`.
 @MainActor
 enum SyncWiring {
@@ -38,6 +40,27 @@ enum SyncWiring {
     static func retryNow() {
         runtime?.retryNow()
     }
+
+    /// The client the running sync uses, for the account calls of the settings and the sign-in code.
+    static var api: APIClient? {
+        runtime?.api
+    }
+
+    /// The device token or the Worker URL may have changed outside the settings fields (linking or
+    /// unlinking this Mac): syncs, and reconnects Realtime when needed, as after saving the settings.
+    static func settingsChanged() {
+        runtime?.settingsMayHaveChanged()
+    }
+
+    /// A client that reads the Worker URL and the Keychain token on every call.
+    static func makeAPIClient(config: AppConfig, tokenStore: KeychainTokenStore) -> APIClient {
+        APIClient(credentials: {
+            guard let workerURL = config.workerURL,
+                  let token = try? tokenStore.read(), !token.isEmpty
+            else { return nil }
+            return ServerCredentials(workerURL: workerURL, clientToken: token)
+        })
+    }
 }
 
 /// Everything that must stay alive while the app syncs.
@@ -47,8 +70,12 @@ private final class SyncRuntime {
     /// reconciles with `GET /items`.
     static let longSleep: TimeInterval = 24 * 60 * 60
 
+    let api: APIClient
     private let config: AppConfig
     private let tokenStore: KeychainTokenStore
+    private let store: ItemStore
+    /// The account's signal topic, read by the Realtime socket on every connect.
+    private let topic: SignalTopic
     private let engine: SyncEngine
     private let realtime: RealtimeSignal
     private let queueWatcher: QueueWatcher
@@ -66,19 +93,22 @@ private final class SyncRuntime {
         self.status = status
         self.config = config
         self.tokenStore = tokenStore
+        store = env.store
         settings = Self.currentSettings(config: config, tokenStore: tokenStore)
 
-        let api = APIClient(credentials: {
-            guard let workerURL = config.workerURL,
-                  let token = try? tokenStore.read(), !token.isEmpty
-            else { return nil }
-            return ServerCredentials(workerURL: workerURL, clientToken: token)
-        })
+        let api = SyncWiring.makeAPIClient(config: config, tokenStore: tokenStore)
+        self.api = api
         let network = NetworkState()
         self.network = network
-        let engine = SyncEngine(api: api, store: env.store, networkUp: { network.isUp })
+        let engine = SyncEngine(
+            api: api, store: env.store, config: config, networkUp: { network.isUp },
+            // The server no longer knows this token: forget it, so Settings asks to link again.
+            onUnauthorized: { try? tokenStore.delete() }
+        )
         self.engine = engine
-        realtime = RealtimeSignal(connect: {
+        let topic = SignalTopic(env.store.account?.signalTopic)
+        self.topic = topic
+        realtime = RealtimeSignal(topic: { topic.value }, connect: {
             guard let supabaseURL = config.supabaseURL,
                   let key = config.supabasePublishableKey,
                   let url = RealtimeSignal.socketURL(supabaseURL: supabaseURL, publishableKey: key)
@@ -109,6 +139,7 @@ private final class SyncRuntime {
             }
         }
         Task { await realtime.start() }
+        observeAccount()
         queueWatcher.start()
 
         let triggers = SystemTriggers(
@@ -143,10 +174,34 @@ private final class SyncRuntime {
         Task { await engine.retryNow() }
     }
 
-    /// Syncs when the operator changed a server setting, reconnecting Realtime first when its URL or key
-    /// changed. Saving the settings always writes `UserDefaults`, so a change of the token alone (kept in
-    /// the Keychain, which posts no notification) is seen here too.
-    private func settingsMayHaveChanged() {
+    private func observeAccount() {
+        withObservationTracking {
+            _ = store.account
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.accountChanged() }
+        }
+    }
+
+    /// Reconnects Realtime when the account's topic changed: to the new topic, or not at all when this
+    /// Mac is no longer linked.
+    private func accountChanged() {
+        // Tracking fires once per registration, so register again first.
+        observeAccount()
+        let current = store.account?.signalTopic
+        guard topic.replace(with: current) else { return }
+        let realtime = realtime
+        Task {
+            await realtime.stop()
+            if current != nil {
+                await realtime.start()
+            }
+        }
+    }
+
+    /// Syncs when a server setting changed, reconnecting Realtime first when its URL or key changed. The
+    /// Keychain posts no notification, so linking and unlinking this Mac call this through
+    /// `SyncWiring.settingsChanged()`.
+    fileprivate func settingsMayHaveChanged() {
         let current = Self.currentSettings(config: config, tokenStore: tokenStore)
         let change = settings.change(to: current)
         // A new Worker URL or token may fix what made the server fail or refuse, so the circuit closes.
@@ -181,5 +236,28 @@ private final class SyncRuntime {
             supabaseURL: config.supabaseURL,
             publishableKey: config.supabasePublishableKey
         )
+    }
+}
+
+/// The signal topic the Realtime socket joins, shared between the main actor that sets it and the socket
+/// that reads it on every connect.
+private final class SignalTopic: Sendable {
+    private let stored: Mutex<String?>
+
+    init(_ value: String?) {
+        stored = Mutex(value)
+    }
+
+    var value: String? {
+        stored.withLock { $0 }
+    }
+
+    /// Sets `value`; true when it differs from the previous one.
+    func replace(with value: String?) -> Bool {
+        stored.withLock { current in
+            guard current != value else { return false }
+            current = value
+            return true
+        }
     }
 }

@@ -124,6 +124,8 @@ public enum SyncStatus: Sendable, Equatable {
         case .serverUnreachable(_, let lastSuccess, let retryAt):
             "Máy chủ không phản hồi · \(Self.lastSuccessText(lastSuccess, now: now, calendar: calendar))"
                 + (retryAt.map { " · thử lại lúc \(Self.timeText($0, calendar: calendar))" } ?? "")
+        case .authFailed(401):
+            "Máy này chưa liên kết hoặc đã bị huỷ liên kết"
         case .authFailed(let code):
             "Token sai (lỗi \(code))"
         case .notConfigured:

@@ -18,8 +18,13 @@ public protocol WebSocketConnection: Sendable {
 /// A message of the Phoenix channel protocol that Supabase Realtime speaks (serializer `vsn=1.0.0`:
 /// one JSON object per frame).
 public struct PhoenixMessage: Codable, Sendable, Hashable {
-    /// The channel that carries `INSERT`s on `public.events`.
-    public static let channelTopic = "realtime:os-widget-events"
+    /// The channel of an account's broadcast topic, `realtime:u:<signal_topic>`.
+    public static func channelTopic(signalTopic: String) -> String {
+        "realtime:u:\(signalTopic)"
+    }
+
+    /// The broadcast event the server sends on an account's topic when its events change.
+    public static let signalEvent = "signal"
 
     public var topic: String
     public var event: String
@@ -49,11 +54,15 @@ public struct PhoenixMessage: Codable, Sendable, Hashable {
         try c.encode(joinRef, forKey: .joinRef)
     }
 
-    /// Joins the channel, asking for `INSERT`s on `public.events`.
-    public static func join(ref: String) -> PhoenixMessage {
-        let change: JSONValue = .object(["event": .string("INSERT"), "schema": .string("public"), "table": .string("events")])
-        let payload: JSONValue = .object(["config": .object(["postgres_changes": .array([change])])])
-        return PhoenixMessage(topic: channelTopic, event: "phx_join", payload: payload, ref: ref, joinRef: ref)
+    /// Joins the public broadcast channel `topic`, without acknowledgements or its own messages.
+    public static func join(topic: String, ref: String) -> PhoenixMessage {
+        let config: JSONValue = .object([
+            "broadcast": .object(["ack": .bool(false), "self": .bool(false)]),
+            "presence": .object(["key": .string("")]),
+            "postgres_changes": .array([]),
+            "private": .bool(false),
+        ])
+        return PhoenixMessage(topic: topic, event: "phx_join", payload: .object(["config": config]), ref: ref, joinRef: ref)
     }
 
     public static func heartbeat(ref: String) -> PhoenixMessage {
@@ -79,15 +88,16 @@ public enum RealtimeIncoming: Sendable, Hashable {
     /// The join was accepted: the channel is subscribed.
     case joined
     case heartbeatReply(ref: String?)
-    /// A row was inserted into `events`.
+    /// The server signalled that the account's events changed.
     case change
     /// The channel failed, closed or refused the join; the connection should be opened again.
     case channelError
     /// Anything else (`system`, `presence_state`, unreadable frames).
     case ignored
 
-    /// Classifies `message`, where `joinRef` is the ref of the join sent on this connection.
-    public static func classify(_ message: PhoenixMessage?, joinRef: String?) -> RealtimeIncoming {
+    /// Classifies `message`, where `topic` is the channel joined on this connection and `joinRef` the ref
+    /// of that join.
+    public static func classify(_ message: PhoenixMessage?, topic: String, joinRef: String?) -> RealtimeIncoming {
         guard let message else { return .ignored }
         switch message.event {
         case "phx_reply":
@@ -95,10 +105,11 @@ public enum RealtimeIncoming: Sendable, Hashable {
             let ok = message.payload["status"]?.stringValue == "ok"
             if message.ref != nil, message.ref == joinRef { return ok ? .joined : .channelError }
             return ok ? .ignored : .channelError
-        case "postgres_changes":
-            return message.topic == PhoenixMessage.channelTopic ? .change : .ignored
+        case "broadcast":
+            let isSignal = message.payload["event"]?.stringValue == PhoenixMessage.signalEvent
+            return message.topic == topic && isSignal ? .change : .ignored
         case "phx_error", "phx_close":
-            return message.topic == PhoenixMessage.channelTopic ? .channelError : .ignored
+            return message.topic == topic ? .channelError : .ignored
         default:
             return .ignored
         }
@@ -132,11 +143,12 @@ public struct ReconnectPolicy: Sendable, Hashable {
 
 // MARK: - Socket
 
-/// The app's single Realtime connection, used only as a hint that `events` has new rows.
+/// The app's single Realtime connection, used only as a hint that the account's events have new rows.
 ///
-/// After the socket opens it joins `realtime:os-widget-events`, then sends a heartbeat every 25 seconds.
-/// Every accepted join emits a signal (to catch up on what was missed while disconnected) and so does
-/// every `postgres_changes`; their payloads are ignored. The socket is opened again after a backoff when
+/// After the socket opens it joins the account's broadcast channel `realtime:u:<signal_topic>`, then sends
+/// a heartbeat every 25 seconds. Every accepted join emits a signal (to catch up on what was missed while
+/// disconnected) and so does every `signal` broadcast; their payloads are ignored. Without a topic no
+/// socket opens. The socket is opened again after a backoff when
 /// it closes or fails, when the join is refused, or when a heartbeat gets no reply before the next one.
 ///
 /// The backoff is multiplied by a jitter factor, and the socket is opened at most `maxOpensPerWindow`
@@ -148,6 +160,8 @@ public actor RealtimeSignal: ChangeSignal {
 
     public nonisolated let signals: AsyncStream<Void>
     private let continuation: AsyncStream<Void>.Continuation
+    /// The account's signal topic, read before every connection; `nil` when this Mac is not linked.
+    private let topic: @Sendable () -> String?
     /// Opens a connection, or returns `nil` when the Supabase URL or key is missing.
     private let connect: @Sendable () -> (any WebSocketConnection)?
     private let heartbeatInterval: Duration
@@ -164,6 +178,7 @@ public actor RealtimeSignal: ChangeSignal {
     private var limitRelease: AsyncStream<Void>.Continuation?
 
     public init(
+        topic: @escaping @Sendable () -> String?,
         connect: @escaping @Sendable () -> (any WebSocketConnection)?,
         heartbeatInterval: Duration = .seconds(25),
         reconnect: ReconnectPolicy = ReconnectPolicy(),
@@ -172,6 +187,7 @@ public actor RealtimeSignal: ChangeSignal {
         jitter: @escaping @Sendable () -> Double = CircuitBreaker.randomJitter
     ) {
         (signals, continuation) = AsyncStream.makeStream(of: Void.self)
+        self.topic = topic
         self.connect = connect
         self.heartbeatInterval = heartbeatInterval
         self.policy = reconnect
@@ -221,7 +237,7 @@ public actor RealtimeSignal: ChangeSignal {
                 if Task.isCancelled { break }
                 continue
             }
-            guard let connection = connect() else {
+            guard let signalTopic = topic(), !signalTopic.isEmpty, let connection = connect() else {
                 log("realtime.state not_configured")
                 runTask = nil
                 return
@@ -229,7 +245,7 @@ public actor RealtimeSignal: ChangeSignal {
             self.connection = connection
             opens.append(now())
             log("realtime.state connecting")
-            await session(on: connection)
+            await session(on: connection, topic: PhoenixMessage.channelTopic(signalTopic: signalTopic))
             connection.close()
             self.connection = nil
             if Task.isCancelled { break }
@@ -273,7 +289,7 @@ public actor RealtimeSignal: ChangeSignal {
     }
 
     /// Runs one connection until it must be opened again or the task is cancelled.
-    private func session(on connection: any WebSocketConnection) async {
+    private func session(on connection: any WebSocketConnection, topic: String) async {
         let (events, sink) = AsyncStream.makeStream(of: SessionEvent.self)
         let receiver = Task {
             while true {
@@ -303,7 +319,7 @@ public actor RealtimeSignal: ChangeSignal {
         }
 
         let joinRef = makeRef()
-        guard await send(.join(ref: joinRef), on: connection) else { return }
+        guard await send(.join(topic: topic, ref: joinRef), on: connection) else { return }
         var pendingHeartbeat: String?
 
         for await event in events {
@@ -317,7 +333,7 @@ public actor RealtimeSignal: ChangeSignal {
                 pendingHeartbeat = ref
                 guard await send(.heartbeat(ref: ref), on: connection) else { return }
             case .message(let text):
-                switch RealtimeIncoming.classify(PhoenixMessage.decode(text), joinRef: joinRef) {
+                switch RealtimeIncoming.classify(PhoenixMessage.decode(text), topic: topic, joinRef: joinRef) {
                 case .joined:
                     policy.reset()
                     log("realtime.state joined")

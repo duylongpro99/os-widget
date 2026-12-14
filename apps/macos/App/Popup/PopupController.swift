@@ -142,6 +142,10 @@ final class PopupController {
     private func render(_ decision: PopupDecision) {
         guard case .show(let item, _) = decision else { return }
         showing = decision
+        var markKnown: (@MainActor () -> Void)?
+        if item.canBeMarkedKnown {
+            markKnown = { [weak self] in self?.markKnown(item) }
+        }
         panel.setContent(AnyView(PopupContentView(
             item: item,
             opener: opener,
@@ -151,7 +155,8 @@ final class PopupController {
             onOpenItem: { [weak self] in self?.openItem(item) },
             onOpenLink: { [weak self] url in self?.openLink(url, in: item) },
             onShowList: { [weak self] in self?.showList() },
-            onClose: { [weak self] in self?.close(reason: "button") }
+            onClose: { [weak self] in self?.close(reason: "button") },
+            onMarkKnown: markKnown
         ).environment(environment.themeClock)))
         panel.place(under: anchor())
     }
@@ -183,6 +188,13 @@ final class PopupController {
         environment.store.markRead(item.id)
         NSWorkspace.shared.open(url)
         close(reason: "click")
+    }
+
+    /// "Đã thuộc" marks the word known and the item read, then closes the popup like a read item does.
+    /// The mark's progress shows on the item's card in the list and the detail window.
+    private func markKnown(_ item: Item) {
+        environment.store.markKnown(item.id)
+        close(reason: "known")
     }
 
     /// "+N" closes the popup and asks the menu bar to open the item list.

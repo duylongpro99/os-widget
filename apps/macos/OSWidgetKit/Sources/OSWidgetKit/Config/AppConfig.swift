@@ -1,8 +1,11 @@
 import Foundation
 
-/// Server settings the operator enters in the settings window: the Worker URL, the Supabase URL and the
-/// Supabase publishable key. They live in the app's `UserDefaults`; the client token does not (see
-/// `KeychainTokenStore`). Setting a value to `nil` removes it.
+/// Server settings: the Worker URL the user enters in the settings window, and the Supabase URL and
+/// publishable key the Worker reports from `GET /me` or a registration. They live in the app's
+/// `UserDefaults`; the device token does not (see `KeychainTokenStore`). Setting a value to `nil` removes it.
+///
+/// Preferences the widgets also read, such as the translation language, live in the App Group's
+/// `UserDefaults` instead (`sharedDefaults`).
 public struct AppConfig: @unchecked Sendable {
     enum Key {
         static let workerURL = "workerURL"
@@ -10,10 +13,37 @@ public struct AppConfig: @unchecked Sendable {
         static let supabasePublishableKey = "supabasePublishableKey"
     }
 
-    private let defaults: UserDefaults
+    /// The key of the translation language in `sharedDefaults`: `VocabDisplay.systemSetting` or a
+    /// language code such as `vi`.
+    public static let translationLangKey = "translation_lang"
 
-    public init(defaults: UserDefaults = .standard) {
+    /// The defaults shared with the widgets, or the process's own when there is no App Group (tests,
+    /// previews).
+    // UserDefaults is documented as thread-safe.
+    nonisolated(unsafe) public static let sharedDefaults: UserDefaults = {
+        if let groupID = Bundle.main.object(forInfoDictionaryKey: StoreLocation.appGroupInfoKey) as? String,
+           !groupID.isEmpty, !groupID.hasPrefix("$("),
+           let shared = UserDefaults(suiteName: groupID) {
+            return shared
+        }
+        return .standard
+    }()
+
+    private let defaults: UserDefaults
+    private let shared: UserDefaults
+
+    public init(defaults: UserDefaults = .standard, shared: UserDefaults = AppConfig.sharedDefaults) {
         self.defaults = defaults
+        self.shared = shared
+    }
+
+    /// The language vocab meanings are shown in, chosen in Settings and kept on this Mac only:
+    /// `VocabDisplay.systemSetting` (the default, also for a missing or blank value) or a language code.
+    /// Settings writes it through `@AppStorage` on `translationLangKey`, so every view reading it redraws.
+    public var translationLang: String {
+        let value = shared.string(forKey: Self.translationLangKey)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let value, !value.isEmpty else { return VocabDisplay.systemSetting }
+        return value
     }
 
     public var workerURL: URL? {
@@ -34,6 +64,19 @@ public struct AppConfig: @unchecked Sendable {
     /// True when every value the sync engine needs from `UserDefaults` is present.
     public var isComplete: Bool {
         workerURL != nil && supabaseURL != nil && supabasePublishableKey != nil
+    }
+
+    /// Stores the Supabase URL and publishable key the Worker reported, leaving `UserDefaults` untouched
+    /// when they did not change, so no needless change notification goes out. A value that is not a
+    /// usable server URL, or an empty key, is ignored.
+    public func storeSupabase(url: String, publishableKey: String) {
+        if let parsed = Self.parseServerURL(url), parsed != supabaseURL {
+            supabaseURL = parsed
+        }
+        let key = publishableKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !key.isEmpty, key != supabasePublishableKey {
+            supabasePublishableKey = key
+        }
     }
 
     /// Parses a URL typed by the user. Only `https` URLs with a host are accepted, plus `http` to this

@@ -25,8 +25,8 @@ struct ExpandedItemCard: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(ThemeClock.self) private var themeClock
-    @AppStorage(VocabLanguage.defaultsKey, store: VocabLanguage.defaults)
-    private var vocabLanguage: VocabLanguage = .default
+    @AppStorage(AppConfig.translationLangKey, store: AppConfig.sharedDefaults)
+    private var translationLang = VocabDisplay.systemSetting
     @State private var contentHeight: CGFloat = 0
     @State private var lastLinkOpenedAt: TimeInterval?
 
@@ -98,16 +98,22 @@ struct ExpandedItemCard: View {
             }
             .padding(.trailing, 84)
             if case .vocab(let vocab) = item.content {
+                let display = VocabDisplay.resolve(content: vocab, setting: translationLang)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: vocab.word)
                         .font(.system(size: 32, weight: .bold, design: .rounded))
                         .lineLimit(3)
                         .minimumScaleFactor(0.6)
+                    if let gloss = display.gloss {
+                        Text(verbatim: gloss)
+                            .font(.system(size: 15, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     HStack(spacing: 8) {
                         iconButton("speaker.wave.2", label: "Phát âm") {
                             Pronouncer.shared.pronounce(word: vocab.word, audioURL: vocab.audioURL)
                         }
-                        VocabPronunciation(vocab: vocab.localized(to: vocabLanguage), size: 15)
+                        VocabPronunciation(display: display, size: 15)
                     }
                 }
             } else {
@@ -199,6 +205,9 @@ struct ExpandedItemCard: View {
             } else {
                 pill("Đánh dấu đã đọc", prominent: true) { store.markRead(item.id) }
             }
+            if item.canBeMarkedKnown {
+                knownControl
+            }
             if let url = URLPolicy.openableURL(item.url) {
                 pill("Mở liên kết ↗", prominent: false) {
                     markRead()
@@ -212,6 +221,19 @@ struct ExpandedItemCard: View {
         .padding(.horizontal, 12)
         .padding(.top, 8)
         .padding(.bottom, 10)
+    }
+
+    /// "Đã thuộc" until pressed, then the mark's state.
+    @ViewBuilder private var knownControl: some View {
+        if let state = store.knownState(of: item.id) {
+            Text(state.label)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(state == .failed ? Color.red : ink.opacity(0.75))
+                .lineLimit(1)
+                .fixedSize()
+        } else {
+            pill("Đã thuộc", prominent: false) { store.markKnown(item.id) }
+        }
     }
 
     private func pill(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {

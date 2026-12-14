@@ -21,20 +21,37 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
     /// The newest visible `vocab` item whose body decodes, read or not, for the vocab widget. It is kept
     /// even when it is not among `items`. A snapshot saved before this field existed decodes it as `nil`.
     public let latestVocab: Item?
+    /// The translation language chosen in Settings (`AppConfig.translationLang`), so the widget resolves
+    /// vocab meanings through `VocabDisplay` exactly as the app does, and a changed setting changes the
+    /// snapshot. A snapshot saved before this field existed decodes it as `nil`, which means
+    /// `VocabDisplay.systemSetting`.
+    public let translationLang: String?
 
-    public init(items: [Item], unreadCount: Int, nextExpiry: Date?, latestVocab: Item? = nil) {
+    public init(
+        items: [Item], unreadCount: Int, nextExpiry: Date?, latestVocab: Item? = nil,
+        translationLang: String = VocabDisplay.systemSetting
+    ) {
         self.items = items
         self.unreadCount = unreadCount
         self.nextExpiry = nextExpiry
         self.latestVocab = latestVocab
+        self.translationLang = translationLang
+    }
+
+    /// `content` as the widget shows it for this snapshot's translation language.
+    public func display(_ content: VocabContent) -> VocabDisplay {
+        VocabDisplay.resolve(content: content, setting: translationLang ?? VocabDisplay.systemSetting)
     }
 
     public static let empty = WidgetSnapshot(items: [], unreadCount: 0, nextExpiry: nil)
 
     /// Builds the snapshot from the stored items with the actions still waiting in the inbox laid over
     /// them: an item waiting for deletion is hidden and an item waiting to be read shows as read from
-    /// the time of the tap. Actions for unknown items are ignored.
-    public static func make(items: [Item], pending: [WidgetAction], now: Date, limit: Int = maxItems) -> WidgetSnapshot {
+    /// the time of the tap. Actions for unknown items are ignored. `translationLang` is carried as given.
+    public static func make(
+        items: [Item], pending: [WidgetAction], now: Date, limit: Int = maxItems,
+        translationLang: String = VocabDisplay.systemSetting
+    ) -> WidgetSnapshot {
         var overlaid = items
         let index = Dictionary(items.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         for action in pending.sorted(by: { $0.createdAt < $1.createdAt }) {
@@ -52,7 +69,8 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
             items: Array(visible.prefix(max(limit, 0))),
             unreadCount: visible.count(where: { !$0.isRead }),
             nextExpiry: visible.compactMap(\.expiresAt).min(),
-            latestVocab: visible.first { if case .vocab = $0.content { true } else { false } }
+            latestVocab: visible.first { if case .vocab = $0.content { true } else { false } },
+            translationLang: translationLang
         )
     }
 

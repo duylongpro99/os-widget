@@ -75,7 +75,8 @@ struct ItemsProvider: TimelineProvider {
             items: contents.items,
             pending: ActionInbox(location: location).pending(),
             now: now,
-            limit: content.limit(for: size)
+            limit: content.limit(for: size),
+            translationLang: AppConfig().translationLang
         ).map { ItemsEntry(date: $0.date, snapshot: $0.snapshot, palette: $0.palette) }
     }
 

@@ -10,8 +10,8 @@ public struct ItemDetailContent: View {
     let item: Item
     let tint: Color
     let textScale: CGFloat
-    @AppStorage(VocabLanguage.defaultsKey, store: VocabLanguage.defaults)
-    private var vocabLanguage: VocabLanguage = .default
+    @AppStorage(AppConfig.translationLangKey, store: AppConfig.sharedDefaults)
+    private var translationLang = VocabDisplay.systemSetting
 
     /// `tint` colours the synonym chips and the quote bar of vocab examples. `textScale` multiplies every
     /// text size: 1 for the list, larger for the window.
@@ -37,7 +37,7 @@ public struct ItemDetailContent: View {
                     BlockView(block: block)
                 }
             case .vocab(let vocab):
-                VocabDetailSections(vocab: vocab.localized(to: vocabLanguage), tint: tint)
+                VocabDetailSections(display: VocabDisplay.resolve(content: vocab, setting: translationLang), tint: tint)
             case .unknown:
                 EmptyView()
             }
@@ -47,16 +47,16 @@ public struct ItemDetailContent: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The item's summary. A vocab summary repeats the first English meaning, so a translated vocab item
-    /// shows its part of speech and the translation's gloss in its place.
-    private var summary: String { Self.summary(of: item, language: vocabLanguage) }
+    /// The item's summary. A vocab summary repeats the first source meaning, so a translated vocab item
+    /// shows none: its gloss is already under the word in the host's header.
+    private var summary: String { Self.summary(of: item, translationLang: translationLang) }
 
-    nonisolated static func summary(of item: Item, language: VocabLanguage) -> String {
-        if case .vocab(let vocab) = item.content {
-            let localized = vocab.localized(to: language)
-            if let gloss = localized.gloss {
-                return localized.tag.map { "(\($0)) \(gloss)" } ?? gloss
-            }
+    nonisolated static func summary(
+        of item: Item, translationLang: String, preferredLanguages: [String] = Locale.preferredLanguages
+    ) -> String {
+        if case .vocab(let vocab) = item.content,
+           VocabDisplay.resolve(content: vocab, setting: translationLang, preferredLanguages: preferredLanguages).gloss != nil {
+            return ""
         }
         return item.summary
     }
@@ -70,16 +70,17 @@ extension EnvironmentValues {
 /// Every meaning with its examples, the context, and the synonyms and antonyms as chips. The labels are
 /// in the language the meanings are shown in.
 private struct VocabDetailSections: View {
-    let vocab: VocabContent
+    let display: VocabDisplay
     let tint: Color
     @Environment(\.detailTextScale) private var scale
 
     var body: some View {
-        let labels = vocab.language.labels
+        let vocab = display.content
+        let labels = display.labels
         VStack(alignment: .leading, spacing: 14) {
             section(labels.meanings) {
                 VStack(alignment: .leading, spacing: 8) {
-                    ForEach(Array(vocab.meanings.enumerated()), id: \.offset) { index, meaning in
+                    ForEach(Array(display.meanings.enumerated()), id: \.offset) { index, meaning in
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(verbatim: "\(index + 1)")
                                 .font(.system(size: 13 * scale, weight: .bold, design: .rounded))
@@ -109,11 +110,6 @@ private struct VocabDetailSections: View {
             }
             if !vocab.antonyms.isEmpty {
                 section(labels.antonyms) { Chips(words: vocab.antonyms, tint: tint, outlined: true) }
-            }
-            if let attribution = VocabLanguage.attribution(provider: vocab.translationProvider) {
-                Text(verbatim: attribution)
-                    .font(.system(size: 11 * scale))
-                    .foregroundStyle(.secondary)
             }
         }
     }

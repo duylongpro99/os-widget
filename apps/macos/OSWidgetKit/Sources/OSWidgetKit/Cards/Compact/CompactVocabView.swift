@@ -1,59 +1,66 @@
 import SwiftUI
 
-/// A `vocab` item in compact form: the word with its pronunciation and part of speech, then the first
-/// definition. When the row has spare lines it adds the first example, a few synonyms and the context.
-/// There is no pronounce control: the widget never plays sound.
+/// A `vocab` item in compact form: the word with its pronunciation and part of speech, the translation's
+/// gloss when the chosen translation language has one, then the first definition. When the row has spare
+/// lines it adds the first example, a few synonyms and the context. There is no pronounce control: the
+/// widget never plays sound.
 struct CompactVocabView: View {
     let item: Item
-    let source: VocabContent
+    let vocab: VocabContent
     let lines: Int
-    @AppStorage(VocabLanguage.defaultsKey, store: VocabLanguage.defaults)
-    private var chosenLanguage: VocabLanguage = .default
+    @AppStorage(AppConfig.translationLangKey, store: AppConfig.sharedDefaults)
+    private var translationLang = VocabDisplay.systemSetting
 
     init(item: Item, vocab: VocabContent, lines: Int) {
         self.item = item
-        source = vocab
+        self.vocab = vocab
         self.lines = lines
     }
 
-    /// The content with its meanings in the chosen language when the item has a translation into it.
-    private var vocab: VocabContent { source.localized(to: chosenLanguage) }
+    /// The meanings in the chosen translation language when the item has a translation into it.
+    private var display: VocabDisplay { VocabDisplay.resolve(content: vocab, setting: translationLang) }
 
     /// What a row of a given height shows under the word line. The word line itself is not counted.
     struct Layout: Equatable {
+        var showsGloss: Bool
         var definitionLines: Int
         var showsExample: Bool
         var synonyms: [String]
         var contextLines: Int
     }
 
-    static let maxDefinitionLines = 2
-    static let maxSynonyms = 3
-    static let maxContextLines = 2
+    nonisolated static let maxDefinitionLines = 2
+    nonisolated static let maxSynonyms = 3
+    nonisolated static let maxContextLines = 2
 
-    /// Fills `lines` in priority order: the definition (up to two lines), the first example, the synonyms,
-    /// then the context. A part with nothing to show costs no line, and the total never exceeds `lines`.
-    nonisolated static func layout(for vocab: VocabContent, lines: Int) -> Layout {
+    /// Fills `lines` in priority order: the gloss (one line), the definition (up to two lines), the first
+    /// example, the synonyms, then the context. A part with nothing to show costs no line, and the total
+    /// never exceeds `lines`.
+    nonisolated static func layout(for display: VocabDisplay, lines: Int) -> Layout {
+        let vocab = display.content
         var remaining = max(lines, 0)
+        let showsGloss = remaining >= 1 && display.gloss != nil
+        if showsGloss { remaining -= 1 }
         let definitionLines = min(remaining, maxDefinitionLines)
         remaining -= definitionLines
-        let showsExample = remaining >= 1 && example(of: vocab) != nil
+        let showsExample = remaining >= 1 && example(of: display) != nil
         if showsExample { remaining -= 1 }
         let synonyms = remaining >= 1 ? Array(vocab.synonyms.prefix(maxSynonyms)) : []
         if !synonyms.isEmpty { remaining -= 1 }
         let contextLines = vocab.context == nil ? 0 : min(remaining, maxContextLines)
         return Layout(
-            definitionLines: definitionLines, showsExample: showsExample,
+            showsGloss: showsGloss, definitionLines: definitionLines, showsExample: showsExample,
             synonyms: synonyms, contextLines: contextLines
         )
     }
 
-    private nonisolated static func example(of vocab: VocabContent) -> String? {
-        vocab.meanings.first?.examples.first
+    private nonisolated static func example(of display: VocabDisplay) -> String? {
+        display.meanings.first?.examples.first
     }
 
     var body: some View {
-        let layout = Self.layout(for: vocab, lines: lines)
+        let display = display
+        let layout = Self.layout(for: display, lines: lines)
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(verbatim: vocab.word)
@@ -66,17 +73,20 @@ struct CompactVocabView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                if let tag = vocab.tag {
+                if let tag = display.tag {
                     Text(verbatim: tag)
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }
             }
             .lineLimit(1)
-            if layout.definitionLines > 0, let definition = vocab.meanings.first?.definition {
+            if layout.showsGloss, let gloss = display.gloss {
+                detailText(gloss, lines: 1)
+            }
+            if layout.definitionLines > 0, let definition = display.meanings.first?.definition {
                 detailText(definition, lines: layout.definitionLines)
             }
-            if layout.showsExample, let example = Self.example(of: vocab) {
+            if layout.showsExample, let example = Self.example(of: display) {
                 detailText(example, lines: 1, italic: true)
             }
             if !layout.synonyms.isEmpty {

@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// A `vocab` item: the word with its IPA, part of speech and a pronounce button, then numbered meanings,
-/// the context sentence, synonyms and antonyms, source and time. Every text is shown as typed; nothing is
-/// read as markdown or HTML.
+/// A `vocab` item: the word with its IPA, part of speech and a pronounce button, the translation's gloss
+/// when the chosen translation language has one, then numbered meanings, the context sentence, synonyms
+/// and antonyms, source and time. Every text is shown as typed; nothing is read as markdown or HTML.
 ///
 /// Sound plays only when the button is pressed (FR-7).
 public struct VocabCardView: View {
@@ -12,18 +12,18 @@ public struct VocabCardView: View {
     nonisolated static let maxExamplesPerMeaning = 1
 
     let item: Item
-    let source: VocabContent
+    let vocab: VocabContent
     @Environment(\.cardControlClicked) private var cardControlClicked
-    @AppStorage(VocabLanguage.defaultsKey, store: VocabLanguage.defaults)
-    private var chosenLanguage: VocabLanguage = .default
+    @AppStorage(AppConfig.translationLangKey, store: AppConfig.sharedDefaults)
+    private var translationLang = VocabDisplay.systemSetting
 
     public init(item: Item, vocab: VocabContent) {
         self.item = item
-        source = vocab
+        self.vocab = vocab
     }
 
-    /// The content with its meanings in the chosen language when the item has a translation into it.
-    private var vocab: VocabContent { source.localized(to: chosenLanguage) }
+    /// The meanings in the chosen translation language when the item has a translation into it.
+    private var display: VocabDisplay { VocabDisplay.resolve(content: vocab, setting: translationLang) }
 
     /// The meanings the card shows: at most `maxMeanings`, each with at most `maxExamplesPerMeaning`
     /// examples.
@@ -36,6 +36,12 @@ public struct VocabCardView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             header
+            if let gloss = display.gloss {
+                Text(verbatim: gloss)
+                    .font(.callout)
+                    .fontWeight(.medium)
+                    .lineLimit(2)
+            }
             meanings
             if let context = vocab.context {
                 Text(verbatim: context)
@@ -47,13 +53,8 @@ public struct VocabCardView: View {
                         Rectangle().fill(.tertiary).frame(width: 2)
                     }
             }
-            WordList(label: vocab.language.labels.synonyms, words: vocab.synonyms)
-            WordList(label: vocab.language.labels.antonyms, words: vocab.antonyms)
-            if let attribution = VocabLanguage.attribution(provider: vocab.translationProvider) {
-                Text(verbatim: attribution)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
+            WordList(label: display.labels.synonyms, words: vocab.synonyms)
+            WordList(label: display.labels.antonyms, words: vocab.antonyms)
             CardFooter(item: item)
         }
     }
@@ -75,7 +76,7 @@ public struct VocabCardView: View {
                     Spacer(minLength: 4)
                     pronounceButton
                 }
-                if vocab.ipa != nil || vocab.tag != nil {
+                if vocab.ipa != nil || display.tag != nil {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         ipa
                         tag
@@ -107,7 +108,7 @@ public struct VocabCardView: View {
 
     /// The part of speech, or the kind's name when there is none.
     @ViewBuilder private var tag: some View {
-        if let tag = vocab.tag {
+        if let tag = display.tag {
             Text(verbatim: tag)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -134,7 +135,7 @@ public struct VocabCardView: View {
 
     private var meanings: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ForEach(Array(Self.shownMeanings(vocab.meanings).enumerated()), id: \.offset) { index, meaning in
+            ForEach(Array(Self.shownMeanings(display.meanings).enumerated()), id: \.offset) { index, meaning in
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(verbatim: "\(index + 1).")
                         .foregroundStyle(.secondary)

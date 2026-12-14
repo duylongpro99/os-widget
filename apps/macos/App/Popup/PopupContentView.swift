@@ -12,8 +12,8 @@ final class PopupCountdownModel {
 }
 
 /// What the popup shows: a greeting band with Sẻ, an opener and a line for the item's kind over the
-/// Aurora gradient of the current palette, then the card of the newest item, a "+N" line when more items
-/// arrived, and a countdown bar. The card comes from `card` so the popup renders items the same way as
+/// Aurora gradient of the current palette, then the card of the newest item, "Đã thuộc" for a synced vocab
+/// item, a "+N" line when more items arrived, and a countdown bar. The card comes from `card` so the popup renders items the same way as
 /// the list.
 struct PopupContentView<Card: View>: View {
     let item: Item
@@ -27,6 +27,8 @@ struct PopupContentView<Card: View>: View {
     let onOpenLink: @MainActor (URL) -> Void
     let onShowList: () -> Void
     let onClose: () -> Void
+    /// "Đã thuộc"; `nil` hides the button, for an item that is not a synced vocab item.
+    let onMarkKnown: (@MainActor () -> Void)?
 
     @Environment(ThemeClock.self) private var themeClock
     @Environment(\.colorScheme) private var colorScheme
@@ -36,6 +38,13 @@ struct PopupContentView<Card: View>: View {
             header
             card(item)
                 .onCardClick(tap: onOpenItem, link: onOpenLink)
+            if let onMarkKnown {
+                Button("Đã thuộc", action: onMarkKnown)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .padding(.horizontal, CardMetrics.padding)
+                    .padding(.bottom, CardMetrics.padding)
+            }
             if othersCount > 0 {
                 Button("+\(othersCount) mục khác", action: onShowList)
                     .buttonStyle(.link)

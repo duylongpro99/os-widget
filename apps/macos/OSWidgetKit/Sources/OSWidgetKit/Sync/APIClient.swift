@@ -13,7 +13,7 @@ public struct ServerCredentials: Sendable, Hashable {
 
 /// Why a call to the Worker failed.
 public enum APIError: Error, Equatable, Sendable {
-    /// The Worker URL or the client token is missing.
+    /// The Worker URL or the device token is missing.
     case notConfigured
     /// No response arrived: network down, DNS, TLS, timeout.
     case network
@@ -111,11 +111,97 @@ public struct APIClient: Sendable {
         try await send(method: "DELETE", path: ["items", id]).status
     }
 
-    /// Sends one request. A 429 or 503 with a `Retry-After` in seconds throws `.throttled`, whatever the
-    /// call; any other response is returned.
+    /// `POST /items/{id}/known`. Returns the status code, whatever it is, except a throttling answer with
+    /// `Retry-After`, which throws.
+    public func markKnown(id: String) async throws(APIError) -> Int {
+        try await send(method: "POST", path: ["items", id, "known"]).status
+    }
+
+    // MARK: - Account
+
+    /// `POST /account/register`: links this Mac to the account of `request.email`, creating it when the
+    /// email is new. Needs no token, so it takes the Worker URL itself.
+    public func register(workerURL: URL, request: RegisterRequest) async throws(RegisterError) -> RegisterResponse {
+        let body: Data
+        do {
+            body = try JSONEncoder().encode(request)
+        } catch {
+            throw .api(.decoding)
+        }
+        let response: HTTPResponse
+        do {
+            response = try await perform(base: workerURL, token: nil, method: "POST", path: ["account", "register"], body: body)
+        } catch {
+            throw .api(error)
+        }
+        switch (response.status, Self.errorCode(in: response.body)) {
+        case (201, _):
+            do {
+                return try JSONDecoder().decode(RegisterResponse.self, from: response.body)
+            } catch {
+                throw .api(.decoding)
+            }
+        case (409, "email_taken"): throw .emailTaken
+        case (400, "invalid_email"): throw .invalidEmail
+        case (400, "invalid_code"): throw .invalidCode
+        default: throw .api(.status(response.status))
+        }
+    }
+
+    /// `GET /me`: the account of this Mac and where its Realtime signal comes from.
+    public func getMe() async throws(APIError) -> MeResponse {
+        let response = try await send(method: "GET", path: ["me"])
+        guard response.status == 200 else { throw .status(response.status) }
+        do {
+            return try JSONDecoder().decode(MeResponse.self, from: response.body)
+        } catch {
+            throw .decoding
+        }
+    }
+
+    /// `PATCH /me` with `{"timezone": identifier}`: sets the account's timezone. Returns the status code,
+    /// whatever it is, except a throttling answer with `Retry-After`, which throws.
+    public func updateTimezone(_ identifier: String) async throws(APIError) -> Int {
+        let body: Data
+        do {
+            body = try JSONEncoder().encode(["timezone": identifier])
+        } catch {
+            throw .decoding
+        }
+        return try await send(method: "PATCH", path: ["me"], body: body).status
+    }
+
+    /// `POST /me/login-code`: a new sign-in code, replacing the account's previous one.
+    public func loginCode() async throws(APIError) -> LoginCode {
+        let response = try await send(method: "POST", path: ["me", "login-code"])
+        guard response.status == 200 else { throw .status(response.status) }
+        do {
+            return try ServerJSON.makeDecoder().decode(LoginCode.self, from: response.body)
+        } catch {
+            throw .decoding
+        }
+    }
+
+    /// `DELETE /me/device`: unlinks this Mac; its token stops working.
+    public func unlinkDevice() async throws(APIError) {
+        let response = try await send(method: "DELETE", path: ["me", "device"])
+        guard response.status == 204 else { throw .status(response.status) }
+    }
+
+    // MARK: - Sending
+
+    /// Sends one request with the stored credentials. A 429 or 503 with a `Retry-After` in seconds throws
+    /// `.throttled`, whatever the call; any other response is returned.
     private func send(method: String, path: [String], query: [URLQueryItem] = [], body: Data? = nil) async throws(APIError) -> HTTPResponse {
         guard let credentials = credentials() else { throw .notConfigured }
-        var url = credentials.workerURL
+        return try await perform(base: credentials.workerURL, token: credentials.clientToken, method: method, path: path, query: query, body: body)
+    }
+
+    /// Sends one request to `base`, with `token` as the bearer when there is one.
+    private func perform(
+        base: URL, token: String?, method: String, path: [String], query: [URLQueryItem] = [], body: Data? = nil
+    ) async throws(APIError) -> HTTPResponse {
+        var url = base
         for component in path {
             // The id goes into the path exactly as the server returned it; only percent-encoded.
             url.append(path: component, directoryHint: .notDirectory)
@@ -125,7 +211,9 @@ public struct APIClient: Sendable {
         }
         var request = URLRequest(url: url, timeoutInterval: Self.timeout)
         request.httpMethod = method
-        request.setValue("Bearer \(credentials.clientToken)", forHTTPHeaderField: "Authorization")
+        if let token {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {
             request.httpBody = body
@@ -141,5 +229,11 @@ public struct APIClient: Sendable {
             throw .throttled(status: response.status, retryAfter: retryAfter)
         }
         return response
+    }
+
+    /// The `error` of a `{"error": "…"}` body, if it is one.
+    private static func errorCode(in body: Data) -> String? {
+        struct ErrorBody: Decodable { let error: String }
+        return try? JSONDecoder().decode(ErrorBody.self, from: body).error
     }
 }

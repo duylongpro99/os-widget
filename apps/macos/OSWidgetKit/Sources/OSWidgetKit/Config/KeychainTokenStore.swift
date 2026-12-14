@@ -1,8 +1,8 @@
 import Foundation
 import Security
 
-/// Reads, writes and deletes the client token as a generic password in the Keychain.
-/// The token never goes to `UserDefaults` or to disk.
+/// Reads, writes and deletes the device token as a generic password in the Keychain, readable after the
+/// first unlock and never leaving this Mac. The token never goes to `UserDefaults` or to disk.
 public struct KeychainTokenStore: Sendable {
     public static let defaultService = "local.oswidget.app"
     public static let defaultAccount = "client-token"
@@ -36,22 +36,18 @@ public struct KeychainTokenStore: Sendable {
     }
 
     /// Stores `token`, replacing any previous value. An empty token deletes the item.
+    ///
+    /// The old item is deleted and a new one added, rather than updated in place, because an update keeps
+    /// the item's accessibility: an item written by an earlier build would stay
+    /// `kSecAttrAccessibleAfterFirstUnlock` and could migrate to another Mac through a backup.
     public func save(_ token: String) throws(KeychainError) {
-        guard !token.isEmpty else { return try delete() }
-        let data = Data(token.utf8)
-        let update = SecItemUpdate(baseQuery as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-        switch update {
-        case errSecSuccess:
-            return
-        case errSecItemNotFound:
-            var item = baseQuery
-            item[kSecValueData as String] = data
-            item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-            let status = SecItemAdd(item as CFDictionary, nil)
-            guard status == errSecSuccess else { throw KeychainError(status: status) }
-        default:
-            throw KeychainError(status: update)
-        }
+        try delete()
+        guard !token.isEmpty else { return }
+        var item = baseQuery
+        item[kSecValueData as String] = Data(token.utf8)
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let status = SecItemAdd(item as CFDictionary, nil)
+        guard status == errSecSuccess else { throw KeychainError(status: status) }
     }
 
     /// Deletes the stored token. Deleting a missing token is not an error.
