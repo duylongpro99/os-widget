@@ -1,18 +1,26 @@
 //! HTTP API of os-widget: stores published envelopes in Supabase through PostgREST,
-//! serves items and the ordered event log, and manages and imports language packs.
+//! serves each user's items and ordered event log, registers Macs to accounts,
+//! serves the web marketplace API under `/api/`, and manages and imports
+//! language packs. The web app's static files are served by the assets binding
+//! for every path the Worker does not own (see `run_worker_first` in
+//! `wrangler.toml`).
 //!
 //! Every response body is JSON; errors are `{"error": "<code>"}`.
 
+mod account;
 mod auth;
 mod events;
 mod items;
 mod packs;
 mod supabase;
 mod vocab;
+mod web;
 
-use auth::Role;
+use auth::{Bearer, Credential};
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::json;
+use supabase::UserId;
 use worker::{
     Env, Error, Method, Request, Response, Result, ScheduleContext, ScheduledEvent, event,
 };
@@ -29,81 +37,253 @@ async fn fetch(req: Request, env: Env, _ctx: worker::Context) -> Result<Response
     }
 }
 
-/// Cron Trigger: asks the database to send the next vocabulary word if one is due.
+/// Cron Trigger: asks the database to send the next vocabulary word to every user who is due.
 #[event(scheduled)]
 async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     vocab::tick(&env).await;
 }
 
+/// Who is calling, once their credential has been checked.
+enum Caller {
+    Publish,
+    Device { user: UserId, token_hash: String },
+    Session { user: UserId, token_hash: String },
+}
+
+impl Caller {
+    fn credential(&self) -> Credential {
+        match self {
+            Caller::Publish => Credential::Publish,
+            Caller::Device { .. } => Credential::Device,
+            Caller::Session { .. } => Credential::Session,
+        }
+    }
+}
+
 async fn handle(req: Request, env: &Env) -> Result<Response> {
-    // Tokens are checked before routing, so unknown paths reveal nothing to anonymous callers.
-    let header = req.headers().get("Authorization")?;
-    let publish = env.secret("PUBLISH_TOKEN")?.to_string();
-    let client = env.secret("CLIENT_TOKEN")?.to_string();
-    let Some(role) = auth::classify(header.as_deref(), &publish, &client) else {
+    let method = req.method();
+    let path = req.path();
+    let routed = route(&method, &path);
+
+    // Endpoints open to anyone skip the credential check.
+    if let Ok(route) = &routed
+        && route.credential() == Credential::None
+    {
+        if !origin_ok(&req, env, &method, &path)? {
+            return error(403, "forbidden");
+        }
+        return dispatch(req, env, route, None).await;
+    }
+
+    // Credentials are checked before an unknown path is answered, so unknown
+    // paths reveal nothing to anonymous callers.
+    let Some(caller) = resolve_caller(&req, env).await? else {
         return error(401, "unauthorized");
     };
-
-    let path = req.path();
-    let route = match route(&req.method(), &path) {
+    let route = match routed {
         Ok(route) => route,
         Err(status) => return error(status, status_error(status)),
     };
-    if route.role() != role {
+    if route.credential() != caller.credential() || !origin_ok(&req, env, &method, &path)? {
         return error(403, "forbidden");
     }
+    dispatch(req, env, &route, Some(caller)).await
+}
 
-    match route {
+/// Whether a write under `/api/` comes from the web app's origin; true for
+/// every other request.
+fn origin_ok(req: &Request, env: &Env, method: &Method, path: &str) -> Result<bool> {
+    if !web::needs_origin(method, path) {
+        return Ok(true);
+    }
+    let web_origin = env
+        .var("WEB_ORIGIN")
+        .map(|v| v.to_string())
+        .unwrap_or_default();
+    let origin = req.headers().get("Origin")?;
+    Ok(web::origin_allowed(origin.as_deref(), &web_origin))
+}
+
+/// Finds the caller from the `Authorization` header (publish or device token)
+/// or, without that header, from the session cookie. `None` when neither holds
+/// a valid credential. Only SHA-256 hex of a device or session token is sent
+/// to the database.
+async fn resolve_caller(req: &Request, env: &Env) -> Result<Option<Caller>> {
+    let header = req.headers().get("Authorization")?;
+    if header.is_some() {
+        // An unset secret reads as empty, which never matches.
+        let publish = env
+            .secret("PUBLISH_TOKEN")
+            .map(|s| s.to_string())
+            .unwrap_or_default();
+        return match auth::classify(header.as_deref(), &publish) {
+            None => Ok(None),
+            Some(Bearer::Publish) => Ok(Some(Caller::Publish)),
+            Some(Bearer::Other(token)) => {
+                let token_hash = auth::sha256_hex(token.as_bytes());
+                let user = user_for(env, "device_user", &token_hash).await?;
+                Ok(user.map(|user| Caller::Device { user, token_hash }))
+            }
+        };
+    }
+
+    let cookie = req.headers().get("Cookie")?;
+    let Some(token) = auth::session_cookie(cookie.as_deref()) else {
+        return Ok(None);
+    };
+    let token_hash = auth::sha256_hex(token.as_bytes());
+    let user = user_for(env, "web_session_user", &token_hash).await?;
+    Ok(user.map(|user| Caller::Session { user, token_hash }))
+}
+
+/// Calls `device_user` or `web_session_user` with a token hash.
+async fn user_for(env: &Env, function: &str, token_hash: &str) -> Result<Option<UserId>> {
+    let args = json!({ "p_token_hash": token_hash }).to_string();
+    let user: Option<String> = supabase::rpc(env, function, args).await?;
+    Ok(user.as_deref().and_then(UserId::parse))
+}
+
+async fn dispatch(
+    req: Request,
+    env: &Env,
+    route: &Route<'_>,
+    caller: Option<Caller>,
+) -> Result<Response> {
+    let (user, token_hash) = match caller {
+        Some(Caller::Device { user, token_hash } | Caller::Session { user, token_hash }) => {
+            (Some(user), token_hash)
+        }
+        Some(Caller::Publish) | None => (None, String::new()),
+    };
+    // Every device and session route runs with the caller's user id; the
+    // credential check above guarantees it is present for them.
+    let user = || {
+        user.clone()
+            .ok_or_else(|| Error::from("route needs a user"))
+    };
+
+    match *route {
         Route::PostItems => items::post(req, env).await,
-        Route::GetItems => items::list(env).await,
-        Route::GetEvents => events::list(req, env).await,
-        Route::PatchItem(id) => items::patch(req, env, id).await,
-        Route::DeleteItem(id) => items::delete(env, id).await,
         Route::ListPacks => packs::list(env).await,
         Route::CreatePack => packs::create(req, env).await,
         Route::GetPack(slug) => packs::info(env, slug).await,
         Route::UpdatePack(slug) => packs::update(req, env, slug).await,
         Route::ImportPack(slug) => packs::import(req, env, slug).await,
+
+        Route::GetItems => items::list(env, &user()?).await,
+        Route::GetEvents => events::list(req, env, &user()?).await,
+        Route::PatchItem(id) => items::patch(req, env, &user()?, id).await,
+        Route::DeleteItem(id) => items::delete(env, &user()?, id).await,
+        Route::MarkItemKnown(id) => account::mark_item_known(env, &user()?, id).await,
+        Route::Me => account::me(env, &user()?).await,
+        Route::PatchMe => account::update_timezone(req, env, &user()?).await,
+        Route::LoginCode => account::login_code(env, &user()?).await,
+        Route::DeleteDevice => account::delete_device(env, &token_hash).await,
+
+        Route::Register => account::register(req, env).await,
+        Route::Login => web::login(req, env).await,
+
+        Route::Logout => web::logout(env, &token_hash).await,
+        Route::GetWebMe => web::me(env, &user()?).await,
+        Route::PatchWebMe => web::update_me(req, env, &user()?).await,
+        Route::Store => web::store(env, &user()?).await,
+        Route::StorePack(slug) => web::store_pack(env, &user()?, slug).await,
+        Route::AcquirePack(id) => web::acquire_pack(env, &user()?, id).await,
+        Route::SetPack(id) => web::set_pack(req, env, &user()?, id).await,
+        Route::Words => web::words(req, env, &user()?).await,
+        Route::MarkKnown => web::mark_known(req, env, &user()?).await,
+        Route::UnmarkKnown(pack, word) => web::unmark_known(env, &user()?, pack, word).await,
+        Route::AdminUsers => web::admin_users(env, &user()?).await,
+        Route::AdminPacks => web::admin_packs(env, &user()?).await,
+        Route::AdminUpdatePack(slug) => web::admin_update_pack(req, env, &user()?, slug).await,
     }
 }
 
 #[derive(Debug, PartialEq, Eq)]
 enum Route<'a> {
+    // Publish token.
     PostItems,
-    GetItems,
-    GetEvents,
-    PatchItem(&'a str),
-    DeleteItem(&'a str),
     ListPacks,
     CreatePack,
     GetPack(&'a str),
     UpdatePack(&'a str),
     ImportPack(&'a str),
+    // Device token.
+    GetItems,
+    GetEvents,
+    PatchItem(&'a str),
+    DeleteItem(&'a str),
+    MarkItemKnown(&'a str),
+    Me,
+    PatchMe,
+    LoginCode,
+    DeleteDevice,
+    // No credential.
+    Register,
+    Login,
+    // Web session.
+    Logout,
+    GetWebMe,
+    PatchWebMe,
+    Store,
+    StorePack(&'a str),
+    AcquirePack(&'a str),
+    SetPack(&'a str),
+    Words,
+    MarkKnown,
+    UnmarkKnown(&'a str, &'a str),
+    AdminUsers,
+    AdminPacks,
+    AdminUpdatePack(&'a str),
 }
 
 impl Route<'_> {
-    /// The token an endpoint requires: publishing and packs need the publish token,
-    /// all else the client token.
-    fn role(&self) -> Role {
+    /// The credential an endpoint requires. Admin routes also need the session
+    /// user to be the owner, which their handlers check.
+    fn credential(&self) -> Credential {
         match self {
             Route::PostItems
             | Route::ListPacks
             | Route::CreatePack
             | Route::GetPack(_)
             | Route::UpdatePack(_)
-            | Route::ImportPack(_) => Role::Publish,
-            Route::GetItems | Route::GetEvents | Route::PatchItem(_) | Route::DeleteItem(_) => {
-                Role::Client
-            }
+            | Route::ImportPack(_) => Credential::Publish,
+            Route::GetItems
+            | Route::GetEvents
+            | Route::PatchItem(_)
+            | Route::DeleteItem(_)
+            | Route::MarkItemKnown(_)
+            | Route::Me
+            | Route::PatchMe
+            | Route::LoginCode
+            | Route::DeleteDevice => Credential::Device,
+            Route::Register | Route::Login => Credential::None,
+            Route::Logout
+            | Route::GetWebMe
+            | Route::PatchWebMe
+            | Route::Store
+            | Route::StorePack(_)
+            | Route::AcquirePack(_)
+            | Route::SetPack(_)
+            | Route::Words
+            | Route::MarkKnown
+            | Route::UnmarkKnown(..)
+            | Route::AdminUsers
+            | Route::AdminPacks
+            | Route::AdminUpdatePack(_) => Credential::Session,
         }
     }
 }
 
 /// Maps a request to its endpoint, or to the 404 or 405 status to answer.
 ///
-/// An item id that is not a UUID cannot name an item, and a pack slug that fails
-/// the slug check cannot name a pack, so both are 404 and never reach PostgREST.
+/// An item or pack id that is not a UUID cannot name a row, and a pack slug
+/// that fails the slug check cannot name a pack, so both are 404 and never
+/// reach PostgREST.
 fn route<'a>(method: &Method, path: &'a str) -> std::result::Result<Route<'a>, u16> {
+    if let Some(rest) = path.strip_prefix("/api/") {
+        return api_route(method, rest);
+    }
     match path {
         "/items" => match method {
             Method::Post => Ok(Route::PostItems),
@@ -115,22 +295,35 @@ fn route<'a>(method: &Method, path: &'a str) -> std::result::Result<Route<'a>, u
             Method::Post => Ok(Route::CreatePack),
             _ => Err(405),
         },
-        "/events" => match method {
-            Method::Get => Ok(Route::GetEvents),
+        "/events" => only(method, Method::Get, Route::GetEvents),
+        "/account/register" => only(method, Method::Post, Route::Register),
+        "/me" => match method {
+            Method::Get => Ok(Route::Me),
+            Method::Patch => Ok(Route::PatchMe),
             _ => Err(405),
         },
+        "/me/login-code" => only(method, Method::Post, Route::LoginCode),
+        "/me/device" => only(method, Method::Delete, Route::DeleteDevice),
         _ if path.starts_with("/packs/") => pack_route(method, &path["/packs/".len()..]),
-        _ => {
-            let id = path.strip_prefix("/items/").ok_or(404u16)?;
-            if !items::is_uuid(id) {
-                return Err(404);
-            }
-            match method {
-                Method::Patch => Ok(Route::PatchItem(id)),
-                Method::Delete => Ok(Route::DeleteItem(id)),
-                _ => Err(405),
-            }
-        }
+        _ => item_route(method, path.strip_prefix("/items/").ok_or(404u16)?),
+    }
+}
+
+/// Routes `/items/{id}` and `/items/{id}/known`; `rest` follows `/items/`.
+fn item_route<'a>(method: &Method, rest: &'a str) -> std::result::Result<Route<'a>, u16> {
+    let (id, known) = match rest.split_once('/') {
+        None => (rest, false),
+        Some((id, "known")) => (id, true),
+        Some(_) => return Err(404),
+    };
+    if !items::is_uuid(id) {
+        return Err(404);
+    }
+    match (method, known) {
+        (Method::Patch, false) => Ok(Route::PatchItem(id)),
+        (Method::Delete, false) => Ok(Route::DeleteItem(id)),
+        (Method::Post, true) => Ok(Route::MarkItemKnown(id)),
+        _ => Err(405),
     }
 }
 
@@ -152,11 +345,63 @@ fn pack_route<'a>(method: &Method, rest: &'a str) -> std::result::Result<Route<'
     }
 }
 
+/// Routes the web API; `rest` follows `/api/`.
+fn api_route<'a>(method: &Method, rest: &'a str) -> std::result::Result<Route<'a>, u16> {
+    let segments: Vec<&'a str> = rest.split('/').collect();
+    match segments.as_slice() {
+        ["login"] => only(method, Method::Post, Route::Login),
+        ["logout"] => only(method, Method::Post, Route::Logout),
+        ["me"] => match method {
+            Method::Get => Ok(Route::GetWebMe),
+            Method::Patch => Ok(Route::PatchWebMe),
+            _ => Err(405),
+        },
+        ["store"] => only(method, Method::Get, Route::Store),
+        ["store", slug] if packs::is_slug(slug) => {
+            only(method, Method::Get, Route::StorePack(slug))
+        }
+        ["library", id] if items::is_uuid(id) => match method {
+            Method::Post => Ok(Route::AcquirePack(id)),
+            Method::Put => Ok(Route::SetPack(id)),
+            _ => Err(405),
+        },
+        ["words"] => only(method, Method::Get, Route::Words),
+        ["known"] => only(method, Method::Post, Route::MarkKnown),
+        ["known", pack, word] if items::is_uuid(pack) && !word.is_empty() => {
+            only(method, Method::Delete, Route::UnmarkKnown(pack, word))
+        }
+        ["admin", "users"] => only(method, Method::Get, Route::AdminUsers),
+        ["admin", "packs"] => only(method, Method::Get, Route::AdminPacks),
+        ["admin", "packs", slug] if packs::is_slug(slug) => {
+            only(method, Method::Patch, Route::AdminUpdatePack(slug))
+        }
+        _ => Err(404),
+    }
+}
+
+/// `route` when `method` is the one the path allows, else 405.
+fn only<'a>(
+    method: &Method,
+    allowed: Method,
+    route: Route<'a>,
+) -> std::result::Result<Route<'a>, u16> {
+    if *method == allowed {
+        Ok(route)
+    } else {
+        Err(405)
+    }
+}
+
 fn status_error(status: u16) -> &'static str {
     match status {
         404 => "not found",
         _ => "method not allowed",
     }
+}
+
+/// Reads a JSON request body; `None` when it is not JSON of the expected shape.
+pub(crate) async fn read_json<T: DeserializeOwned>(req: &mut Request) -> Result<Option<T>> {
+    Ok(serde_json::from_slice(&req.bytes().await?).ok())
 }
 
 pub(crate) fn json_response<T: Serialize>(status: u16, body: &T) -> Result<Response> {

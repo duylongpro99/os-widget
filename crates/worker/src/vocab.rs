@@ -1,4 +1,5 @@
-//! Vocabulary: the scheduled handler asks the database to send the next word.
+//! Vocabulary: the scheduled handler asks the database to send the next word to
+//! every user who is due.
 //!
 //! All word-picking logic lives in the `vocab_tick` SQL function; this module only
 //! calls it and logs one short line per tick.
@@ -12,13 +13,23 @@ use crate::supabase;
 #[derive(Debug, Deserialize)]
 struct TickResult {
     status: String,
+    sent: u64,
+    exhausted_today: u64,
+    not_due: u64,
 }
 
-/// The one log line of a tick, from the database's answer. It carries the status
-/// and never the word's content.
+/// The one log line of a tick, from the database's answer: the status and the
+/// counts of users sent a word, done for the day and not due. It never carries
+/// a word or a user.
 fn tick_log_line(result: &Value) -> String {
     match serde_json::from_value::<TickResult>(result.clone()) {
-        Ok(tick) => format!("vocab.tick status={}", sanitize(&tick.status)),
+        Ok(tick) => format!(
+            "vocab.tick status={} sent={} exhausted_today={} not_due={}",
+            sanitize(&tick.status),
+            tick.sent,
+            tick.exhausted_today,
+            tick.not_due
+        ),
         Err(_) => "vocab.tick status=unknown".to_owned(),
     }
 }

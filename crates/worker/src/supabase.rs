@@ -34,6 +34,41 @@ pub async fn rpc<T: DeserializeOwned>(env: &Env, name: &str, args: String) -> Re
         .await
 }
 
+/// Calls the Postgres function `name` for its effect only; failures are handled
+/// as in [`rows`]. Used for functions that return `void`, whose answer has no body.
+pub async fn rpc_void(env: &Env, name: &str, args: String) -> Result<()> {
+    send(env, Method::Post, &format!("rpc/{name}"), Some(args), None).await?;
+    Ok(())
+}
+
+/// A user id checked to be a UUID, so it is safe inside a PostgREST filter.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UserId(String);
+
+impl UserId {
+    /// `None` unless `s` is a hyphenated UUID.
+    pub fn parse(s: &str) -> Option<Self> {
+        crate::items::is_uuid(s).then(|| Self(s.to_ascii_lowercase()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// The only way to build a PostgREST path for a client's rows of `table`
+/// (`items`, `events`): it always starts with the `user_id` filter, so no
+/// client query can reach another user's rows. `query` holds the other
+/// parameters, already encoded, and may be empty.
+pub fn user_path(table: &str, user: &UserId, query: &str) -> String {
+    let base = format!("{table}?user_id=eq.{}", user.0);
+    if query.is_empty() {
+        base
+    } else {
+        format!("{base}&{query}")
+    }
+}
+
 /// A PostgREST answer kept whole, for callers that map its errors themselves.
 pub struct Answer {
     pub status: u16,

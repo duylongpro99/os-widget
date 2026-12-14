@@ -237,7 +237,7 @@ fn upstream_failure(answer: &Answer) -> Result<Response> {
 }
 
 /// A JSON response whose body is already JSON text, passed on without decoding.
-fn raw_json(status: u16, body: String) -> Result<Response> {
+pub(crate) fn raw_json(status: u16, body: String) -> Result<Response> {
     let resp = Response::ok(body)?.with_status(status);
     resp.headers().set("Content-Type", "application/json")?;
     Ok(resp)

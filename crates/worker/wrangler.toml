@@ -14,3 +14,27 @@ enabled = true
 
 [vars]
 SUPABASE_URL = "https://gykrhmpliphrcpiryzuq.supabase.co"
+# Set at deploy: the origin the web app is served from (the workers.dev origin).
+# Empty never matches, so every write under /api/ is refused until it is set.
+WEB_ORIGIN = "https://os-widget.longdaobk17.workers.dev"
+# Set at deploy: the Supabase publishable key the Mac uses for Realtime.
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Nd8qwcVLSrj1IGxL6vAY2w_d3YxZjVs"
+
+# The web app, served on the same origin. Paths the Worker owns always reach the
+# Worker first, so a file in web/ can never shadow an API path; any other path
+# is served from web/ when a file matches and reaches the Worker otherwise.
+[assets]
+directory = "../../web"
+run_worker_first = [
+  "/api/*",
+  "/items",
+  "/items/*",
+  "/events",
+  "/events/*",
+  "/packs",
+  "/packs/*",
+  "/account/*",
+  "/me",
+  "/me/*",
+  "/vocab/*",
+]

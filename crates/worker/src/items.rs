@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use worker::{Env, Method, Request, Response, Result};
 
-use crate::supabase::{self, encode};
+use crate::supabase::{self, UserId, encode, user_path};
 use crate::{error, json_response, no_content};
 
 /// Lifetime applied when the envelope carries no `ttl`.
@@ -16,6 +16,7 @@ const MAX_JS_DATE_MS: f64 = 8.64e15;
 #[derive(Serialize)]
 struct NewItem<'a> {
     id: String,
+    user_id: &'a str,
     kind: &'static str,
     source: &'a str,
     priority: envelope::Priority,
@@ -42,10 +43,11 @@ struct DeletedRow {
     deleted_at: Option<String>,
 }
 
-/// `POST /items`: validates the envelope and stores it.
+/// `POST /items`: validates the envelope and stores it as an item of the owner,
+/// the only user the publish token speaks for.
 ///
-/// 201 with the new id; with a `dedupe_key` already stored, 200 with the existing
-/// id, even if that item was deleted since.
+/// 201 with the new id; with a `dedupe_key` the owner already has, 200 with the
+/// existing id, even if that item was deleted since.
 pub async fn post(mut req: Request, env: &Env) -> Result<Response> {
     let bytes = req.bytes().await?;
     let envelope = match envelope::parse(&bytes) {
@@ -55,6 +57,7 @@ pub async fn post(mut req: Request, env: &Env) -> Result<Response> {
     let Some(expires_ms) = expires_ms(supabase::now_ms(), envelope.ttl) else {
         return json_response(400, &invalid_envelope("ttl", "ttl is too large"));
     };
+    let owner = owner_id(env).await?;
 
     // Store the re-serialized body, never the raw request, so stored data always
     // has the shape of the parsed types.
@@ -64,6 +67,7 @@ pub async fn post(mut req: Request, env: &Env) -> Result<Response> {
         .unwrap_or(Value::Null);
     let item = NewItem {
         id: uuid::Uuid::new_v4().to_string(),
+        user_id: owner.as_str(),
         kind: envelope.content.kind(),
         source: &envelope.source,
         priority: envelope.priority,
@@ -92,7 +96,7 @@ pub async fn post(mut req: Request, env: &Env) -> Result<Response> {
     let rows: Vec<IdRow> = supabase::rows(
         env,
         Method::Post,
-        "items?on_conflict=dedupe_key&select=id",
+        "items?on_conflict=user_id,dedupe_key&select=id",
         payload,
         Some("resolution=ignore-duplicates,return=representation"),
     )
@@ -103,7 +107,11 @@ pub async fn post(mut req: Request, env: &Env) -> Result<Response> {
     let existing: Vec<IdRow> = supabase::rows(
         env,
         Method::Get,
-        &format!("items?dedupe_key=eq.{}&select=id", encode(key)),
+        &user_path(
+            "items",
+            &owner,
+            &format!("dedupe_key=eq.{}&select=id", encode(key)),
+        ),
         None,
         None,
     )
@@ -114,19 +122,35 @@ pub async fn post(mut req: Request, env: &Env) -> Result<Response> {
     }
 }
 
+/// The owner's user id: published items belong to the owner.
+async fn owner_id(env: &Env) -> Result<UserId> {
+    let rows: Vec<IdRow> = supabase::rows(
+        env,
+        Method::Get,
+        "users?is_owner=is.true&select=id",
+        None,
+        None,
+    )
+    .await?;
+    rows.first()
+        .and_then(|row| UserId::parse(&row.id))
+        .ok_or_else(|| "there is no owner user".into())
+}
+
 fn created(rows: Vec<IdRow>) -> Result<Response> {
     let row = rows.into_iter().next().ok_or("insert returned no row")?;
     json_response(201, &json!({ "id": row.id }))
 }
 
-/// `GET /items`: the items still in effect, with the `seq` they are current as of.
-pub async fn list(env: &Env) -> Result<Response> {
+/// `GET /items`: the caller's items still in effect, with the `seq` they are
+/// current as of.
+pub async fn list(env: &Env, user: &UserId) -> Result<Response> {
     // Read `seq` first: an event committed between the two reads is returned again
     // by `GET /events?since=<seq>`, and applying it twice is harmless.
     let latest: Vec<SeqRow> = supabase::rows(
         env,
         Method::Get,
-        "events?select=seq&order=seq.desc&limit=1",
+        &user_path("events", user, "select=seq&order=seq.desc&limit=1"),
         None,
         None,
     )
@@ -135,26 +159,31 @@ pub async fn list(env: &Env) -> Result<Response> {
 
     let now = supabase::iso(supabase::now_ms())?;
     let items: Vec<Value> =
-        supabase::rows(env, Method::Get, &active_items_path(&now), None, None).await?;
+        supabase::rows(env, Method::Get, &active_items_path(user, &now), None, None).await?;
     json_response(200, &json!({ "seq": seq, "items": items }))
 }
 
-/// PostgREST path for items neither deleted nor expired at `now`, newest first.
-fn active_items_path(now: &str) -> String {
+/// PostgREST path for the user's items neither deleted nor expired at `now`,
+/// newest first.
+fn active_items_path(user: &UserId, now: &str) -> String {
     // Quoted because the timestamp holds `:` and `.`, which PostgREST reserves
     // inside logic trees.
     let filter = format!("(expires_at.is.null,expires_at.gt.\"{now}\")");
-    format!(
-        "items?deleted_at=is.null&or={}&order=created_at.desc",
-        encode(&filter)
+    user_path(
+        "items",
+        user,
+        &format!(
+            "deleted_at=is.null&or={}&order=created_at.desc",
+            encode(&filter)
+        ),
     )
 }
 
-/// `PATCH /items/{id}`: sets or clears the read state.
+/// `PATCH /items/{id}`: sets or clears the read state of one of the caller's items.
 ///
-/// 204 when the item ends in the requested state, 404 when it does not exist or
-/// was deleted: deletion wins over reading.
-pub async fn patch(mut req: Request, env: &Env, id: &str) -> Result<Response> {
+/// 204 when the item ends in the requested state, 404 when the caller has no such
+/// item or it was deleted: deletion wins over reading.
+pub async fn patch(mut req: Request, env: &Env, user: &UserId, id: &str) -> Result<Response> {
     let Some(read) = parse_read(&req.bytes().await?) else {
         return error(400, "invalid body");
     };
@@ -166,7 +195,11 @@ pub async fn patch(mut req: Request, env: &Env, id: &str) -> Result<Response> {
     let updated: Vec<IdRow> = supabase::rows(
         env,
         Method::Patch,
-        &format!("items?id=eq.{id}&deleted_at=is.null&read_at={unchanged}&select=id"),
+        &user_path(
+            "items",
+            user,
+            &format!("id=eq.{id}&deleted_at=is.null&read_at={unchanged}&select=id"),
+        ),
         Some(json!({ "read_at": read_at }).to_string()),
         Some("return=representation"),
     )
@@ -178,7 +211,7 @@ pub async fn patch(mut req: Request, env: &Env, id: &str) -> Result<Response> {
     let found: Vec<DeletedRow> = supabase::rows(
         env,
         Method::Get,
-        &format!("items?id=eq.{id}&select=deleted_at"),
+        &user_path("items", user, &format!("id=eq.{id}&select=deleted_at")),
         None,
         None,
     )
@@ -189,15 +222,20 @@ pub async fn patch(mut req: Request, env: &Env, id: &str) -> Result<Response> {
     }
 }
 
-/// `DELETE /items/{id}`: soft-deletes the item.
+/// `DELETE /items/{id}`: soft-deletes one of the caller's items.
 ///
-/// 204 when the item exists, deleted now or before; 404 when it does not exist.
-pub async fn delete(env: &Env, id: &str) -> Result<Response> {
+/// 204 when the item exists, deleted now or before; 404 when the caller has no
+/// such item.
+pub async fn delete(env: &Env, user: &UserId, id: &str) -> Result<Response> {
     let now = supabase::iso(supabase::now_ms())?;
     let updated: Vec<IdRow> = supabase::rows(
         env,
         Method::Patch,
-        &format!("items?id=eq.{id}&deleted_at=is.null&select=id"),
+        &user_path(
+            "items",
+            user,
+            &format!("id=eq.{id}&deleted_at=is.null&select=id"),
+        ),
         Some(json!({ "deleted_at": now }).to_string()),
         Some("return=representation"),
     )
@@ -209,7 +247,7 @@ pub async fn delete(env: &Env, id: &str) -> Result<Response> {
     let found: Vec<IdRow> = supabase::rows(
         env,
         Method::Get,
-        &format!("items?id=eq.{id}&select=id"),
+        &user_path("items", user, &format!("id=eq.{id}&select=id")),
         None,
         None,
     )

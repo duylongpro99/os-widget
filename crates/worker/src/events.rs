@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use worker::{Env, Method, Request, Response, Result};
 
-use crate::supabase;
+use crate::supabase::{self, UserId, user_path};
 use crate::{error, json_response};
 
 /// Page size when `limit` is absent, and the largest page served.
@@ -30,8 +30,8 @@ struct Page {
     limit: u32,
 }
 
-/// `GET /events?since=<seq>&limit=<n>`: events after `since`, oldest first.
-pub async fn list(req: Request, env: &Env) -> Result<Response> {
+/// `GET /events?since=<seq>&limit=<n>`: the caller's events after `since`, oldest first.
+pub async fn list(req: Request, env: &Env, user: &UserId) -> Result<Response> {
     let url = req.url()?;
     let param = |name: &str| {
         url.query_pairs()
@@ -46,9 +46,10 @@ pub async fn list(req: Request, env: &Env) -> Result<Response> {
     let mut events: Vec<Event> = supabase::rows(
         env,
         Method::Get,
-        &format!(
-            "events?seq=gt.{}&order=seq.asc&limit={}",
-            page.since, page.limit
+        &user_path(
+            "events",
+            user,
+            &format!("seq=gt.{}&order=seq.asc&limit={}", page.since, page.limit),
         ),
         None,
         None,
@@ -70,7 +71,11 @@ pub async fn list(req: Request, env: &Env) -> Result<Response> {
         let items: Vec<Value> = supabase::rows(
             env,
             Method::Get,
-            &format!("items?id=in.({})", supabase::encode(&list)),
+            &user_path(
+                "items",
+                user,
+                &format!("id=in.({})", supabase::encode(&list)),
+            ),
             None,
             None,
         )
