@@ -6,11 +6,12 @@ Moved here from phase 7 of the pack import plan by owner decision, 2026-12-12. E
 
 ## Goal
 
-An admin web page lists packs with their direction, creates a pack, and imports a `.json` or `.xlsx` file with a dry run first, showing the same report and errors as the CLI. **Starts only after this web-app plan is done** and the pack import plan ([`261202-1505-enrichment-pipeline`](../261202-1505-enrichment-pipeline/plan.md)) has shipped its phases 1 to 6.
+An admin web page lists packs with their direction, creates a pack, and imports a `.json` or `.xlsx` file with a dry run first, showing the same report and errors as the CLI. **Starts only after this marketplace plan is done** and the pack import plan ([`261202-1505-enrichment-pipeline`](../261202-1505-enrichment-pipeline/plan.md)) has shipped its phases 1 to 6.
 
 ## Context
 
-- Extension points named by this plan ([plan.md](./plan.md) "Extension points for the pipeline plan"): `web::require_admin(&WebUser)`, `/api/admin/*` routes, `web/assets/session.js` (`api(path, init)`), nav in `web/admin.html`. Re-grep these names before editing.
+- Extension points made by this plan: `web::require_admin(&WebUser)`, `/api/admin/*` routes, `web/assets/session.js` (`api(path, init)`, cookie session), nav in `web/admin.html`. Re-grep these names before editing.
+- The page follows the design kit (`docs/web-design-system.md`); add its screen to the kit first if it is missing.
 - Routes: [pack import phase 3](../261202-1505-enrichment-pipeline/phase-03-worker-pack-routes.md). The admin routes call the same handlers in `crates/worker/src/packs.rs` after `require_admin`, so no proxy and no shared token are needed.
 
 ## Files
@@ -22,9 +23,9 @@ An admin web page lists packs with their direction, creates a pack, and imports 
 ## Tasks & Steps
 
 1. [ ] Confirm the extension points in merged code.
-2. [ ] Routes behind `require_admin`; tests: 401 signed out, 403 non-admin, for every pack path.
+2. [ ] Routes behind `require_admin` (401 signed out, 403 non-admin, for every pack path).
 3. [ ] Page: packs table (`source → targets`, status, counts), create form, import (choose file → dry run report → "Import" button), errors listed by row/column.
-4. [ ] Excel conversion in the browser follows `docs/pack-import-format.md`; a parity test converts the pack import phase 4 `.xlsx` fixtures (`crates/cli/tests/fixtures/pack-import/`) and compares with the JSON fixtures.
+4. [ ] Excel conversion in the browser follows `docs/pack-import-format.md` and must give the same JSON as the CLI for the fixtures in `crates/cli/tests/fixtures/pack-import/`.
 5. [ ] **Done when:** the 20-item Excel file of pack import phase 6 imports from the web into a new test pack with the same counts and the same errors as the CLI; the test pack is then unpublished and deleted.
 
 ## Risk Assessment
