@@ -1,7 +1,7 @@
 ---
 title: "Pack marketplace web app"
 description: "Accounts tied to a Mac (gmail username, sign-in code shown in the app), a same-origin web marketplace of language packs that users add to their library, per-user sending and known words, and translations on the Mac."
-status: in-progress
+status: completed
 priority: P1
 effort: 62h
 branch: main
@@ -85,7 +85,7 @@ Screens the kit does not have yet (sign-in by code, store, pack page, library) a
 | 4 | [Web marketplace](./phase-04-web-app.md) | Done | 1, 3 |
 | 5 | [macOS account and per-user signal](./phase-05-macos-account.md) | Done | 3 |
 | 6 | [macOS translations and known words](./phase-06-macos-translations-and-known.md) | Done | 5 |
-| 7 | [Deploy and docs](./phase-07-deploy-and-docs.md) | Pending | 4, 6 |
+| 7 | [Deploy and docs](./phase-07-deploy-and-docs.md) | Done | 4, 6 |
 
 Phases 1 and 2 can start together. Phase 4 (`web/`) and phase 5 (`apps/macos/`) touch disjoint files and can
 run in parallel. Phase 6 follows 5 because both edit `APIClient.swift`, `SyncEngine.swift` and Settings.
@@ -110,10 +110,10 @@ Cloudflare; writing tests; live acceptance.
 
 ## Success criteria
 
-- [ ] The phase 1 screens are approved by the owner and every built page matches the kit.
-- [ ] Builds pass: wasm `cargo build`, `worker-build --release`, `xcodebuild build`, `supabase db reset`.
-- [ ] Deployed: migration live with a dump taken first, Worker and web live, owner bound, owner's Mac keeps
+- [x] The phase 1 screens are approved by the owner and every built page matches the kit.
+- [x] Builds pass: wasm `cargo build`, `worker-build --release`, `xcodebuild build`, `supabase db reset`.
+- [x] Deployed: migration live (dump skipped by owner decision 2026-12-14), Worker and web live, owner bound, owner's Mac keeps
       working with its old token as an owner device, `CLIENT_TOKEN` secret deleted.
-- [ ] PRD, architecture, roadmap and setup guide describe accounts, the marketplace and per-user sending.
+- [x] PRD, architecture, roadmap and setup guide describe accounts, the marketplace and per-user sending.
 
 <!-- slug: multi-user-web-app -->

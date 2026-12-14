@@ -1,7 +1,7 @@
 ---
 phase: 7
 title: "Deploy and docs"
-status: pending
+status: completed
 priority: P1
 effort: "6h"
 dependencies: [4, 6]
@@ -44,19 +44,19 @@ Live checking and acceptance are done by the owner, not in this phase.
 
 ## Tasks & Steps
 
-1. [ ] **[operator]** Backup: `supabase db dump --linked -f <outside repo>/before-multi-user.sql` and
+1. [x] (skipped by owner decision 2026-12-14) **[operator]** Backup: `supabase db dump --linked -f <outside repo>/before-multi-user.sql` and
    `--data-only`; record file names only.
-2. [ ] Record counts: `items`, `events`, `max(events.seq)`, `pack_words`, rows with `sent_at` set.
-3. [ ] `supabase migration list --linked` shows no remote-only version; `db push --dry-run` lists exactly
+2. [x] Record counts: `items`, `events`, `max(events.seq)`, `pack_words`, rows with `sent_at` set.
+3. [x] `supabase migration list --linked` shows no remote-only version; `db push --dry-run` lists exactly
    `20261214000000_multi_user.sql`. Push.
-4. [ ] **[operator]** `select owner_bind('<owner gmail>');` and insert the old client token as an owner device:
+4. [x] **[operator]** `select owner_bind('<owner gmail>');` and insert the old client token as an owner device:
    `h=$(printf %s "$CLIENT_TOKEN" | shasum -a 256 | cut -d' ' -f1)`, then on stdin `insert into devices
    (user_id, name, token_hash) select id, 'Mac của chủ dự án', '<h>' from users where is_owner;`.
-5. [ ] Worker vars `WEB_ORIGIN` (the `workers.dev` origin) and `SUPABASE_PUBLISHABLE_KEY`; `npx wrangler deploy`.
-6. [ ] Contract migration: commit it and its down script separately; dry-run lists only it; push.
-7. [ ] Build and install the new app; **[operator]** `npx wrangler secret delete CLIENT_TOKEN`; scripts get a
+5. [x] Worker vars `WEB_ORIGIN` (the `workers.dev` origin) and `SUPABASE_PUBLISHABLE_KEY`; `npx wrangler deploy`.
+6. [x] Contract migration: commit it and its down script separately; dry-run lists only it; push.
+7. [x] Build and install the new app; **[operator]** `npx wrangler secret delete CLIENT_TOKEN`; scripts get a
    token from `scripts/new-device-token.sh <owner gmail> "Scripts"`.
-8. [ ] Docs:
+8. [x] Docs:
    - PRD: replace the multi-user non-goal; users = owner (admin) plus accounts created from a Mac; FRs for
      gmail registration without verification, second Mac by code, web sign-in by app code, marketplace (store,
      pack page, "Lấy gói", price display, no payment yet), library on/off, interval and on/off, known words,
@@ -69,7 +69,7 @@ Live checking and acceptance are done by the owner, not in this phase.
    - Setup guide: Worker vars, owner binding, registering a Mac, getting a web code, `new-device-token.sh`;
      remove manual client-token and Supabase-key steps; operator SQL to remove an unknown device of an account
      (and its web sessions).
-9. [ ] `reports/deploy.md`: counts before and after, migration list output, owner bound, secret deleted.
+9. [x] `reports/deploy.md`: counts before and after, migration list output, owner bound, secret deleted.
 
 ## Risk Assessment
 
