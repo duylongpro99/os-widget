@@ -1,5 +1,19 @@
 # Thiết kế prototype component tương tác cho web app What's up
 
+> **Trạng thái: đã xong (2026-12-07).** Chủ dự án duyệt prototype v2; kết quả là [bộ design web](../web-design-system.md).
+> Cập nhật 2026-12-13 để khớp các quyết định sau đó:
+> - Sẻ (chim sẻ tròn, đặc, có chi tiết khoét rỗng) thay Peek từ 2026-12-07, ở app Mac và trên web.
+> - Pipeline làm giàu và dịch máy đã bỏ ngày 2026-12-12. Chủ dự án nhập file Excel hoặc JSON đã dịch sẵn bằng CLI
+>   ([pack-import-format.md](../pack-import-format.md)); trang nhập gói trên web là việc tiếp theo của plan
+>   multi-user-web-app ([followup-pack-import-web-page.md](../../plans/261202-1503-multi-user-web-app/followup-pack-import-web-page.md)).
+>   Vì vậy component 16 đến 18 và phần "chạy làm giàu rồi dịch" của luồng (c) không còn dùng.
+>
+> **Marketplace revision 2026-12-13.** Web thành cửa hàng gói
+> ([phase 1 của multi-user-web-app](../../plans/261202-1503-multi-user-web-app/phase-01-marketplace-design.md)):
+> đăng nhập bằng email và mã 6 số từ app Mac, Cửa hàng, Trang gói, Thư viện và Quản trị (sửa mô tả và giá).
+> Trang liên kết máy, danh sách thiết bị, ngôn ngữ dịch, đăng nhập Clerk và thẻ xem trước đã bỏ. Prototype và
+> [bộ design web](../web-design-system.md) đã cập nhật theo; bản này chờ chủ dự án duyệt.
+
 ## Goal
 
 What's up sắp có web app để người dùng quản lý thẻ từ vựng gửi tới máy Mac của họ, và để admin quản lý gói
@@ -22,8 +36,8 @@ và có gì đó "đang sống", nhưng không ồn ào.
 - **Ngôn ngữ giao diện.** Tiếng Việt.
 - **Bản sắc đã chốt cho app macOS, web phải nối tiếp:**
   - Tên hiển thị "What's up". Lời chào đổi ngẫu nhiên: "What's up!", "Yo!", "Ê!", "Hey!".
-  - Nhân vật Peek: một khuôn mặt nhỏ ló lên khỏi một đường kẻ, đơn sắc, có sáu trạng thái (idle, có tin mới,
-    còn chưa đọc, yên lặng, mất kết nối, cần xử lý). Mỗi lần đổi trạng thái chạy đúng một animation ngắn
+  - Nhân vật Sẻ: một chú chim sẻ tròn, đặc, có mắt và cánh khoét rỗng, có sáu trạng thái (idle, có tin mới,
+    còn chưa đọc, yên lặng, mất kết nối, cần xử lý). Sẻ thay Peek ngày 2026-12-07. Mỗi lần đổi trạng thái chạy đúng một animation ngắn
     (tối đa 2 giây); idle thì chớp mắt mỗi 2 đến 3 phút.
   - Năm bảng màu gradient dịu theo khung giờ: Sương sớm (05–09), Trà xanh (09–13), Biển lặng (13–17), Hoàng
     hôn dịu (17–20), Oải hương (20–05). Mỗi bảng có bản sáng và tối. Nền widget kiểu "Aurora" (mesh gradient
@@ -36,7 +50,8 @@ và có gì đó "đang sống", nhưng không ồn ào.
   JavaScript thuần, không framework, không bundler; font hệ thống; sáng/tối theo `prefers-color-scheme`. Mọi
   thao tác ghi ngay lên server (không có nút "Lưu" chung). Chi tiết trang và API:
   `plans/261202-1503-multi-user-web-app/phase-04-web-app.md` (trang người dùng, liên kết, quản trị) và
-  `plans/261202-1505-enrichment-pipeline/phase-08-web-admin-and-end-to-end.md` (trang quản trị pipeline).
+  `plans/261202-1503-multi-user-web-app/followup-pack-import-web-page.md` (trang nhập gói, thay trang quản trị
+  pipeline cũ).
 
 ## Requirements
 
@@ -50,15 +65,15 @@ và có gì đó "đang sống", nhưng không ồn ào.
    mãi.
 3. **Xem trước trực tiếp.** Thay đổi nào ảnh hưởng tới thẻ trên Mac thì phải thấy ngay trên một bản xem trước
    thẻ ở web (đổi ngôn ngữ dịch, bật tắt gói, đổi chu kỳ).
-4. **Peek là người dẫn đường.** Peek xuất hiện ở trạng thái rỗng, lúc tải, lúc lỗi, lúc liên kết máy thành
-   công, với biểu cảm khớp sáu trạng thái đã có. Không biến Peek thành mascot nói nhiều.
+4. **Sẻ là người dẫn đường.** Sẻ xuất hiện ở trạng thái rỗng, lúc tải, lúc lỗi, lúc liên kết máy thành
+   công, với biểu cảm khớp sáu trạng thái đã có. Không biến Sẻ thành mascot nói nhiều.
 5. **Nền sống theo giờ.** Nền trang dùng bảng màu của khung giờ hiện tại, cùng quy tắc với app Mac; đổi khung
    giờ thì chuyển màu chậm và mượt.
 6. **Tôn trọng Reduce Motion.** Khi `prefers-reduced-motion` bật: không có chuyển động trượt, nảy hay lặp; chỉ
    giữ đổi màu và mờ dần ngắn. Mỗi animation trong prototype phải ghi rõ bản thay thế khi Reduce Motion bật.
 7. **Bàn phím và trình đọc màn hình.** Mọi điều khiển dùng được bằng bàn phím, có focus nhìn thấy được,
    có nhãn cho trình đọc màn hình. Độ tương phản chữ đạt WCAG AA trên mọi bảng màu, cả sáng lẫn tối.
-8. **Nhịp độ.** Phần lớn chuyển động trong khoảng 150–400 ms; chuyển trạng thái của Peek tối đa 2 giây. Ghi
+8. **Nhịp độ.** Phần lớn chuyển động trong khoảng 150–400 ms; chuyển trạng thái của Sẻ tối đa 2 giây. Ghi
    đường cong easing và thời lượng thành token dùng chung.
 
 ### 2. Component cần thiết kế
@@ -70,7 +85,7 @@ mục 1.
 **Khung và phiên đăng nhập**
 
 1. **Màn hình đăng nhập.** Chỉ có component đăng nhập của Clerk (một nút Google). Thiết kế phần bao quanh:
-   lời chào ngẫu nhiên, Peek, nền theo giờ. Không có form email/mật khẩu.
+   lời chào ngẫu nhiên, Sẻ, nền theo giờ. Không có form email/mật khẩu.
 2. **Thanh trên cùng.** Avatar và email, nút đăng xuất, liên kết "Quản trị" (chỉ admin thấy).
 3. **Thông báo lưu và lỗi chung.** Toast nhỏ cho "đã lưu", banner cho lỗi mạng hoặc hết phiên, có nút thử lại.
 
@@ -80,7 +95,7 @@ mục 1.
    ngắn, định nghĩa, ví dụ, nút phát âm, dòng "Dịch bởi Google" khi bản dịch đến từ Google. Khi người dùng đổi
    ngôn ngữ dịch, thẻ chuyển giữa bản gốc và bản dịch bằng một chuyển động lật hoặc mờ chéo. Có thể bấm để
    xem thẻ mẫu khác.
-5. **Công tắc "Gửi thẻ từ".** Bật/tắt toàn bộ việc gửi. Tắt thì thẻ xem trước và Peek chuyển sang trạng thái
+5. **Công tắc "Gửi thẻ từ".** Bật/tắt toàn bộ việc gửi. Tắt thì thẻ xem trước và Sẻ chuyển sang trạng thái
    yên lặng.
 6. **Chọn chu kỳ (5–1440 phút).** Thanh trượt hoặc các mốc gợi ý (15 phút, 30 phút, 1 giờ, 2 giờ), kèm câu
    diễn giải sống, ví dụ chọn 1 giờ thì hiện "Khoảng 24 thẻ mỗi ngày". Số thay đổi theo tay kéo.
@@ -92,7 +107,7 @@ mục 1.
 9. **Danh sách "Từ gần đây".** Các thẻ đã nhận gần đây, mỗi dòng có nút "Đã thuộc". Bấm thì dòng đó bay sang
    danh sách "Từ đã thuộc" và có "Hoàn tác" trong vài giây.
 10. **Danh sách "Từ đã thuộc".** Tìm kiếm, nút "Bỏ đánh dấu" từng từ (từ quay lại hàng chờ, có chuyển động
-    ngược lại). Trạng thái rỗng có Peek.
+    ngược lại). Trạng thái rỗng có Sẻ.
 11. **Danh sách thiết bị.** Tên máy, ngày liên kết, lần dùng cuối (dạng "5 phút trước"), nút "Huỷ liên kết"
     có bước xác nhận ngay tại dòng (không dùng hộp thoại của trình duyệt).
 
@@ -100,7 +115,7 @@ mục 1.
 
 12. **Luồng liên kết.** Ba bước: đăng nhập, xác nhận "Liên kết máy Mac này với tài khoản <email>?" (Liên kết /
     Huỷ), thành công ("Đã gửi về app, có thể đóng trang này"). Bước thành công là khoảnh khắc vui nhất của sản
-    phẩm: Peek ló lên, một chuyển động ngắn từ trang web "bay" về phía máy Mac. Trạng thái lỗi khi đường dẫn
+    phẩm: Sẻ nhảy lên, một chuyển động ngắn từ trang web "bay" về phía máy Mac. Trạng thái lỗi khi đường dẫn
     sai hoặc hết hạn (5 phút): giải thích và hướng dẫn mở lại từ app.
 
 **Trang quản trị (chỉ admin)**
@@ -111,13 +126,13 @@ mục 1.
     ngữ gốc, ngôn ngữ đích, nguồn và giấy phép.
 15. **Ô thêm từ.** Dán danh sách từ hoặc kéo thả file. Khi dán, hiện ngay số từ hợp lệ, từ trùng, từ bị loại,
     trước khi gửi.
-16. **Tiến độ pipeline.** Hai bước "Làm giàu" và "Dịch sang <ngôn ngữ>": nút chạy, nút "Chạy lô tiếp ngay", số
+16. *(Không còn dùng từ 2026-12-12: pipeline đã bỏ.)* **Tiến độ pipeline.** Hai bước "Làm giàu" và "Dịch sang <ngôn ngữ>": nút chạy, nút "Chạy lô tiếp ngay", số
     từ theo trạng thái (chờ, xong, lỗi kèm lý do), thanh tiến độ cập nhật trực tiếp trong lúc chạy, trạng thái
     "Chờ hạn mức" khi các dịch vụ dịch hết hạn mức tháng. Bấm vào số lỗi thì mở danh sách từ lỗi và lý do.
-17. **Đồng hồ hạn mức dịch vụ dịch.** Mỗi dịch vụ (Azure, Google, DeepL): số ký tự đã dùng trên hạn mức tháng,
+17. *(Không còn dùng từ 2026-12-12.)* **Đồng hồ hạn mức dịch vụ dịch.** Mỗi dịch vụ (Azure, Google, DeepL): số ký tự đã dùng trên hạn mức tháng,
     ngưỡng dừng 95%, trạng thái hết hạn mức tới ngày nào, công tắc bật/tắt dịch vụ. Gần ngưỡng thì đổi màu dần,
     không nhấp nháy.
-18. **Xuất CSV để duyệt bản dịch.** Nút tải file CSV của một ngôn ngữ, kèm một dòng hướng dẫn rằng file đã sửa
+18. *(Không còn dùng từ 2026-12-12.)* **Xuất CSV để duyệt bản dịch.** Nút tải file CSV của một ngôn ngữ, kèm một dòng hướng dẫn rằng file đã sửa
     được nhập lại bằng CLI (web không có chức năng nhập).
 
 ### 3. Sản phẩm bàn giao
