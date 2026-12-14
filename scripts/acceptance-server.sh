@@ -10,7 +10,10 @@
 #   3. Publishing twice with the same dedupe_key creates one item.
 #   4. Marking read and deleting emit the right events.
 #   5. A missing token or the wrong kind of token is rejected.
-#   6. The anon key reads events but not items.
+#   6. The anon key reads neither events nor items. Signals reach the Macs as an
+#      empty broadcast on each user's own topic, so anon needs no table.
+# CLIENT_TOKEN is a device token of the owner (scripts/new-device-token.sh):
+# every device route answers with the owner's items and events only.
 # Extra checks: GET /events limit (cap 100, 0 rejected) and the 7-day default ttl.
 #
 # Test items use source "acceptance" and ttl 3600 (except the default-ttl item)
@@ -223,15 +226,17 @@ else
   fail "5 tokens" "none $a (want 401), client POST $b (want 403), publish GET /events $c (want 403), wrong $d (want 401)"
 fi
 
-# 6. The anon key reads events but not items, and cannot run the purge.
+# 6. The anon key reads neither events nor items, and cannot run the purge.
+# denied STATUS: y when STATUS refuses anon or the body in $tmp/out has no rows.
+denied() { { [[ "$1" == 401 || "$1" == 403 ]] || { [[ "$1" == 200 ]] && jq -e '. == []' "$tmp/out" >/dev/null; }; } && echo y || echo n; }
 e=$(req GET "$supabase_url/rest/v1/events?limit=1" "$tmp/anon")
-e_ok=$([[ "$e" == 200 ]] && jq -e 'type == "array"' "$tmp/out" >/dev/null && echo y || echo n)
+e_ok=$(denied "$e")
 i=$(req GET "$supabase_url/rest/v1/items?limit=1" "$tmp/anon")
-i_ok=$({ [[ "$i" == 401 || "$i" == 403 ]] || { [[ "$i" == 200 ]] && jq -e '. == []' "$tmp/out" >/dev/null; }; } && echo y || echo n)
+i_ok=$(denied "$i")
 p=$(req POST "$supabase_url/rest/v1/rpc/purge_old_rows" "$tmp/anon" '{}')
 p_ok=$([[ "$p" != 2* && "$p" != 000 ]] && echo y || echo n)
 if [[ "$e_ok$i_ok$p_ok" == yyy ]]; then
-  pass "6 anon key: events -> $e array, items -> $i no rows, rpc/purge_old_rows -> $p rejected"
+  pass "6 anon key: events -> $e no rows, items -> $i no rows, rpc/purge_old_rows -> $p rejected"
 else
   fail "6 anon key" "events $e, items $i, rpc/purge_old_rows $p"
 fi

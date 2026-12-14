@@ -1,6 +1,6 @@
-# Hướng dẫn cài đặt, token và loại nội dung mới
+# Hướng dẫn cài đặt, token, tài khoản và loại nội dung mới
 
-Hướng dẫn này đủ để cài lại app trên một Mac mới, cấu hình token cho app và cho một bên gửi mới, hiểu những gì app báo khi lỗi, và thêm một loại nội dung mới. Mọi lệnh dưới đây đã chạy thật trên MacBook trong [Giai đoạn 5](roadmap.md#giai-đoạn-5-hoàn-thiện); thiết kế nằm ở [architecture.md](architecture.md). Hướng dẫn không ghi giá trị token, khoá hay URL nào: chỗ nào cần thì nó chỉ nêu tên biến môi trường hoặc tên mục Keychain.
+Hướng dẫn này đủ để cài lại app trên một Mac mới, liên kết Mac với một tài khoản, cấu hình token cho một bên gửi mới và cho script, hiểu những gì app báo khi lỗi, thêm một loại nội dung mới và vận hành tài khoản (mục 8). Mọi lệnh dưới đây đã chạy thật trên MacBook trong [Giai đoạn 5](roadmap.md#giai-đoạn-5-hoàn-thiện); thiết kế nằm ở [architecture.md](architecture.md). Hướng dẫn không ghi giá trị token, khoá hay URL nào: chỗ nào cần thì nó chỉ nêu tên biến môi trường hoặc tên mục Keychain.
 
 ## 1. Cài app trên một Mac
 
@@ -57,16 +57,18 @@ Nếu `xcodebuild` báo không có chứng chỉ ký, mở Xcode một lần, đ
 
 ### Cấu hình app
 
-Bấm chuột phải (hoặc Control-bấm) lên icon trên thanh menu, chọn "Cài đặt…"; cửa sổ có hai tab, "Kết nối" và "Nhắc nhở". Ở tab "Kết nối", nhập bốn ô:
+Bấm chuột phải (hoặc Control-bấm) lên icon trên thanh menu, chọn "Cài đặt…". Tab "Kết nối" có hai phần:
 
-| Ô | Giá trị | Nơi lưu |
-|---|---|---|
-| URL Worker | URL `https://…workers.dev` của Worker | `UserDefaults` của app |
-| Token client | token client (mục 2) | Keychain, service `local.oswidget.app`, account `client-token` |
-| URL Supabase | URL `https://….supabase.co` của project | `UserDefaults` của app |
-| Khoá publishable | khoá publishable `sb_publishable_…` của project Supabase | `UserDefaults` của app |
+1. **Máy chủ.** Nhập URL `https://…workers.dev` của Worker, bấm "Lưu". URL lưu trong `UserDefaults` của app.
+2. **Tài khoản.** Nhập gmail, bấm "Liên kết máy này".
+   - Gmail chưa có tài khoản: tài khoản được tạo ngay, không gửi email xác thực.
+   - Gmail đã có tài khoản (máy thứ hai, hoặc cài lại): app hiện "Gmail này đã có tài khoản. Nhập mã từ máy Mac đã liên kết." Trên một Mac đã liên kết, mở "Mã đăng nhập web…" ở menu trạng thái (hoặc nút "Mã đăng nhập web" trong Cài đặt), nhập mã 6 số đó vào ô mã rồi bấm lại "Liên kết máy này". Mã sống 5 phút.
 
-Bấm "Lưu". Cửa sổ ở lại với dòng "Đã lưu."; đóng bằng tay. Vòng sync đầu chạy ngay sau khi lưu; log có `sync.start`, `realtime.state joined` và `sync.applied`. Chưa nhập đủ thì app chỉ báo "Chưa cấu hình máy chủ".
+Liên kết xong, app lưu token của máy trong Keychain (service `local.oswidget.app`, account `client-token`), tự lấy URL và khoá publishable của Supabase từ `GET /me` (không còn ô nhập tay token hay khoá Supabase), rồi chạy một vòng sync; log có `sync.start`, `realtime.state joined` và `sync.applied`. Chưa có URL Worker hoặc chưa liên kết thì app chỉ báo "Chưa cấu hình máy chủ".
+
+Đã liên kết thì tab hiện gmail, "Mã đăng nhập web" và "Huỷ liên kết". "Huỷ liên kết" (không hỏi lại) gỡ máy khỏi tài khoản, đăng xuất mọi phiên web của tài khoản, xoá token khỏi Keychain và xoá các mục đã đồng bộ; lời nhắc cục bộ giữ nguyên.
+
+Tab "Từ vựng" có "Ngôn ngữ dịch": "Theo máy" (ngôn ngữ đầu tiên của macOS) hoặc một ngôn ngữ có trong các thẻ đã nhận. Lựa chọn lưu trên máy, đổi là thẻ, popup và widget hiện bản dịch đó ngay; thẻ không có bản dịch ngôn ngữ đó hiện nghĩa gốc.
 
 Tab "Nhắc nhở" quản lý nhắc nhở chỉ chạy trên Mac này, không cần server: "Thêm nhắc nhở…" mở sheet nhập tiêu đề, nội dung và lịch, mỗi N phút dùng máy hoặc một giờ trong ngày với các thứ chọn sẵn; mỗi dòng có công tắc bật/tắt, nút sửa và nút xoá. Dưới danh sách là hai ngưỡng dùng chung: "Nghỉ bao lâu thì tính lại từ đầu" (mặc định 5 phút) và "Nhắc bù khi máy thức nếu trễ không quá" (mặc định 60 phút, 0 là không nhắc bù). Mọi thay đổi có hiệu lực ngay. Nhắc nhở hiện như popup và một dòng trong danh sách và widget; tắt popup của chúng ở mục "Nhắc nhở" trong "Popup tự mở". Chi tiết ở [architecture §6](architecture.md#nhắc-nhở-cục-bộ).
 
@@ -94,19 +96,20 @@ App tự đăng ký `SMAppService.mainApp` ở lần chạy đầu (log category
 
 ## 2. Token
 
-Worker có hai token tách riêng, đặt làm secret `PUBLISH_TOKEN` và `CLIENT_TOKEN` ([architecture §4.1](architecture.md#41-api-của-worker)):
+Worker nhận ba loại thông tin xác thực ([architecture §4.1](architecture.md#41-api-của-worker)):
 
-| Token | Gọi được | Ai giữ |
+| Loại | Gọi được | Ai giữ |
 |---|---|---|
-| Token publish (`PUBLISH_TOKEN`) | `POST /items`, các route `/packs` (quản lý và nhập gói) | Bên gửi: CLI, workflow, cron; chủ gói khi nhập file |
-| Token client (`CLIENT_TOKEN`) | `GET /items`, `GET /events`, `PATCH` và `DELETE /items/{id}` | App trên Mac của bạn |
+| Token publish (secret `PUBLISH_TOKEN` của Worker) | `POST /items`, các route `/packs` (quản lý và nhập gói) | Bên gửi: CLI, workflow, cron; chủ gói khi nhập file |
+| Token máy (mỗi máy một token, server chỉ giữ SHA-256) | `GET /items`, `GET /events`, `PATCH` và `DELETE /items/{id}`, `POST /items/{id}/known`, `/me` | App trên mỗi Mac đã liên kết; script nghiệm thu (mục 8) |
+| Phiên web (cookie `wu_session`) | các route `/api/` của trang web | Trình duyệt sau khi đăng nhập bằng mã |
 
-Lộ token publish không cho phép đọc nội dung. Dùng sai loại cho endpoint thì Worker trả 403; thiếu hoặc sai token thì 401.
+Lộ token publish không cho phép đọc nội dung. Dùng sai loại cho endpoint thì Worker trả 403; thiếu hoặc sai thì 401. Secret `CLIENT_TOKEN` cũ đã bỏ: token máy không đặt ở Worker mà nằm trong bảng `devices`.
 
 Nơi đặt từng token, không bao giờ ghi vào repo:
 
-- **App (token client).** Nhập ở "Cài đặt…"; app giữ trong Keychain (service `local.oswidget.app`, account `client-token`).
-- **CLI trên máy của bạn (token publish).** Lệnh `os-widget` chỉ nhận token qua biến môi trường `OS_WIDGET_PUBLISH_TOKEN` và URL qua `OS_WIDGET_SERVER` (hoặc cờ `--server`); token không bao giờ đi qua cờ. Bản sao trong Keychain của chủ dự án nằm ở service `os-widget-publish-token` (và `os-widget-client-token` cho token client dùng với script nghiệm thu). Đọc vào biến ngay trong lệnh dùng nó, không in ra:
+- **App (token máy).** App tự nhận khi liên kết (mục 1) và giữ trong Keychain (service `local.oswidget.app`, account `client-token`). Không nhập tay.
+- **CLI trên máy của bạn (token publish).** Lệnh `os-widget` chỉ nhận token qua biến môi trường `OS_WIDGET_PUBLISH_TOKEN` và URL qua `OS_WIDGET_SERVER` (hoặc cờ `--server`); token không bao giờ đi qua cờ. Bản sao trong Keychain của chủ dự án nằm ở service `os-widget-publish-token` (và `os-widget-client-token` cho token máy dùng với script nghiệm thu, lấy bằng `scripts/new-device-token.sh`, mục 8). Đọc vào biến ngay trong lệnh dùng nó, không in ra:
 
   ```sh
   OS_WIDGET_SERVER="https://…" \
@@ -115,15 +118,14 @@ Nơi đặt từng token, không bao giờ ghi vào repo:
   ```
 
   Không chạy `security … -w` một mình, không `echo` hay `cat` token, không bật `set -x`.
-- **Bên gửi.** Đặt token publish ở chỗ chứa secret của nơi chạy: repo variable `OS_WIDGET_SERVER` và repo secret `OS_WIDGET_PUBLISH_TOKEN` của GitHub Actions (blog); hai biến cùng tên trong `~/.hermes/.env` (Hermes).
-- **Worker.** Secret của Worker đặt bằng `npx wrangler secret put PUBLISH_TOKEN` và `npx wrangler secret put CLIENT_TOKEN`, chạy trong `crates/worker`. Worker còn cần secret `SUPABASE_SERVICE_ROLE_KEY` (khoá service role của project Supabase), đặt bằng `npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY`; URL của project là biến thường `SUPABASE_URL` trong `crates/worker/wrangler.toml`. Thiếu một trong hai thì mọi request cần cơ sở dữ liệu đều lỗi.
+- **Bên gửi.** Đặt token publish ở chỗ chứa secret của nơi chạy: repo variable `OS_WIDGET_SERVER` và repo secret `OS_WIDGET_PUBLISH_TOKEN` của GitHub Actions (blog); hai biến cùng tên trong `~/.hermes/.env` (Hermes). Mục do bên gửi publish thuộc tài khoản chủ dự án.
+- **Worker.** Secret của Worker: `PUBLISH_TOKEN` và `SUPABASE_SERVICE_ROLE_KEY` (khoá service role của project Supabase), đặt bằng `npx wrangler secret put <tên>` trong `crates/worker`. Biến thường nằm ở `[vars]` của `crates/worker/wrangler.toml`: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (app nhận qua `GET /me`) và `WEB_ORIGIN` (origin phục vụ trang web, mục 8). Thiếu secret service role thì mọi request cần cơ sở dữ liệu đều lỗi.
 
 ### Đổi token
 
-1. Sinh giá trị mới: `openssl rand -hex 32` (đừng dán ra nơi có log).
-2. Đặt secret mới ở Worker: `npx wrangler secret put CLIENT_TOKEN` (hoặc `PUBLISH_TOKEN`) trong `crates/worker`. Có hiệu lực ngay, không cần deploy lại.
-3. Cập nhật mọi nơi giữ token đó: ô "Token client" của app, mục Keychain `os-widget-*-token`, secret của GitHub Actions, `~/.hermes/.env`. Với Hermes, khởi động lại gateway (`hermes gateway restart`) vì môi trường script dựng lúc gateway chạy.
-4. App hết cảnh báo ở vòng sync sau (xem "Token sai" ở mục 3): lưu cấu hình mới làm circuit đóng và chạy một vòng ngay.
+- **Token publish.** Sinh giá trị mới (`openssl rand -hex 32`, đừng dán ra nơi có log), đặt bằng `npx wrangler secret put PUBLISH_TOKEN` trong `crates/worker` (có hiệu lực ngay, không cần deploy lại), rồi cập nhật mục Keychain `os-widget-publish-token`, secret của GitHub Actions và `~/.hermes/.env`. Với Hermes, khởi động lại gateway (`hermes gateway restart`) vì môi trường script dựng lúc gateway chạy.
+- **Token máy của một Mac.** "Huỷ liên kết" rồi liên kết lại (mục 1). Gmail đã có tài khoản nên lần liên kết lại cần mã từ một máy khác của tài khoản (Mac khác, hoặc token script của mục 8 qua `POST /me/login-code`).
+- **Token của script.** Tạo token mới bằng `scripts/new-device-token.sh`, xoá dòng `devices` của token cũ (mục 8).
 
 ## 3. App báo gì khi lỗi
 
@@ -134,7 +136,7 @@ App có năm trạng thái đồng bộ. Trạng thái hiện ở dòng đầu m
 | `ok` | không hiện gì | bình thường | Vòng sync gần nhất thành công | Không cần làm gì |
 | `offline` | "Ngoại tuyến · đồng bộ lần cuối HH:mm" | không đổi | Vòng sync hỏng và máy không có đường mạng | Chờ có mạng; app tự đồng bộ khi mạng trở lại |
 | `server_unreachable` | "Máy chủ không phản hồi · đồng bộ lần cuối HH:mm · thử lại lúc HH:mm" | tam giác cảnh báo | Máy có mạng nhưng server hỏng tới 120 giây, hoặc circuit đang mở | Chờ, hoặc bấm "Thử lại ngay"; kiểm URL Worker và trạng thái Worker/Supabase |
-| `auth_failed` | "Token sai (lỗi 401)" hoặc "(lỗi 403)" | tam giác cảnh báo | Server trả 401 hoặc 403 | Bấm "Mở Cài đặt…", nhập lại token client đúng loại |
+| `auth_failed` | "Máy này chưa liên kết hoặc đã bị huỷ liên kết" (401) hoặc "Token sai (lỗi 403)" | tam giác cảnh báo | Server trả 401 (token máy không còn: máy bị gỡ khỏi tài khoản) hoặc 403 | 401: app đã xoá token và tài khoản đã lưu; bấm "Mở Cài đặt…" và liên kết lại (mục 1). 403: kiểm URL Worker trỏ đúng Worker |
 | `not_configured` | "Chưa cấu hình máy chủ" | bình thường | Thiếu URL Worker hoặc token | Nhập cấu hình ở "Cài đặt…" |
 
 Thêm ngày `dd/MM` vào "đồng bộ lần cuối" khi lần đó không phải hôm nay, và "chưa đồng bộ lần nào" khi chưa có. Log `sync.status state=<ok|offline|server_unreachable|auth_failed|not_configured>` chỉ ghi khi trạng thái đổi.
@@ -161,6 +163,8 @@ Chuỗi thấy thật trên MacBook ngày 2026-11-30 (xem [báo cáo cài lại]
 - **Giữ URL sai hơn 10 phút**: các lần nghỉ thực là 27, 67, 115, 193, 394 và 836 giây (danh định 30, 60, 120, 240, 480, 900, trong khoảng ±20%), mỗi lần hết nghỉ có đúng một vòng thử. Số request không quá 3 mỗi phút, dưới giới hạn 10 mỗi phút.
 - **"Thử lại ngay"**: một lần bấm chạy đúng một vòng (`sync.circuit state=half_open`, `sync.start`, rồi mở lại với thời gian nghỉ lâu hơn).
 - Đặt lại URL đúng thì `sync.circuit state=closed` và trạng thái trở về `ok` sau khoảng một giây.
+
+Chuỗi "Token sai" ở trên là của bản trước Giai đoạn 7, khi token nhập tay. Từ Giai đoạn 7, 401 làm app xoá token máy và tài khoản đã lưu; cách xử lý là liên kết lại.
 
 ## 4. Thêm một bên gửi
 
@@ -196,7 +200,7 @@ Hai bên gửi thật đã chạy, xem cách nối (không chép cấu hình) tr
 
 - **Nhóm agent blog**: workflow `notify-os-widget.yml` trong repo blog, bắn khi GitHub App mở PR bài mới, `source` `cris-blog`, `dedupe_key` `blog:<slug>:pr`. Xem [báo cáo bên gửi blog](../plans/261127-2230-m5-hoan-thien/reports/producer-blog.md), kèm lần kiểm với PR thật.
 - **Hermes**: một cron job `no_agent` của chính Hermes chạy `~/.hermes/scripts/os-widget-publish.sh`, đọc kết quả mỗi lần chạy của job đã chọn rồi gọi `os-widget publish` với `source` `hermes`. Xem [báo cáo Hermes và bộ sinh từ vựng](../plans/261127-2230-m5-hoan-thien/reports/producer-hermes-vocab.md).
-- **Bộ sinh từ vựng** không phải bên gửi ngoài: Cron Trigger của Worker `*/5 * * * *` gọi hàm SQL `vocab_tick`, mỗi `vocab_interval_minutes` gửi một thẻ `vocab-cron`. Mục vào gói chỉ bằng một đường: nhập file đã dịch sẵn bằng `os-widget pack import` (mục 7, [architecture §4.4](architecture.md#44-bộ-từ-vựng)).
+- **Bộ sinh từ vựng** không phải bên gửi ngoài: Cron Trigger của Worker `*/5 * * * *` gọi hàm SQL `vocab_tick`, gửi cho mỗi người dùng một thẻ `vocab-cron` theo chu kỳ riêng của người đó (đặt ở trang Thư viện trên web, [architecture §4.5](architecture.md#45-tài-khoản-phiên-web-và-gửi-theo-từng-người)). Mục vào gói chỉ bằng một đường: nhập file đã dịch sẵn bằng `os-widget pack import` (mục 7, [architecture §4.4](architecture.md#44-bộ-từ-vựng)).
 
 ## 5. Thêm một loại nội dung mới
 
@@ -259,8 +263,75 @@ Nhập file là cách duy nhất đưa mục (từ, cụm từ, thành ngữ, k�
 5. **Nhập lại** cùng file là an toàn: mọi mục báo `unchanged`. Sửa một ô rồi nhập lại thì chỉ mục đó là `updated`. Mục có trong gói mà không có trong file được giữ nguyên; nhập không xoá mục.
 6. **Cho người dùng thấy**: `os-widget pack publish my-pack` (bộ gửi theo chu kỳ bắt đầu chọn mục của gói); `os-widget pack unpublish my-pack` đưa về nháp.
 
-**Lỗi.** Nhập là tất cả hoặc không có gì: một mục sai là cả file bị từ chối, không ghi gì, lệnh thoát với mã 2 và in mọi lỗi, mỗi dòng một lỗi. Với Excel, lỗi chỉ ô, ví dụ `items!R9 (gloss): is required` hay `pack!R4 (target_lang): …`; với JSON, lỗi chỉ đường dẫn, ví dụ `items[3].translation.meanings[0].examples: …`. Lỗi bố cục sheet (thiếu sheet, sai tiêu đề, ô kiểu số hoặc ngày) được CLI báo trước khi gửi. File có `source_lang` khác gói hoặc `target_lang` không thuộc gói bị từ chối, ví dụ `target_lang: must be one of the target languages of the pack: vi`. Server nêu tối đa 200 lỗi và đếm phần còn lại. File tối đa 2.000 mục và 5 MB. Sai token: 401; token client thay vì token publish: 403.
+**Lỗi.** Nhập là tất cả hoặc không có gì: một mục sai là cả file bị từ chối, không ghi gì, lệnh thoát với mã 2 và in mọi lỗi, mỗi dòng một lỗi. Với Excel, lỗi chỉ ô, ví dụ `items!R9 (gloss): is required` hay `pack!R4 (target_lang): …`; với JSON, lỗi chỉ đường dẫn, ví dụ `items[3].translation.meanings[0].examples: …`. Lỗi bố cục sheet (thiếu sheet, sai tiêu đề, ô kiểu số hoặc ngày) được CLI báo trước khi gửi. File có `source_lang` khác gói hoặc `target_lang` không thuộc gói bị từ chối, ví dụ `target_lang: must be one of the target languages of the pack: vi`. Server nêu tối đa 200 lỗi và đếm phần còn lại. File tối đa 2.000 mục và 5 MB. Sai token: 401; token máy thay vì token publish: 403.
 
 **Thêm ngôn ngữ đích.** `os-widget pack targets my-pack vi,ja`, rồi nhập một file thứ hai có `target_lang` là `ja`. File đó phải lặp lại **y nguyên** phần nguồn của từng mục (mọi cột từ `text` đến `antonyms` và `definition`, `examples`): một mục có phần nguồn khác bản trong gói thì được ghi đè bằng bản mới, và bản dịch các ngôn ngữ khác của mục đó về `pending` (bộ gửi bỏ qua bản dịch `pending`). Khi điều đó xảy ra, lệnh in số ở `other-language translations reset` và một dòng `warning:`; sửa bằng cách nhập lại file của các ngôn ngữ đó. Cách dễ nhất là sao file gốc rồi chỉ sửa các cột `gloss`, `definition_translated`, `examples_translated` và `target_lang`.
 
 **Gỡ một gói thử.** Không có lệnh xoá gói: `os-widget pack unpublish <slug>`, rồi chạy `delete from public.language_packs where slug = '<slug>';` bằng `supabase db query --linked` (project đã link ở mục 6) hoặc `psql "$SUPABASE_DB_URL"`. Mục và bản dịch của gói bị xoá theo (cascade); thẻ đã gửi từ gói còn trong danh sách tới hết `ttl`.
+
+## 8. Tài khoản, web và vận hành
+
+Thiết kế ở [architecture §4.5](architecture.md#45-tài-khoản-phiên-web-và-gửi-theo-từng-người). Lệnh SQL dưới đây chạy bằng `supabase db query --linked` (project đã link ở mục 6) hoặc `psql "$SUPABASE_DB_URL"`; thay mọi giá trị trong `<…>`. Không ghi gmail, token hay mã vào repo hay báo cáo.
+
+### Biến của Worker
+
+| Tên | Loại | Giá trị |
+|---|---|---|
+| `WEB_ORIGIN` | `[vars]` trong `crates/worker/wrangler.toml` | Origin phục vụ trang web, tức origin `workers.dev` của chính Worker, không có `/` cuối. Rỗng hoặc sai thì mọi request ghi dưới `/api/` bị 403 (Worker so header `Origin`). Khi chạy `wrangler dev` cục bộ, đặt `http://localhost:8787` trong `crates/worker/.dev.vars` (file đã gitignore). |
+| `SUPABASE_PUBLISHABLE_KEY` | `[vars]` | Khoá publishable `sb_publishable_…` của project. Không phải secret; app nhận qua `GET /me` để mở Realtime. |
+| `SUPABASE_URL` | `[vars]` | URL project Supabase. |
+| `PUBLISH_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY` | secret | Như mục 2. |
+
+`CLIENT_TOKEN` không còn được đọc; nếu secret này còn trên Worker thì xoá bằng `npx wrangler secret delete CLIENT_TOKEN` trong `crates/worker`. `npx wrangler deploy` trong `crates/worker` deploy cả Worker lẫn các trang trong `web/` (khối `[assets]`); các trang nằm ở `/`, `/pack?slug=<slug>`, `/library`, `/admin` và `/login` trên cùng origin.
+
+### Gắn tài khoản chủ dự án
+
+Migration `20261214000000_multi_user.sql` tạo dòng chủ dự án (`is_owner`, chưa có email) sở hữu mọi gói đã có, và chuyển chu kỳ, công tắc gửi cũ sang dòng này. Gắn gmail một lần, **trước khi** Worker mới nhận đăng ký, để không ai tạo trước tài khoản với gmail đó:
+
+```sql
+select public.owner_bind('<gmail của chủ dự án>');
+select email is not null as bound, timezone, interval_minutes, vocab_enabled from public.users where is_owner;
+```
+
+Gắn lại cùng gmail không làm gì; gmail khác thì lỗi. Múi giờ của dòng chủ dự án bắt đầu là `UTC`; app Mac tự gửi múi giờ của máy ở lần `GET /me` kế tiếp. Token client cũ của Mac chủ dự án được giữ bằng cách thêm bản băm của nó làm một máy của tài khoản chủ dự án (làm một lần lúc deploy): băm bằng `printf %s "$CLIENT_TOKEN" | shasum -a 256 | cut -d' ' -f1` (không có ký tự xuống dòng), rồi `insert into public.devices (user_id, name, token_hash) select id, 'Mac của chủ dự án', '<bản băm>' from public.users where is_owner;`.
+
+### Liên kết Mac và đăng nhập web
+
+- **Liên kết một Mac**: mục 1, "Cấu hình app".
+- **Đăng nhập web**: mở `/login` trên origin của Worker, nhập gmail; trên Mac đã liên kết, mở "Mã đăng nhập web…" ở menu trạng thái, nhập mã 6 số (hoặc "Sao chép" rồi dán). Mã sống 5 phút, dùng một lần, sai 5 lần thì phải lấy mã mới. Phiên web sống 30 ngày; "Đăng xuất" ở menu avatar. Trang `/admin` chỉ mở cho tài khoản chủ dự án.
+
+### Token cho script
+
+Script nghiệm thu (`scripts/acceptance-server.sh`, `acceptance-menu-bar.sh`, `acceptance-widget.sh`, `acceptance-vocab.sh`, `measure-worker.sh`) vẫn đọc biến `CLIENT_TOKEN`, nhưng giá trị giờ là một token máy của tài khoản chủ dự án. Tạo một token riêng cho script, không dùng token trong Keychain của app:
+
+```sh
+token="$(scripts/new-device-token.sh '<gmail của chủ dự án>' "Scripts")" \
+  && security add-generic-password -U -s os-widget-client-token -a os-widget -w "$token"
+unset token
+CLIENT_TOKEN="$(security find-generic-password -s os-widget-client-token -w)" scripts/measure-worker.sh "https://…"
+```
+
+`scripts/new-device-token.sh <gmail> <tên>` sinh 32 byte ngẫu nhiên dạng base64url, băm SHA-256 ngay trên máy, chỉ gửi bản băm vào `devices` qua `supabase db query --linked` (SQL đọc từ file tạm, không qua tham số dòng lệnh), và in token đúng một lần ra stdout. Bản băm in ra stderr để gỡ sau. Gmail chưa có tài khoản thì lệnh dừng với `no account has the email …` và không tạo gì. Tên máy hiện ở trang quản trị.
+
+### Gỡ một máy lạ khỏi một tài khoản
+
+Web không có danh sách máy. Khi một mã bị lộ và một Mac lạ đã liên kết vào tài khoản, operator gỡ máy đó. Xem các máy của tài khoản (`name` là tên máy Mac lúc liên kết; `last_used_at` cập nhật tối đa một lần mỗi ngày):
+
+```sql
+select d.id, d.name, d.created_at, d.last_used_at
+from public.devices as d join public.users as u on u.id = d.user_id
+where u.email = '<gmail>'
+order by d.created_at;
+```
+
+Gỡ máy lạ, mọi phiên web và mã đăng nhập đang sống của tài khoản đó trong một câu lệnh:
+
+```sql
+with gone as (delete from public.devices where id = '<id của máy lạ>' returning user_id),
+     sessions as (delete from public.web_sessions as w using gone where w.user_id = gone.user_id),
+     codes as (delete from public.login_codes as c using gone where c.user_id = gone.user_id)
+select count(*) as devices_removed from gone;
+```
+
+Kết quả phải là `1`. Máy lạ nhận 401 ở request kế tiếp và tự xoá token của nó; các Mac khác của tài khoản vẫn chạy, người dùng đăng nhập web lại bằng mã mới. Gỡ token script theo bản băm thì dùng `where token_hash = '<bản băm>'` thay cho `where id = …`.
+

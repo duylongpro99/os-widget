@@ -4,19 +4,26 @@
 # Usage: CLIENT_TOKEN=... SUPABASE_DB_URL=... \
 #          scripts/acceptance-vocab.sh <worker-url> [criterion ...]
 #
+# Sending is per user: the interval and the on/off switch live on the user's
+# row in `users` and change through `user_update_settings`. This script checks
+# the owner's row, the account the owner's Mac and CLIENT_TOKEN belong to.
+#
 # Criteria (both when none is named):
-#   4. Changing vocab_interval_minutes takes effect without a deploy. Changes the
-#      live setting for about 35 minutes and restores it, also when stopped early.
-#   5. Running out of words stops or rotates as configured, and never sends an
-#      empty item: the local pgTAP suite (`supabase test db`, starting and
-#      stopping a local stack when none runs) plus read-only checks on the live
-#      settings and vocab items.
+#   4. Changing the owner's interval takes effect without a deploy. Changes the
+#      owner's live interval for about 35 minutes and restores it, also when
+#      stopped early.
+#   5. No vocab item is ever empty: a read-only check on the live vocab items.
+#      The old "words run out: stop or rotate" setting is gone. When a user has
+#      no word left for the local day, `vocab_tick_user` answers
+#      `exhausted_today` and sets `next_check_at` to the next local midnight
+#      (supabase/migrations/20261214000000_multi_user.sql). This script does
+#      not check that.
 #
 # Environment:
-#   CLIENT_TOKEN     criterion 4 (reads GET /events)
+#   CLIENT_TOKEN     criterion 4 (reads GET /events): a device token of the owner,
+#                    from scripts/new-device-token.sh
 #   SUPABASE_DB_URL  connection URI of the project (user, password, host, port, db);
 #                    needed by 4 and 5
-#   VOCAB_WHEN_EXHAUSTED  the decided vocab_when_exhausted value (default rotate)
 #
 # Items enter a pack only through `os-widget pack import`; its acceptance is
 # checked apart, not by this script. Prints PASS or FAIL per criterion and
@@ -39,27 +46,20 @@ wants() { local c; for c in "${criteria[@]}"; do [[ "$c" == "$1" ]] && return 0;
 
 command -v jq >/dev/null || { echo "jq is required" >&2; exit 2; }
 if wants 4; then : "${CLIENT_TOKEN:?CLIENT_TOKEN must be set for criterion 4}"; fi
-if wants 5; then command -v supabase >/dev/null || { echo "supabase CLI is required" >&2; exit 2; }; fi
 if [[ -n "${SUPABASE_DB_URL:-}" ]]; then command -v psql >/dev/null || { echo "psql is required" >&2; exit 2; }; fi
-expected_exhausted="${VOCAB_WHEN_EXHAUSTED:-rotate}"
-repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 
 tmp="$(mktemp -d)"
 chmod 700 "$tmp"
 failures=0
 restore_sql=""
-started_local_db=""
 
 cleanup() {
   if [[ -n "$restore_sql" ]]; then
     if sql "$restore_sql" >/dev/null; then
-      echo "restored: vocab_interval_minutes"
+      echo "restored: the owner's interval"
     else
       echo "RESTORE FAILED: run this on the project: $restore_sql" >&2
     fi
-  fi
-  if [[ -n "$started_local_db" ]]; then
-    (cd "$repo_root" && supabase stop >/dev/null 2>&1) && echo "stopped the local Supabase stack"
   fi
   rm -rf "$tmp"
 }
@@ -89,6 +89,11 @@ have_db() { [[ ${#pg_env[@]} -gt 0 ]]; }
 
 # sql QUERY: runs QUERY on the project and prints unaligned, tuples-only rows.
 sql() { env "${pg_env[@]}" psql -X -q -At -v ON_ERROR_STOP=1 -c "$1"; }
+
+# set_owner_interval MINUTES: the SQL that sets the owner's interval (5 to 1440).
+set_owner_interval() {
+  printf '%s' "select public.user_update_settings(u.id, jsonb_build_object('interval_minutes', $1)) from public.users as u where u.is_owner"
+}
 
 # events_since SEQ: every event after SEQ as one JSON array, following pages of 100.
 events_since() {
@@ -131,14 +136,21 @@ echo "vocab acceptance against $url, criteria ${criteria[*]}"
 # 4. Changing the interval takes effect at the next cron runs, without a deploy.
 if wants 4; then
   if ! have_db; then
-    fail "4 interval change" "needs SUPABASE_DB_URL to change vocab_interval_minutes"
+    fail "4 interval change" "needs SUPABASE_DB_URL to change the owner's interval"
   else
-    old=$(sql "select value::text from public.settings where key = 'vocab_interval_minutes'")
-    [[ "$old" =~ ^[0-9]+$ ]] || { echo "vocab_interval_minutes is '$old', expected a number" >&2; exit 1; }
-    restore_sql="update public.settings set value = '$old'::jsonb where key = 'vocab_interval_minutes'"
-    echo "vocab_interval_minutes was $old; setting 5 and watching GET /events for 15 minutes"
+    row=$(sql "select u.interval_minutes, u.vocab_enabled,
+                      exists (select 1 from public.user_packs as p where p.user_id = u.id and p.enabled)
+               from public.users as u where u.is_owner")
+    IFS='|' read -r old enabled has_pack <<<"$row"
+    [[ "$old" =~ ^[0-9]+$ ]] || { echo "the owner's interval_minutes is '$old', expected a number (is the owner row there?)" >&2; exit 1; }
+    [[ "$enabled" == t && "$has_pack" == t ]] || {
+      echo "the owner must have sending on and at least one enabled pack (vocab_enabled=$enabled, enabled pack=$has_pack)" >&2
+      exit 1
+    }
+    restore_sql="$(set_owner_interval "$old")"
+    echo "the owner's interval was $old; setting 5 and watching GET /events for 15 minutes"
     s5=$(latest_seq)
-    sql "update public.settings set value = '5'::jsonb where key = 'vocab_interval_minutes'" >/dev/null
+    sql "$(set_owner_interval 5)" >/dev/null
     wait_for 900
     sends5=()
     while read -r t; do sends5+=("$t"); done < <(vocab_sends "$s5")
@@ -149,11 +161,11 @@ if wants 4; then
     done
     echo "setting 15 and watching GET /events for 20 minutes"
     s15=$(latest_seq)
-    sql "update public.settings set value = '15'::jsonb where key = 'vocab_interval_minutes'" >/dev/null
+    sql "$(set_owner_interval 15)" >/dev/null
     wait_for 1200
     sends15=()
     while read -r t; do sends15+=("$t"); done < <(vocab_sends "$s15")
-    sql "$restore_sql" >/dev/null && restore_sql="" && echo "restored vocab_interval_minutes to $old"
+    sql "$restore_sql" >/dev/null && restore_sql="" && echo "restored the owner's interval to $old"
     # The first send after switching to 15 is measured from the last send at 5.
     ok15=n
     gaps15=()
@@ -175,37 +187,19 @@ if wants 4; then
   fi
 fi
 
-# 5. Running out of words: the local suite proves stop and rotate; live is read only.
+# 5. No vocab item is empty. Read only.
 if wants 5; then
-  notes=()
-  ok=y
-  if ! (cd "$repo_root" && supabase status >/dev/null 2>&1); then
-    if (cd "$repo_root" && supabase db start >/dev/null 2>&1); then started_local_db=y; else ok=n; notes+=("could not start the local database"); fi
-  fi
-  if [[ "$ok" == y ]]; then
-    if (cd "$repo_root" && supabase test db >"$tmp/pgtap" 2>&1); then
-      notes+=("local pgTAP: $(grep -E '^Result:|^Files=' "$tmp/pgtap" | tr '\n' ' ' | sed 's/ *$//')")
-    else
-      ok=n
-      notes+=("local pgTAP failed: $(grep -E 'not ok|Failed|Result' "$tmp/pgtap" | head -5 | tr '\n' ' ')")
-    fi
-  fi
   if ! have_db; then
-    ok=n
-    notes+=("live check needs SUPABASE_DB_URL")
+    fail "5 no empty vocab item" "needs SUPABASE_DB_URL"
   else
-    live=$(sql "select value #>> '{}' from public.settings where key = 'vocab_when_exhausted'") || live="?"
-    [[ "$live" == "$expected_exhausted" ]] || ok=n
     empty=$(sql "select count(*) from public.items where source = 'vocab-cron'
                  and (coalesce(btrim(title), '') = '' or coalesce(btrim(body ->> 'word'), '') = ''
                       or jsonb_typeof(body -> 'meanings') is distinct from 'array')") || empty="?"
-    [[ "$empty" == 0 ]] || ok=n
-    notes+=("live vocab_when_exhausted '$live' (want '$expected_exhausted'); vocab-cron items without a word or meanings: $empty")
-  fi
-  if [[ "$ok" == y ]]; then
-    pass "5 when words run out: $(IFS=';'; echo "${notes[*]}")"
-  else
-    fail "5 when words run out" "$(IFS=';'; echo "${notes[*]}")"
+    if [[ "$empty" == 0 ]]; then
+      pass "5 no empty vocab item: every vocab-cron item has a word and meanings"
+    else
+      fail "5 no empty vocab item" "vocab-cron items without a word or meanings: $empty"
+    fi
   fi
 fi
 

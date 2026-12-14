@@ -1,6 +1,6 @@
 # Kiến trúc: os-widget
 
-Cập nhật: 2026-11-30. Trạng thái: server (mục 3, 4.1 đến 4.3, 5 phía server) đã chạy trên bản deploy và qua nghiệm thu Giai đoạn 1, xem [roadmap.md](roadmap.md#giai-đoạn-1-server); app thanh menu và widget (mục 6) đã cài và qua nghiệm thu Giai đoạn 2 và 3; bộ từ vựng (mục 4.4, thẻ `vocab` và phát âm ở mục 6) đã chạy trên bản deploy và qua nghiệm thu Giai đoạn 4, xem [roadmap.md](roadmap.md#giai-đoạn-4-từ-vựng). Giai đoạn 0 có kết quả đo ở [roadmap.md](roadmap.md#giai-đoạn-0-kiểm-chứng). Các điểm còn ghi "chưa kiểm chứng" vẫn chờ giai đoạn 0 hoặc giai đoạn dùng tới chúng. Giao diện đã làm lại và đổi tên hiển thị thành "What's up" (mục 6, "Giao diện What's up"). Yêu cầu nằm ở [prd.md](prd.md).
+Cập nhật: 2026-11-30. Trạng thái: server (mục 3, 4.1 đến 4.3, 5 phía server) đã chạy trên bản deploy và qua nghiệm thu Giai đoạn 1, xem [roadmap.md](roadmap.md#giai-đoạn-1-server); app thanh menu và widget (mục 6) đã cài và qua nghiệm thu Giai đoạn 2 và 3; bộ từ vựng (mục 4.4, thẻ `vocab` và phát âm ở mục 6) đã chạy trên bản deploy và qua nghiệm thu Giai đoạn 4, xem [roadmap.md](roadmap.md#giai-đoạn-4-từ-vựng). Giai đoạn 0 có kết quả đo ở [roadmap.md](roadmap.md#giai-đoạn-0-kiểm-chứng). Các điểm còn ghi "chưa kiểm chứng" vẫn chờ giai đoạn 0 hoặc giai đoạn dùng tới chúng. Giao diện đã làm lại và đổi tên hiển thị thành "What's up" (mục 6, "Giao diện What's up"). Tài khoản, cửa hàng gói trên web và gửi theo từng người (mục 4.1, 4.5, 6 "Tài khoản, bản dịch và Đã thuộc", 7) đã triển khai ngày 2026-12-14 và chờ chủ dự án nghiệm thu, xem [roadmap.md](roadmap.md#giai-đoạn-7-cửa-hàng-gói-ngôn-ngữ). Yêu cầu nằm ở [prd.md](prd.md).
 
 ## 1. Tổng quan
 
@@ -15,8 +15,11 @@ flowchart LR
   end
   subgraph Cloud[Server]
     W[Cloudflare Worker<br/>Rust]
-    DB[(Supabase Postgres<br/>items + events)]
+    DB[(Supabase Postgres<br/>items, events, users)]
     RT[Supabase Realtime]
+  end
+  subgraph Browser[Trình duyệt]
+    WEB[Cửa hàng gói<br/>trang tĩnh cùng origin]
   end
   subgraph Mac[Mỗi máy Mac]
     APP[App thanh menu<br/>đồng bộ + lưu cục bộ]
@@ -29,6 +32,7 @@ flowchart LR
   DB --> RT
   RT -.->|tín hiệu: có sự kiện mới| APP
   APP <-->|GET /events, PATCH, DELETE| W
+  WEB <-->|/api/*, cookie phiên| W
   APP --> POP
   APP --> SH --> WID
 ```
@@ -37,7 +41,7 @@ Ngoại lệ với việc server là nơi duy nhất giữ dữ liệu là nhắ
 
 Hai nguyên tắc xuyên suốt:
 
-- **Nội dung chỉ đi qua Worker.** Supabase Realtime chỉ báo "có gì mới", không mang nội dung.
+- **Nội dung chỉ đi qua Worker.** Supabase Realtime chỉ báo "có gì mới", không mang nội dung. Mỗi người dùng có topic tín hiệu riêng và chỉ đọc được mục của chính mình (mục 4.5).
 - **Định dạng không phụ thuộc client.** Envelope mô tả ngữ nghĩa, không mô tả giao diện SwiftUI.
 
 ## 2. Quyết định chính
@@ -150,20 +154,42 @@ Tên file và test cần thêm nằm ở [hướng dẫn](setup-guide.md#5-thêm
 
 ### 4.1 API của Worker
 
-| Endpoint | Token | Vai trò |
+| Endpoint | Xác thực | Vai trò |
 |---|---|---|
-| `POST /items` | publish | Validate envelope, lưu mục. Trả về `{"id": "..."}`: 201 khi tạo mục mới; 200 với `id` của mục đã có khi cùng `dedupe_key` đã được lưu (kể cả khi mục đó đã bị xoá, hoặc đã hết hạn nhưng chưa bị job dọn dẹp hằng ngày lúc 03:17 UTC xoá hẳn), và không sinh sự kiện mới. Vì vậy một khoá cố định đi với `ttl` ngắn có thể nhận 200 mà không có mục nào hiện ra cho tới lần dọn tiếp theo. |
-| `GET /items` | client | `{"seq": <n>, "items": [...]}`: các mục chưa xoá và chưa hết hạn, mới nhất trước, cùng `seq` mới nhất đọc trước danh sách. Dùng cho lần đồng bộ đầu và để đối chiếu định kỳ. |
-| `GET /events?since=<seq>&limit=<n>` | client | Các sự kiện có `seq` lớn hơn `since`, theo thứ tự tăng dần. `since` bắt buộc, số nguyên ≥ 0. `limit` mặc định 100, giá trị lớn hơn bị hạ về 100, giá trị nhỏ hơn 1 hoặc không phải số nguyên trả 400. Client gọi tiếp với `seq` cuối cùng khi nhận đủ một trang. Sự kiện `item.created` kèm toàn bộ mục trong trường `item`. |
-| `PATCH /items/{id}` | client | Body `{"read": true}` hoặc `{"read": false}`; body khác trả 400. 204 khi mục ở đúng trạng thái yêu cầu (gửi lại không sinh sự kiện mới); 404 khi mục không tồn tại hoặc đã bị xoá. |
-| `DELETE /items/{id}` | client | Xoá mềm. 204 khi mục tồn tại, dù vừa xoá hay đã xoá trước đó (xoá lại không sinh sự kiện); 404 khi không có mục đó. |
+| `POST /items` | publish | Validate envelope, lưu mục cho chủ dự án (dòng `is_owner`). Trả về `{"id": "..."}`: 201 khi tạo mục mới; 200 với `id` của mục đã có khi cùng `dedupe_key` đã được lưu (kể cả khi mục đó đã bị xoá, hoặc đã hết hạn nhưng chưa bị job dọn dẹp hằng ngày lúc 03:17 UTC xoá hẳn), và không sinh sự kiện mới. Vì vậy một khoá cố định đi với `ttl` ngắn có thể nhận 200 mà không có mục nào hiện ra cho tới lần dọn tiếp theo. |
+| `GET /items` | máy | `{"seq": <n>, "items": [...]}`: các mục của người dùng đó chưa xoá và chưa hết hạn, mới nhất trước, cùng `seq` mới nhất đọc trước danh sách. Dùng cho lần đồng bộ đầu và để đối chiếu định kỳ. |
+| `GET /events?since=<seq>&limit=<n>` | máy | Các sự kiện có `seq` lớn hơn `since`, theo thứ tự tăng dần. `since` bắt buộc, số nguyên ≥ 0. `limit` mặc định 100, giá trị lớn hơn bị hạ về 100, giá trị nhỏ hơn 1 hoặc không phải số nguyên trả 400. Client gọi tiếp với `seq` cuối cùng khi nhận đủ một trang. Sự kiện `item.created` kèm toàn bộ mục trong trường `item`. |
+| `PATCH /items/{id}` | máy | Body `{"read": true}` hoặc `{"read": false}`; body khác trả 400. 204 khi mục ở đúng trạng thái yêu cầu (gửi lại không sinh sự kiện mới); 404 khi mục không tồn tại hoặc đã bị xoá. |
+| `DELETE /items/{id}` | máy | Xoá mềm. 204 khi mục tồn tại, dù vừa xoá hay đã xoá trước đó (xoá lại không sinh sự kiện); 404 khi không có mục đó. |
 | `GET /packs` | publish | Mọi gói kèm chiều dịch, trạng thái và số mục (hàm SQL `pack_list`). |
 | `POST /packs` | publish | Tạo một gói nháp. Body `{"slug", "name", "source_lang", "target_langs", "sources"}` (`target_langs` và `sources` tuỳ chọn, khoá lạ bị từ chối). 201 với gói; 409 khi slug đã có; 400 `{"error": "invalid pack", "message": …}` khi giá trị sai. |
 | `GET /packs/{slug}` | publish | Gói kèm số mục và số bản dịch theo ngôn ngữ (`pack_counts`) và nguồn dữ liệu; 404 khi không có gói đó. |
 | `PATCH /packs/{slug}` | publish | Đổi `name`, `target_langs`, `status` (`draft` hoặc `published`) hoặc `sources`. 200 với gói; 404 khi không có gói; 400 khi khoá hoặc giá trị sai. |
 | `POST /packs/{slug}/import?dry_run=true\|false` | publish | Chuyển nguyên file nhập ([định dạng](pack-import-format.md)) sang hàm SQL `pack_import`, không parse trong Worker. `dry_run` bắt buộc, để một lệnh gõ thiếu không ghi thật. 200 `{"added", "updated", "unchanged", "other_langs_reset", "dry_run"}`; 422 `{"errors": [{"path", "message"}, …]}` với mọi lỗi của file (tối đa 200, phần còn lại đếm ở `more`) và không ghi gì; 404 `{"error": "pack not found"}` khi slug lạ; 413 khi body quá 5 MB; 400 khi body không phải JSON hoặc thiếu `dry_run`. |
+| `POST /items/{id}/known` | máy | Đánh dấu từ của thẻ `vocab` đó là đã thuộc (`item_mark_known`). 204; 404 khi mục không phải của người đó, không phải thẻ từ gói, hoặc từ không còn trong gói. |
+| `POST /account/register` | không | Body `{"email", "device_name", "code"?}`. Tạo tài khoản (hoặc, khi có `code` hợp lệ, thêm máy vào tài khoản đã có) và một token máy. 201 `{"device_token", "email", "signal_topic", "supabase_url", "supabase_publishable_key"}`; 409 `email_taken` khi gmail đã có tài khoản mà không gửi mã; 400 `invalid_email`, `invalid_code`, `invalid_device_name`, `invalid_body`. |
+| `GET /me` | máy | `{"email", "signal_topic", "supabase_url", "supabase_publishable_key", "timezone"}`. App lấy URL và khoá Supabase cho Realtime từ đây, nên Cài đặt chỉ hỏi URL Worker. |
+| `PATCH /me` | máy | Body `{"timezone"}` (tên IANA). App gửi khi múi giờ của máy khác múi giờ của tài khoản. Trả như `GET /me`; 400 `invalid_settings` khi múi giờ lạ. |
+| `POST /me/login-code` | máy | `{"code", "expires_at"}`: mã 6 số mới, sống 5 phút, thay mã cũ của tài khoản. |
+| `DELETE /me/device` | máy | Gỡ máy đang gọi và xoá mọi phiên web của tài khoản (`device_delete`). 204. |
+| `POST /api/login` | không, cần `Origin` | Body `{"email", "code"}`. 204 kèm `Set-Cookie` phiên web; 400 `invalid_code` cho mọi lỗi (gmail lạ, mã sai, hết hạn, hết lượt). |
+| `POST /api/logout` | phiên, cần `Origin` | 204, xoá phiên và cookie. |
+| `GET /api/me`, `PATCH /api/me` | phiên (`PATCH` cần `Origin`) | `{"email", "is_admin", "vocab_enabled", "interval_minutes", "timezone"}`; `PATCH` đổi một trong ba khoá sau (`user_update_settings`) và trả trạng thái mới, 400 `invalid_settings` khi giá trị sai. |
+| `GET /api/store`, `GET /api/store/{slug}` | phiên | Gói đã xuất bản kèm `owned`, `enabled`, giá, mô tả và số mục theo loại (`store_list`); trang gói thêm nguồn và tối đa 6 mục mẫu (`store_pack`), 404 khi không có. |
+| `POST /api/library/{pack_id}` | phiên, cần `Origin` | "Lấy gói" (`user_acquire_pack`): 204; 402 `not_for_sale` khi gói có giá; 404 khi không có gói. |
+| `PUT /api/library/{pack_id}` | phiên, cần `Origin` | Body `{"enabled"}`, bật hoặc tắt gói đã có (`user_set_pack`). 204; 404 khi người đó không có gói. |
+| `GET /api/words?filter=recent\|known` | phiên | Từ gửi gần đây hoặc từ đã thuộc (`user_words`); 400 `invalid_filter`. |
+| `POST /api/known`, `DELETE /api/known/{pack_id}/{word}` | phiên, cần `Origin` | Đánh dấu (body `{"pack_id", "word"}`, chỉ với gói người đó sở hữu) hoặc bỏ đánh dấu đã thuộc (`user_mark_known`). 204; 404 khi không có từ đó. |
+| `GET /api/admin/users`, `GET /api/admin/packs` | phiên của chủ dự án | Người dùng (`admin_users`) và gói kèm số mục, mô tả, giá. Người khác nhận 403. |
+| `PATCH /api/admin/packs/{slug}` | phiên của chủ dự án, cần `Origin` | Chỉ đổi `description` và `price_vnd` (`pack_update`). 200; 400 `invalid_patch`; 404. |
 
-Token đặt trong header `Authorization: Bearer`. Có hai token tách riêng, lưu dưới dạng secret `PUBLISH_TOKEN` và `CLIENT_TOKEN` của Worker: token publish chỉ gọi được `POST /items` và các route `/packs`, token client gọi được mọi endpoint còn lại. Thiếu header hoặc token không khớp token nào trả 401; đúng một token nhưng sai loại cho endpoint trả 403. Token được kiểm trước khi định tuyến, nên người không có token không dò được đường dẫn nào tồn tại. Lộ token publish không cho phép đọc nội dung.
+Có ba loại thông tin xác thực, mỗi route nhận đúng một loại:
+
+- **Token publish** (`Authorization: Bearer`, secret `PUBLISH_TOKEN` của Worker, so sánh thời gian hằng): chỉ gọi được `POST /items` và các route `/packs`. Lộ token này không cho đọc nội dung.
+- **Token máy** (`Authorization: Bearer`): mỗi máy Mac một token, cấp khi liên kết (`POST /account/register`) hoặc bằng `scripts/new-device-token.sh` cho script. Worker băm SHA-256 rồi tìm trong `devices` (`device_user`); mọi route của máy chỉ đọc và ghi dữ liệu của người dùng sở hữu máy đó. Secret `CLIENT_TOKEN` cũ đã bỏ; token client cũ của Mac chủ dự án được giữ làm một máy của tài khoản chủ dự án.
+- **Phiên web** (cookie `wu_session`, không có header `Authorization`): cấp bởi `POST /api/login`, Worker băm rồi tìm trong `web_sessions` (`web_session_user`). Mọi route `/api/` ghi (không phải `GET`) còn cần header `Origin` đúng bằng biến `WEB_ORIGIN`; `WEB_ORIGIN` rỗng thì không ghi được gì.
+
+`/account/register` và `/api/login` không cần thông tin xác thực. Mọi route khác, kể cả đường dẫn không tồn tại, trả 401 khi không có thông tin xác thực hợp lệ, nên người lạ không dò được đường dẫn nào tồn tại; sau đó là 404 hoặc 405, rồi 403 khi đúng thông tin nhưng sai loại cho route, hoặc thiếu `Origin`. Trang web là file tĩnh trong `web/`, Worker phục vụ cùng origin qua khối `[assets]` của `crates/worker/wrangler.toml`; `run_worker_first` liệt kê mọi đường dẫn của Worker để file tĩnh không bao giờ che một route API.
 
 Lỗi trả JSON `{"error": "<mã>"}`. Envelope sai trả 400 với `{"error": "invalid envelope", "field": "<đường dẫn>", "message": "<lý do>"}`, ví dụ `field` là `body.meanings[0]` khi nghĩa đầu tiên thiếu `definition`; `field` rỗng khi lỗi nằm ở gốc envelope, chẳng hạn thiếu `title`, và khi đó `message` nêu tên trường. `id` không phải UUID trả 404 mà không chạm tới Supabase. Supabase lỗi trả 502.
 
@@ -193,7 +219,10 @@ create table items (
   summary     text not null,
   url         text,
   body        jsonb,
-  dedupe_key  text unique,
+  user_id     uuid not null references users on delete cascade,
+  dedupe_key  text,                -- unique (user_id, dedupe_key)
+  vocab_pack_id uuid,              -- thẻ vocab: gói và từ, để "Đã thuộc" biết từ nào
+  vocab_word  text,
   created_at  timestamptz not null default now(),
   expires_at  timestamptz,
   read_at     timestamptz,
@@ -204,6 +233,7 @@ create table events (
   seq        bigint generated always as identity primary key,
   type       text not null,        -- item.created | item.read | item.unread | item.deleted
   item_id    text not null,
+  user_id    uuid not null,        -- chép từ mục, cho GET /events theo từng người
   created_at timestamptz not null default now()
 );
 ```
@@ -212,7 +242,8 @@ create table events (
 - Xoá là xoá mềm (`deleted_at`). Client tự ẩn mục hết hạn theo `expires_at`, nên hết hạn không cần sự kiện.
 - Hàm `purge_old_rows()` chạy mỗi ngày lúc 03:17 UTC bằng `pg_cron` ngay trong Supabase, không tốn CPU của Worker và không dùng Cron Trigger. Hàm xoá hẳn mục đã hết hạn, mục đã xoá mềm quá 30 ngày và sự kiện cũ hơn 30 ngày. Thời gian giữ 30 ngày bằng nhau cho mục đã xoá và sự kiện, nên client bắt kịp trong vòng 30 ngày vẫn thấy `item.deleted` trước khi mục biến mất; thời gian giữ độc lập với `ttl`. Không role nào ngoài chủ hàm và tác vụ cron được gọi hàm này, nên khoá anon không gọi được `rpc/purge_old_rows`.
 - `item.created` của một mục đã bị dọn hẳn vẫn còn trong nhật ký tới khi chính sự kiện đó bị dọn; khi đó `GET /events` trả `"item": null` và client bỏ qua sự kiện.
-- Bảng `events` nằm trong publication của Supabase Realtime. Bảng này chỉ chứa `seq`, `type`, `item_id`, không chứa nội dung, nên khoá anon nhúng trong app chỉ được đọc riêng bảng này. Quyền đóng ở hai lớp: quyền bảng (bỏ mọi quyền mặc định của `anon` và `authenticated`, chỉ cấp lại `select` trên `events` cho `anon`) và RLS (một chính sách cho `anon` đọc `events`). Một chính sách thiếu hay sai vì vậy không tự làm lộ dữ liệu. Bảng `items` không cấp quyền nào cho khoá anon; chỉ khoá service role của Worker đọc và ghi bảng này. Project đã tắt khoá anon kiểu JWT cũ; app dùng khoá publishable (`sb_publishable_...`).
+- Mỗi mục và mỗi sự kiện thuộc về một người dùng (`user_id`). `dedupe_key` chỉ duy nhất trong mục của cùng một người (`items_user_id_dedupe_key_key`); migration `20261214000100_contract_items.sql` bỏ ràng buộc toàn cục cũ và giá trị mặc định tạm của `user_id` sau khi Worker mới lên live. Worker dựng mọi đường dẫn PostgREST tới `items` và `events` qua một hàm duy nhất luôn lọc `user_id=eq.<người gọi>`.
+- Tín hiệu Realtime không còn đi qua bảng: trigger `events_signal` gửi một broadcast rỗng (sự kiện `signal`) lên topic `u:<signal_topic>` của người sở hữu mục (mục 4.5). Bảng `events` không còn trong publication `supabase_realtime`, và khoá anon không đọc được bảng nào: mọi bảng bỏ quyền của `anon` và `authenticated` và bật RLS không có chính sách. Chỉ khoá service role của Worker đọc và ghi. Project đã tắt khoá anon kiểu JWT cũ; app dùng khoá publishable (`sb_publishable_...`) chỉ để mở kênh Realtime công khai.
 
 ### 4.4 Bộ từ vựng
 
@@ -251,7 +282,6 @@ create table pack_words (
   enrich_status  text not null,            -- pending | done | failed; done thì phải có entry
   enrich_error   text,
   added_at, updated_at,
-  sent_at        timestamptz,              -- chỉ bộ gửi chung hiện tại dùng
   primary key (pack_id, word)
 );
 
@@ -274,15 +304,15 @@ create table settings (
 );
 ```
 
-Schema nằm ở `supabase/migrations/20261124000000_vocab.sql` (`settings`, bản đầu của hai hàm) và `supabase/migrations/20261203000000_language_packs.sql` (ba bảng gói) và `supabase/migrations/20261213000000_pack_import.sql` (các hàm quản lý gói, `pack_import`, bản hiện tại của `vocab_tick`, và lệnh xoá hàm SQL nạp lô từ cũ). Migration gói chuyển mọi dòng của bảng cũ `vocab_words` sang gói `english` ("English", nguồn `en`, đích `{vi}`, `published`, nguồn dữ liệu Free Dictionary API), giữ `entry`, `origin`, `added_at`, `sent_at`, rồi xoá `vocab_words`; số từ hoặc số `context` lệch thì cả migration bị huỷ. Mọi bảng không cấp quyền nào cho `anon` và `authenticated` và bật RLS không có chính sách; mọi hàm chỉ `service_role` (Worker) gọi được. Gỡ từng migration mà không khôi phục cả bản dump: `supabase/rollback/20261203000000_language_packs.down.sql` và `supabase/rollback/20261213000000_pack_import.down.sql` (xem [hướng dẫn](setup-guide.md#6-migration-và-sao-lưu)).
+Schema nằm ở `supabase/migrations/20261124000000_vocab.sql` (`settings`, bản đầu của hai hàm) và `supabase/migrations/20261203000000_language_packs.sql` (ba bảng gói) và `supabase/migrations/20261213000000_pack_import.sql` (các hàm quản lý gói, `pack_import`, bản `vocab_tick` chung trước Giai đoạn 7, và lệnh xoá hàm SQL nạp lô từ cũ; bản gửi theo từng người ở `20261214000000_multi_user.sql`, mục 4.5). Migration gói chuyển mọi dòng của bảng cũ `vocab_words` sang gói `english` ("English", nguồn `en`, đích `{vi}`, `published`, nguồn dữ liệu Free Dictionary API), giữ `entry`, `origin`, `added_at`, `sent_at`, rồi xoá `vocab_words`; số từ hoặc số `context` lệch thì cả migration bị huỷ. Mọi bảng không cấp quyền nào cho `anon` và `authenticated` và bật RLS không có chính sách; mọi hàm chỉ `service_role` (Worker) gọi được. Gỡ từng migration mà không khôi phục cả bản dump: `supabase/rollback/20261203000000_language_packs.down.sql` và `supabase/rollback/20261213000000_pack_import.down.sql` (xem [hướng dẫn](setup-guide.md#6-migration-và-sao-lưu)).
 
 **Hợp đồng dữ liệu của gói.** Plan web app nhiều người dùng và plan nhập gói từ file dựa vào bảng này; plan nào cũng thêm migration của riêng mình với mốc thời gian của riêng mình.
 
 | Bảng, cột hoặc hàm | Ai ghi | Ai đọc |
 |---|---|---|
-| `language_packs` | `pack_create`, `pack_update` (và dòng `english` do migration gói tạo) | bộ gửi, web app |
+| `language_packs` (thêm `description`, `price_vnd` từ migration `20261214000000_multi_user.sql`) | `pack_create`, `pack_update` (và dòng `english` do migration gói tạo) | bộ gửi, web app |
 | `pack_words` (`entry`, `enrich_status`, `enrich_error`, `origin`) | chỉ `pack_import` | bộ gửi, web app |
-| `pack_words.sent_at` | chỉ `vocab_tick()` chung hiện tại | plan web app xoá cột này khi gửi theo từng người dùng |
+| `user_word_state` (thay cột `pack_words.sent_at` đã xoá) | `vocab_tick_user`, `user_mark_known`, `item_mark_known` | bộ gửi, trang Thư viện |
 | `pack_word_translations` | chỉ `pack_import` (và trigger trên `pack_words` đưa về `pending`) | bộ gửi (qua `pack_word_body`), web app |
 | `pack_word_body(pack_id, word)` | migration gói | bộ gửi hiện tại và bộ gửi của plan web app |
 | `pack_counts(pack_id)` | migration gói | trang admin của web app, `GET /packs/{slug}` (`os-widget pack status`) |
@@ -295,28 +325,66 @@ Quy tắc: `entry` không bao giờ chứa `translations` (bị bỏ ở mọi l
 
 | Khoá `settings` | Giá trị đã chốt | Ý nghĩa |
 |---|---|---|
-| `vocab_enabled` | `true` | Tắt thì cron trả `disabled`. |
-| `vocab_interval_minutes` | `60` | Chu kỳ gửi, 1 phút đến 10 năm. |
-| `vocab_when_exhausted` | `"rotate"` | `"rotate"` (quay vòng) hoặc `"stop"` khi mọi từ đã gửi. |
 | `vocab_priority` | `"normal"` | `priority` của mục `vocab`; `normal` làm popup tự mở. |
 | `vocab_item_ttl_seconds` | `86400` | `ttl` của mục `vocab` (1 ngày), 1 giây đến 1 năm. |
-| `vocab_last_sent_at` | do `vocab_tick` ghi | Thời điểm gửi gần nhất. |
+
+Bật, tắt gửi và chu kỳ giờ nằm trên dòng của từng người trong `users` (`vocab_enabled`, `interval_minutes`, mục 4.5). Bốn khoá cũ `vocab_enabled`, `vocab_interval_minutes`, `vocab_when_exhausted` và `vocab_last_sent_at` đã bị xoá; giá trị của chúng chuyển sang dòng chủ dự án khi migration chạy.
 
 Giá trị sai kiểu hoặc ngoài khoảng không làm hàm lỗi: hàm dùng giá trị mặc định ở bảng trên và ghi tên khoá vào `warnings` của kết quả.
 
 - **Nhập file là cách duy nhất đưa mục vào gói.** Lệnh nạp từ từ sách và từ điển, route nạp lô từ và hàm SQL ghi của route đó đã bị gỡ (migration `20261213000000_pack_import.sql`). Chủ gói tự chuẩn bị nội dung và bản dịch trong một file `.xlsx` hoặc `.json` theo [định dạng file nhập](pack-import-format.md), mỗi file một chiều dịch, rồi chạy `os-widget pack import` ([hướng dẫn](setup-guide.md#7-nhập-gói-từ-file)). Không còn tra từ điển hay dịch máy. CLI chỉ đổi `.xlsx` sang JSON của định dạng và kiểm bố cục sheet; Worker chuyển nguyên file sang `pack_import` mà không đọc nội dung, vì parse 2.000 mục không vừa 10 ms CPU.
 - **`pack_import(p_slug, p_file, p_dry_run)`** là bộ kiểm duy nhất của định dạng nhập. Nó kiểm phần đầu file với gói (`source_lang` bằng của gói, `target_lang` là một trong `target_langs`), từng mục và chữ trùng trong file. Có một lỗi là cả file bị từ chối, không ghi gì, và kết quả nêu mọi lỗi kèm đường dẫn JSON (CLI đổi về ô với file Excel). File hợp lệ thì mỗi mục được xếp `added` (chưa có trong gói), `updated` (`entry` hoặc bản dịch của `target_lang` khác bản đã lưu) hoặc `unchanged`; khoá là `lower(btrim(text))`. Mục đổi ghi `entry`, `origin` và `enrich_status` `done` vào `pack_words`, và dòng bản dịch của `target_lang` với `status` `done`, `provider` rỗng. Mục có trong gói nhưng không có trong file được giữ nguyên; nhập không xoá mục. Khi `entry` của một mục đổi, trigger ở trên đưa bản dịch các ngôn ngữ khác của mục đó về `pending`; số đó là `other_langs_reset` và CLI in một dòng `warning:`. Vì vậy file cho ngôn ngữ đích thứ hai phải lặp lại y nguyên phần nguồn của từng mục. Các lần nhập thật vào cùng một gói chạy lần lượt (khoá advisory). `dry_run` kiểm và đếm như thật nhưng không ghi.
-- **Gửi theo chu kỳ bằng Cron Trigger của Worker** `*/5 * * * *` (một trigger, khai báo trong `crates/worker/wrangler.toml`). Mỗi lần chạy, Worker chỉ gọi `POST /rest/v1/rpc/vocab_tick` và ghi một dòng log `vocab.tick status=<status>` (không ghi từ). Mọi logic nằm trong hàm SQL `vocab_tick()`, chạy trong một transaction:
-  1. Lấy khoá advisory, nên hai lần chạy chồng nhau không gửi trùng.
-  2. Đọc các khoá `vocab_*` của `settings`. `vocab_enabled` là `false` thì trả `disabled`.
-  3. Chưa tới hạn thì trả `not_due`. Tới hạn khi `now() >= vocab_last_sent_at + vocab_interval_minutes - 1 phút`; phút trừ đi bù cho độ lệch giữa các lần chạy cron.
-  4. Chọn ngẫu nhiên một từ chưa gửi (`sent_at` rỗng) trong các từ `enrich_status` `done` của gói `published`; gói nháp và từ chưa làm giàu không bao giờ được gửi. Không còn từ nào: không có từ gửi được thì trả `empty`; `vocab_when_exhausted` là `"stop"` thì trả `exhausted`; `"rotate"` thì xoá `sent_at` của mọi từ trong gói `published` rồi chọn lại, trừ từ vừa gửi gần nhất (khi có hơn một từ). Có nhiều gói `published` thì một từ là cặp (gói, từ), nên cùng một từ ở gói khác vẫn được chọn.
-  5. Tạo một mục `items`: `kind` `vocab`, `source` `vocab-cron`, `priority` theo `vocab_priority`, `title` là từ, `summary` là `(<pos>) ` cộng 140 ký tự đầu của nghĩa đầu, `body` là `pack_word_body(pack_id, word)`, `dedupe_key` `vocab:<word>:<phút UTC>`, `expires_at` theo `vocab_item_ttl_seconds`. Trigger có sẵn trên `items` ghi `item.created`, nên client nhận mục `vocab` như mọi mục khác. Khoá `dedupe_key` đã có thì trả `duplicate`.
-  6. Ghi `sent_at` của từ và `vocab_last_sent_at`, trả `sent` kèm `word`, `item_id`, `rotated`.
-
-  Đổi chu kỳ, mức ưu tiên hay cách xử lý khi hết từ vì vậy là sửa một dòng `settings`, có hiệu lực ở lần chạy cron kế tiếp, không phải deploy lại. Đã kiểm trên live: chu kỳ 5 phút cho các thẻ cách nhau 300–301 giây, 15 phút cho 899 giây; bộ 62 từ quay vòng hai lần trong một đêm, không gửi lại ngay từ vừa gửi và không có mục rỗng ([nghiệm thu server](../plans/261124-1415-m4-vocab/reports/acceptance-server.md)).
+- **Gửi theo chu kỳ bằng Cron Trigger của Worker** `*/5 * * * *` (một trigger, khai báo trong `crates/worker/wrangler.toml`). Mỗi lần chạy, Worker chỉ gọi `POST /rest/v1/rpc/vocab_tick` và ghi một dòng log `vocab.tick status=<status> sent=<n> exhausted_today=<n> not_due=<n>` (không ghi từ). Từ 2026-12-14 hàm gửi theo từng người dùng; cách chọn từ ở mục 4.5. Trước đó một bộ gửi chung đọc các khoá `settings` đã xoá; số đo trên live của bộ gửi chung (chu kỳ 5 phút cho các thẻ cách nhau 300–301 giây, 15 phút cho 899 giây) ở [nghiệm thu server](../plans/261124-1415-m4-vocab/reports/acceptance-server.md).
 
 Hạn mức Cron Trigger ở gói miễn phí: tối đa 5 Cron Trigger mỗi tài khoản, 10 ms CPU mỗi lần chạy, nhịp nhỏ nhất 1 phút. Cron của bộ từ chỉ dùng một trigger. CPU đo được ở mục 8: một số lần chạy vượt 10 ms (isolate lạnh) mà vẫn `ok`. Nếu Cloudflare bắt đầu chặn lần chạy cron vì CPU, cùng hàm `vocab_tick()` được lên lịch bằng `pg_cron` (như `purge_old_rows`) và gỡ Cron Trigger, không phải sửa mã Worker.
+
+### 4.5 Tài khoản, phiên web và gửi theo từng người
+
+Làm ngày 2026-12-13, lên live ngày 2026-12-14 (plan [multi-user-web-app](../plans/261202-1503-multi-user-web-app/plan.md)). Schema ở `supabase/migrations/20261214000000_multi_user.sql` (mở rộng) và `supabase/migrations/20261214000100_contract_items.sql` (thu hẹp); script gỡ của từng file nằm cùng tên ở `supabase/rollback/`.
+
+```sql
+create table users (
+  id               uuid primary key,
+  email            text unique,           -- viết thường; rỗng chỉ với chủ dự án trước owner_bind
+  is_owner         boolean not null,      -- đúng một dòng true (chủ dự án, admin)
+  timezone         text not null,         -- tên IANA, mặc định UTC
+  interval_minutes integer not null,      -- 5 đến 1440, mặc định 60
+  vocab_enabled    boolean not null,
+  signal_topic     text not null unique,  -- 16 byte ngẫu nhiên dạng hex
+  last_sent_at, next_check_at, created_at
+);
+create table devices        (id, user_id, name, token_hash unique, created_at, last_used_at);
+create table login_codes    (user_id primary key, code_hash, expires_at, failed);  -- mỗi người một mã
+create table web_sessions   (token_hash primary key, user_id, expires_at, created_at);
+create table user_packs     (user_id, pack_id, enabled, acquired_at);              -- thư viện
+create table user_word_state(user_id, pack_id, word, last_sent_at, known_at);      -- từ đã gửi, đã thuộc
+```
+
+Mọi bảng mới bỏ quyền của `anon` và `authenticated` và bật RLS không có chính sách. Mọi hàm mới là `security invoker` với `search_path = ''` và chỉ `service_role` gọi được; ngoại lệ duy nhất là trigger `events_signal` (`security definer`, để ghi vào `realtime`).
+
+| Hàm | Việc |
+|---|---|
+| `account_register(email, name, token_hash, code_hash)` | Tạo người dùng và máy; gmail đã có thì cần mã hợp lệ, trả `email_taken` hoặc `invalid_code`. |
+| `owner_bind(email)` | Bước operator: gắn gmail cho dòng chủ dự án. Gắn lại cùng gmail không làm gì; gmail khác thì lỗi. |
+| `device_user(token_hash)`, `device_delete(token_hash)` | Người dùng của một token máy (ghi `last_used_at` tối đa một lần mỗi ngày); gỡ máy và xoá mọi phiên web của tài khoản. |
+| `login_code_issue`, `login_code_check(email, code_hash)` | Cấp mã mới thay mã cũ; kiểm mã, trả người dùng hoặc rỗng cho mọi lỗi. |
+| `web_session_start`, `web_session_user`, `web_session_end` | Phiên web. |
+| `user_update_settings(user, patch)` | Đổi `vocab_enabled`, `interval_minutes`, `timezone`; giá trị sai lỗi `22023`. Mọi lần đổi xoá `next_check_at`. |
+| `store_list`, `store_pack`, `store_counts` | Cửa hàng và trang gói theo góc nhìn của một người. |
+| `user_acquire_pack`, `user_set_pack` | Lấy gói miễn phí (`ok`, `not_for_sale`, `not_found`), bật hoặc tắt gói đã có. |
+| `user_words(user, filter)`, `user_mark_known`, `item_mark_known` | Từ gần đây và đã thuộc; đánh dấu từ web (chỉ gói đã sở hữu) hoặc từ một thẻ trên Mac. |
+| `admin_users()`, `pack_update` | Trang quản trị; `pack_update` nhận thêm `description` và `price_vnd`. |
+| `vocab_tick()`, `vocab_tick_user(user, now)` | Gửi theo từng người, bên dưới. |
+
+**Mã đăng nhập.** App xin mã bằng `POST /me/login-code`. Mã là 6 chữ số rút từ `crypto.getRandomValues` (rút lại khi số ngẫu nhiên rơi vào phần dư gây lệch), lưu dạng `sha256(user_id:code)`, sống 5 phút. Mỗi người chỉ có một mã sống; lần sai thứ 5 xoá mã, mã đúng cũng bị xoá sau một lần dùng. Mọi lỗi trả cùng một câu trả lời, nên không đoán được gmail nào có tài khoản qua đăng nhập. Cùng loại mã dùng cho cả đăng nhập web lẫn liên kết Mac thứ hai.
+
+**Phiên web.** `POST /api/login` đổi gmail và mã lấy một token phiên 32 byte, trả trong cookie `wu_session=<token>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000` (30 ngày). Chỉ bản băm nằm trong `web_sessions`. Đăng xuất xoá phiên; huỷ liên kết một Mac xoá mọi phiên của tài khoản. `purge_old_rows` dọn mã và phiên đã hết hạn.
+
+**Gửi theo từng người.** `vocab_tick()` (cron 5 phút) lấy khoá advisory, rồi gọi `vocab_tick_user` cho tối đa 50 người tới hạn: đang bật gửi, có ít nhất một gói đang bật, `next_check_at` rỗng hoặc đã qua, và đã qua `interval_minutes` từ lần gửi trước (trừ 1 phút bù độ lệch cron). Thứ tự theo `next_check_at` rồi `last_sent_at`, giá trị rỗng trước. `vocab_tick_user` chọn một từ `done` của gói `published` mà người đó sở hữu và đang bật, chưa thuộc, chưa gửi trong ngày địa phương theo `timezone` của người đó; từ chưa gửi bao giờ trước, rồi từ gửi lâu nhất, cùng mức thì ngẫu nhiên; tạo mục `vocab` cho người đó (`dedupe_key` `vocab:<slug>:<từ>:<phút UTC>`), ghi `user_word_state.last_sent_at` và `users.last_sent_at`. Không còn từ thì trả `exhausted_today` và đặt `next_check_at` ở nửa đêm địa phương kế tiếp, nên người đó không chiếm chỗ cho tới hôm sau. Đổi cài đặt, múi giờ, gói hay bỏ đánh dấu đã thuộc đều xoá `next_check_at`.
+
+**Tín hiệu theo từng người.** Mỗi người có một `signal_topic` bí mật. Trigger `events_signal` gọi `realtime.send('{}', 'signal', 'u:' || topic, false)` sau mỗi sự kiện; lỗi gửi chỉ thành cảnh báo, không làm hỏng lần ghi mục. App biết topic qua `GET /me` và join kênh công khai `realtime:u:<topic>`. Payload rỗng, nên lộ topic chỉ cho biết "có gì đó đổi"; vì vậy topic không đổi khi huỷ liên kết.
+
+**Điểm mở rộng.** Route quản trị mới: thêm một biến thể `Route` loại phiên trong `crates/worker/src/lib.rs` và gọi `web::require_admin` đầu handler (trả 403 cho người không phải chủ dự án). Trang quản trị mới: thêm file trong `web/` và một mục vào `NAV` của `web/assets/session.js` (mục `admin` chỉ hiện khi `is_admin`). Đường dẫn API mới ngoài `/api/*` phải thêm vào `run_worker_first`. Trang nhập gói trên web ([follow-up](../plans/261202-1503-multi-user-web-app/followup-pack-import-web-page.md)) dùng đúng các điểm này. Thanh toán sau này chỉ cần ghi `user_packs`.
 
 ## 5. Giao thức đồng bộ
 
@@ -328,7 +396,7 @@ sequenceDiagram
   participant C as App
   P->>W: POST /items
   W->>DB: insert items (trigger ghi events)
-  DB-->>C: Realtime: có dòng events mới
+  DB-->>C: Realtime: broadcast rỗng trên topic của người dùng
   C->>W: GET /events?since=cursor
   W-->>C: sự kiện + mục
   C->>C: áp dụng, lưu cursor, mở popup, reload widget
@@ -370,9 +438,9 @@ Chi tiết đáng lưu ý:
 
 - **Vị trí mã.** `apps/macos/`: project sinh bằng XcodeGen từ `project.yml` (không commit `.xcodeproj`), target app `OSWidget` (bundle `local.oswidget.app`) trong `App/`, và Swift package cục bộ `OSWidgetKit` chứa cấu hình, mô hình, kho, sync engine, view thẻ và chính sách popup để widget và bản iPhone sau này dùng lại. Package không có phụ thuộc ngoài.
 - **Ký và quyền.** Personal Team `22LZWPB3XL`, đặt một lần ở `DEVELOPMENT_TEAM` trong `project.yml`. App Sandbox, `network.client`, App Group `22LZWPB3XL.os-widget` (suy ra từ Team ID). Cài bằng build Release với `-allowProvisioningUpdates` rồi copy vào `/Applications`; chạy khi đăng nhập bằng `SMAppService` (app tự đăng ký ở lần chạy đầu).
-- **Cấu hình.** URL Worker, URL Supabase và khoá publishable lưu trong `UserDefaults` của app; token client lưu trong Keychain (service `local.oswidget.app`). Nhập ở cửa sổ "Cài đặt…".
+- **Cấu hình.** URL Worker, URL Supabase và khoá publishable lưu trong `UserDefaults` của app; token của máy lưu trong Keychain (service `local.oswidget.app`). Từ Giai đoạn 7, Cài đặt chỉ hỏi URL Worker và gmail; token đến từ lúc liên kết, URL và khoá Supabase từ `GET /me` (xem "Tài khoản, bản dịch và Đã thuộc" bên dưới).
 - **Kho cục bộ.** Một file `store.json` trong group container `22LZWPB3XL.os-widget` (`StoreLocation.appGroup`), ghi lại sau mỗi thay đổi: mục, cursor, hàng đợi thao tác, cài đặt popup, lần đối chiếu cuối. Tên file riêng nên không đụng dữ liệu của app thử nghiệm A dùng chung container. Chỉ app ghi `store.json`; widget không ghi kho mà để thao tác vào hộp thư riêng (xem "Widget đã làm (Giai đoạn 3)" bên dưới), nên không cần phối hợp ghi giữa hai tiến trình. Vị trí này theo nhánh "A đạt", đã được kiểm ngày 8 (2026-11-30, xem §9).
-- **Realtime.** Client kênh Phoenix tự viết trên `URLSessionWebSocketTask` (không dùng `supabase-swift`), join `postgres_changes` `INSERT` trên `events` bằng khoá publishable. Tín hiệu chỉ kích hoạt một vòng sync, không mang dữ liệu. Heartbeat 25 giây; mất kết nối thì nối lại với thời gian chờ tăng dần từ 1 giây tới tối đa 60 giây.
+- **Realtime.** Client kênh Phoenix tự viết trên `URLSessionWebSocketTask` (không dùng `supabase-swift`), join kênh công khai `realtime:u:<signal_topic>` bằng khoá publishable và coi mỗi broadcast `signal` trên đúng topic đó là một tín hiệu (trước Giai đoạn 7 là `postgres_changes` `INSERT` trên `events`). Chưa có topic thì không mở socket. Tín hiệu chỉ kích hoạt một vòng sync, không mang dữ liệu. Heartbeat 25 giây; mất kết nối thì nối lại với thời gian chờ tăng dần từ 1 giây tới tối đa 60 giây.
 - **Vòng sync.** Gửi hàng đợi trước, rồi `GET /events` từ `cursor - 20` theo trang 100 (lùi 20 để bắt sự kiện commit muộn; áp dụng lại là idempotent), rồi đối chiếu đầy đủ bằng `GET /items` khi lần trước đã quá 6 giờ hoặc cursor không hợp lệ. Kích hoạt bởi tín hiệu Realtime, poll mỗi 5 phút, mạng có lại (`NWPathMonitor`), máy thức dậy, thao tác mới trong hàng đợi và đổi cấu hình.
 - **Hàng đợi thao tác.** Đã đọc và xoá áp dụng ngay vào kho rồi xếp hàng. 2xx và 404 là xong (404: mục đã bị xoá ở nơi khác hoặc đã dọn); 408, 429, 5xx và lỗi mạng thử lại sau; 401 và 403 dừng gửi, giữ hàng đợi tới khi đổi token; mã 4xx khác bỏ thao tác. Mục đã xoá không nhận thao tác nào nữa.
 - **Popup.** `NSPanel` `.nonactivatingPanel` mở bằng `orderFrontRegardless()`, không thành key window (cấu hình của thử nghiệm C). Log `popup.shown id=… others=… latency_ms=…` tính từ `created_at` của mục; lý do không hiện ghi `popup.suppressed reason=…`. Popup và danh sách đọc thông báo qua `AnnouncementReader`: kho giữ vài thông báo gần nhất, nên các thông báo đến trong cùng một lượt (một vòng sync và một lần nhắc nhở bắn) được gộp thành một lô như một vòng sync có nhiều mục, không mất cái nào.
@@ -419,6 +487,15 @@ Làm ngày 2026-12-02. Người dùng tạo nhắc nhở ngay trên Mac; nhắc 
 - **Cài đặt.** Tab "Nhắc nhở" của cửa sổ Cài đặt (`App/Settings/RemindersSettingsView.swift`): danh sách với công tắc, sửa và xoá, sheet thêm/sửa, hai ngưỡng. Thay đổi có hiệu lực ngay, không cần chạy lại app.
 - **Log.** Category `reminder` (`App/Reminders/ReminderRunner.swift`, dòng chữ do `ReminderDiagnostics` tạo): `reminder.fired kind=<interval|daily> id=<uuid>` mỗi lần bắn; `reminder.changed id=<uuid> enabled=<bool> kind=<interval|daily>` khi một nhắc nhở được thêm hay sửa (kể cả bật/tắt), `reminder.removed id=<uuid>` khi xoá, `reminder.settings break_min=<n> catchup_min=<n>` khi đổi ngưỡng; `reminder.pause reason=<lý do> reasons=<các lý do còn lại> idle_s=<n>` và `reminder.resume reason=<lý do> reasons=<…> counting=<bool>` khi khoá/mở khoá, tắt/bật màn hình, ngủ/thức; `reminder.heartbeat paused=<bool> reasons=<…> tracked=<n> max_elapsed_s=<n>` mỗi tick, ở mức `.info` mỗi tick thứ 10 (khoảng 5 phút) và `.debug` ở các tick khác; `reminder.resume_fallback reason=screenLocked` khi trạng thái phiên gỡ một lần khoá mà không có thông báo mở khoá; `reminder.tick_late gap_s=<n>` khi tick trễ quá 90 giây mà không có tạm dừng từ tick trước (một tick chạy giữa `willSleep` và lúc ngủ thật không xoá dấu tạm dừng, nên một lần ngủ không bị báo là tick trễ); và `reminder.read_failed`, `reminder.file_corrupt`, `reminder.write_failed`, `reminder.directory_failed`, `reminder.location_unavailable` khi lỗi file. Log không ghi tiêu đề hay nội dung.
 
+### Tài khoản, bản dịch và Đã thuộc (Giai đoạn 7)
+
+- **Liên kết.** Tab "Kết nối" của Cài đặt có ô URL Worker và mục "Tài khoản". Chưa liên kết: nhập gmail (kiểm cùng quy tắc với Worker), bấm "Liên kết máy này"; gmail đã có tài khoản thì hiện ô mã và câu "Gmail này đã có tài khoản. Nhập mã từ máy Mac đã liên kết." Liên kết xong, app lưu token vào Keychain, xoá mục đã đồng bộ, hàng đợi và cursor của tài khoản trước, lưu tài khoản (`email`, `signal_topic`) trong `store.json` rồi chạy một vòng sync. Đã liên kết: hiện gmail, "Mã đăng nhập web" và "Huỷ liên kết".
+- **Mã đăng nhập web.** `LoginCodeView` (mở từ Cài đặt hoặc mục "Mã đăng nhập web…" của menu trạng thái) xin mã mới mỗi lần mở, hiện mã, đếm ngược 5 phút, có "Sao chép" và "Lấy mã mới".
+- **`GET /me`.** Chạy ở cuối vòng sync đầu, mỗi vòng đối chiếu đầy đủ và vòng đầu sau khi đổi cấu hình. Kết quả cập nhật tài khoản và URL, khoá Supabase; topic đổi thì Realtime chạy lại. Múi giờ của tài khoản khác `TimeZone.current` thì app gửi `PATCH /me`.
+- **401.** Một 401 ở bất kỳ request nào của máy xoá token khỏi Keychain và tài khoản đã lưu; trạng thái thành "Máy này chưa liên kết hoặc đã bị huỷ liên kết". "Huỷ liên kết" gọi `DELETE /me/device` (cố gắng, không hỏi lại), rồi làm như vậy.
+- **Bản dịch.** Server gửi mọi bản dịch trong `body.translations`. `VocabDisplay.resolve` chọn theo khoá `translation_lang` trong `UserDefaults` của App Group (mặc định `system`, tức ngôn ngữ đầu tiên của máy); không có bản dịch hợp lệ cho ngôn ngữ đó thì hiện nghĩa gốc. App và widget đọc cùng một khoá. Chọn ở picker "Ngôn ngữ dịch" của tab "Từ vựng".
+- **Đã thuộc.** Nút "Đã thuộc" ở thẻ mở rộng, cửa sổ lớn và popup (chỉ với thẻ `vocab` từ server). Bấm thì đánh dấu đã đọc và xếp thao tác `known` vào hàng đợi (`POST /items/{id}/known`); 404 thì báo "Không đánh dấu được từ này".
+
 ### Chia sẻ dữ liệu giữa app và widget
 
 Phương án chính là App Group với định danh có tiền tố Team ID, dạng mà Apple mô tả là không cần đăng ký trên trang Developer. Thử nghiệm A ngày đầu cho thấy App Group dạng `<TeamID>.os-widget` dùng được giữa app và widget khi ký bằng Personal Team miễn phí, và Xcode không nhúng provisioning profile nào. Lần kiểm ngày 8 (2026-11-30) cho thấy app còn chạy và widget còn đọc App Group sau 8 ngày ([roadmap.md](roadmap.md#giai-đoạn-0-kiểm-chứng)). Nếu không được, widget lấy ảnh chụp từ app qua HTTP trên localhost.
@@ -427,11 +504,20 @@ Phương án chính là App Group với định danh có tiền tố Team ID, d�
 
 | Tài sản | Bảo vệ |
 |---|---|
-| Nội dung các mục | Chỉ đọc được qua Worker với token client. |
+| Nội dung các mục | Chỉ đọc được qua Worker với token máy hoặc phiên web của chính người sở hữu. |
 | Quyền publish | Token publish riêng; lộ token này không lộ nội dung. |
 | Khoá service role của Supabase | Chỉ nằm trong secret của Worker. |
-| Khoá anon của Supabase trong app | Chỉ đọc được bảng `events` (số thứ tự và id). |
-| Token client trên máy | Lưu trong Keychain. |
+| Khoá publishable của Supabase trong app | Không đọc được bảng nào; chỉ mở kênh Realtime công khai. |
+| Token máy | Lưu trong Keychain của Mac; server chỉ giữ SHA-256. Script lấy token riêng bằng `scripts/new-device-token.sh`. |
+| Mã đăng nhập và phiên web | Server chỉ giữ SHA-256 (mã băm kèm id người dùng). Mã sống 5 phút, 5 lần sai là mất; cookie phiên `HttpOnly`, `Secure`, `SameSite=Lax`. |
+| Topic tín hiệu | Bí mật, mỗi người một topic; payload rỗng nên lộ topic chỉ lộ "có gì đó đổi". |
+
+Ghi chú bảo mật của tài khoản:
+
+- **Gmail không được xác thực, có chủ đích.** Ai cũng tạo được tài khoản với một gmail chưa có tài khoản. Gmail đã có tài khoản chỉ thêm được máy bằng mã từ một máy đã liên kết, nên gõ gmail của người khác không chiếm được tài khoản. Hệ quả chấp nhận được: một người có thể giữ trước gmail của người khác.
+- **Mã dùng cho cả web lẫn liên kết Mac.** Một mã bị nhìn trộm có thể dùng để liên kết một Mac lạ, và token máy không hết hạn. Web không có danh sách máy; operator gỡ máy lạ bằng SQL ([hướng dẫn §8](setup-guide.md#8-tài-khoản-web-và-vận-hành)). Huỷ liên kết một Mac cũng đăng xuất mọi phiên web của tài khoản.
+- **Origin.** Mọi route `/api/` ghi cần `Origin` đúng bằng `WEB_ORIGIN`; cookie `SameSite=Lax` chặn thêm request ghi từ trang khác.
+- **Không giới hạn tần suất riêng** ngoài giới hạn 5 lần sai của mã và lớp chống lạm dụng của Cloudflare. Người dùng chưa bật gói nào không chiếm chỗ trong lần chạy cron.
 
 Nội dung do bên gửi cung cấp được coi là dữ liệu: markdown không được render HTML thô, liên kết chỉ mở khi người dùng bấm, ảnh chỉ tải qua HTTPS.
 
