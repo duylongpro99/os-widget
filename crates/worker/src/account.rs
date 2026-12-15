@@ -42,7 +42,8 @@ struct TimezonePatch {
 
 /// `POST /account/register`: registers this Mac as a device of the account of
 /// `email`, creating the account when the email is new. A known email needs a
-/// sign-in code from one of that account's Macs.
+/// sign-in code from one of that account's Macs; an account with no Mac left
+/// takes the new Mac without one.
 ///
 /// 201 `{device_token, email, signal_topic, supabase_url, supabase_publishable_key}`;
 /// 400 `invalid_email`, 409 `email_taken`, 400 `invalid_code`.

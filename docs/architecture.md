@@ -167,7 +167,7 @@ Tên file và test cần thêm nằm ở [hướng dẫn](setup-guide.md#5-thêm
 | `PATCH /packs/{slug}` | publish | Đổi `name`, `target_langs`, `status` (`draft` hoặc `published`) hoặc `sources`. 200 với gói; 404 khi không có gói; 400 khi khoá hoặc giá trị sai. |
 | `POST /packs/{slug}/import?dry_run=true\|false` | publish | Chuyển nguyên file nhập ([định dạng](pack-import-format.md)) sang hàm SQL `pack_import`, không parse trong Worker. `dry_run` bắt buộc, để một lệnh gõ thiếu không ghi thật. 200 `{"added", "updated", "unchanged", "other_langs_reset", "dry_run"}`; 422 `{"errors": [{"path", "message"}, …]}` với mọi lỗi của file (tối đa 200, phần còn lại đếm ở `more`) và không ghi gì; 404 `{"error": "pack not found"}` khi slug lạ; 413 khi body quá 5 MB; 400 khi body không phải JSON hoặc thiếu `dry_run`. |
 | `POST /items/{id}/known` | máy | Đánh dấu từ của thẻ `vocab` đó là đã thuộc (`item_mark_known`). 204; 404 khi mục không phải của người đó, không phải thẻ từ gói, hoặc từ không còn trong gói. |
-| `POST /account/register` | không | Body `{"email", "device_name", "code"?}`. Tạo tài khoản (hoặc, khi có `code` hợp lệ, thêm máy vào tài khoản đã có) và một token máy. 201 `{"device_token", "email", "signal_topic", "supabase_url", "supabase_publishable_key"}`; 409 `email_taken` khi gmail đã có tài khoản mà không gửi mã; 400 `invalid_email`, `invalid_code`, `invalid_device_name`, `invalid_body`. |
+| `POST /account/register` | không | Body `{"email", "device_name", "code"?}`. Tạo tài khoản (hoặc, khi có `code` hợp lệ, thêm máy vào tài khoản đã có; tài khoản không còn máy nào thì thêm máy không cần mã) và một token máy. 201 `{"device_token", "email", "signal_topic", "supabase_url", "supabase_publishable_key"}`; 409 `email_taken` khi gmail đã có tài khoản còn máy mà không gửi mã; 400 `invalid_email`, `invalid_code`, `invalid_device_name`, `invalid_body`. |
 | `GET /me` | máy | `{"email", "signal_topic", "supabase_url", "supabase_publishable_key", "timezone"}`. App lấy URL và khoá Supabase cho Realtime từ đây, nên Cài đặt chỉ hỏi URL Worker. |
 | `PATCH /me` | máy | Body `{"timezone"}` (tên IANA). App gửi khi múi giờ của máy khác múi giờ của tài khoản. Trả như `GET /me`; 400 `invalid_settings` khi múi giờ lạ. |
 | `POST /me/login-code` | máy | `{"code", "expires_at"}`: mã 6 số mới, sống 5 phút, thay mã cũ của tài khoản. |
@@ -364,7 +364,7 @@ Mọi bảng mới bỏ quyền của `anon` và `authenticated` và bật RLS k
 
 | Hàm | Việc |
 |---|---|
-| `account_register(email, name, token_hash, code_hash)` | Tạo người dùng và máy; gmail đã có thì cần mã hợp lệ, trả `email_taken` hoặc `invalid_code`. |
+| `account_register(email, name, token_hash, code_hash)` | Tạo người dùng và máy; gmail đã có và còn máy thì cần mã hợp lệ, trả `email_taken` hoặc `invalid_code`; tài khoản không còn máy thì nhận máy mới không cần mã, giữ nguyên gói và từ đã gửi. |
 | `owner_bind(email)` | Bước operator: gắn gmail cho dòng chủ dự án. Gắn lại cùng gmail không làm gì; gmail khác thì lỗi. |
 | `device_user(token_hash)`, `device_delete(token_hash)` | Người dùng của một token máy (ghi `last_used_at` tối đa một lần mỗi ngày); gỡ máy và xoá mọi phiên web của tài khoản. |
 | `login_code_issue`, `login_code_check(email, code_hash)` | Cấp mã mới thay mã cũ; kiểm mã, trả người dùng hoặc rỗng cho mọi lỗi. |
