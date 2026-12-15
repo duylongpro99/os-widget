@@ -50,3 +50,15 @@ Skipped by owner decision ("no need backup database", 2026-12-14). Rollback reli
   with it answers 200. Devices now: "Mac của chủ dự án", "Scripts".
 - PRD, roadmap (stage 7: "Đã triển khai, chờ chủ dự án nghiệm thu"), architecture and setup guide updated;
   `acceptance-vocab.sh` and `acceptance-server.sh` ported to the per-user schema.
+
+## Follow-ups (2026-12-15)
+
+Owner decisions after the deploy: an account whose last Mac was unlinked keeps its gmail and can be linked again;
+"Theo máy" stays the default translation; "Đã thuộc ✓" survives an app relaunch.
+
+- `20261215000000_relink_deviceless_account.sql` pushed: `account_register` attaches a new Mac without a code
+  when the account has no Mac left. Checked locally (attach after unlink, `email_taken`/`invalid_code` while a
+  Mac remains, down script restores the old rule) and live (definition replaced, grants kept, owner email still
+  answers 409). The previous definition was saved before the push.
+- `store.json` gains the optional `known_item_ids`; done marks load on launch and are dropped with their item.
+  Checked with a scratch program against `ItemStore`; Release app rebuilt and installed.
