@@ -1,6 +1,6 @@
 # Roadmap: os-widget
 
-Cập nhật: 2026-11-27. Yêu cầu nằm ở [prd.md](prd.md), thiết kế ở [architecture.md](architecture.md).
+Cập nhật: 2026-12-14. Yêu cầu nằm ở [prd.md](prd.md), thiết kế ở [architecture.md](architecture.md).
 
 Roadmap xếp theo thứ tự và điều kiện hoàn thành, không gắn ngày. Mỗi giai đoạn kết thúc bằng một thứ chạy được và kiểm chứng được.
 
@@ -13,7 +13,9 @@ Roadmap xếp theo thứ tự và điều kiện hoàn thành, không gắn ngà
 | 2. App thanh menu | Mục mới hiện ở popup, đồng bộ đã đọc và xoá | 1; thử nghiệm A, B, C |
 | 3. Widget | Mục mới nhất nằm đầu widget trên desktop | 2; thử nghiệm A, B |
 | 4. Từ vựng | Thẻ từ vựng đầy đủ, tự gửi theo chu kỳ | 2 |
-| 5. Hoàn thiện | Dùng hằng ngày trên cả hai máy | 3, 4 |
+| 5. Hoàn thiện | Dùng hằng ngày trên MacBook (bỏ máy thứ hai, D37) | 3, 4 |
+| 6. Gói ngôn ngữ | Từ vựng theo gói, nhập từ file Excel hoặc JSON | 4 |
+| 7. Cửa hàng gói ngôn ngữ | Tài khoản gắn với máy Mac, cửa hàng gói ngôn ngữ trên web, mỗi người nhịp gửi riêng | 6 |
 | Sau này | iPhone, Windows | 5 |
 
 Giai đoạn 3 và 4 độc lập với nhau, làm theo thứ tự nào cũng được.
@@ -36,7 +38,7 @@ Mục đích là trả lời bốn câu hỏi có thể làm đổi thiết kế
 | Thử nghiệm | Trạng thái |
 |---|---|
 | D | Xong. Worker Rust đọc, ghi Supabase qua REST được, nhưng trượt ngưỡng p99 ≤ 5 ms đặt ra: `POST /items` p50 2 ms, p99 11 ms; `GET /events` p50 3 ms, p99 7 ms (hai lần đo, 140–147 request mỗi endpoint). Request trúng isolate mới tốn 16–21 ms, vượt hạn mức 10 ms nhưng không bị chặn. Dung lượng 563.08 KiB chưa nén, dưới hạn mức 64 MiB. Chủ dự án quyết định giữ Rust và chấp nhận rủi ro (architecture.md mục 9). |
-| A | Đang chạy. App thử nghiệm cài ngày 2026-11-22, ký bằng Personal Team miễn phí, không có provisioning profile. Ngày 1 đạt: widget đọc được dữ liệu app ghi qua App Group. Ngày 2 app vẫn chạy. Kiểm ngày 8 vào 2026-11-30. |
+| A | Xong. App thử nghiệm cài ngày 2026-11-22, ký bằng Personal Team miễn phí, không có provisioning profile. Kiểm ngày 8 (2026-11-30) đạt: app còn chạy và widget còn đọc App Group, nên giữ nhánh "A đạt", không build lại định kỳ ([a-day-8.md](../plans/261127-2230-m5-hoan-thien/reports/a-day-8.md)). |
 | B | Xong. Reload được cho phép: widget vẽ lại sau p50 66 ms, p90 84 ms, tối đa 270 ms (69 mẫu); bị throttle khi gọi dồn (chạy lại mỗi 5 s, chậm nhất 3,2 s). Đề xuất NFR-2: mục mới hiện trong 5 s ở ≥ 95% trường hợp khi app chạy; ngân sách reload nền chưa đo ([b-results.md](../plans/261122-0754-m0-kiem-chung-worker-rust/reports/b-results.md)). |
 | C | Ngày 1 đạt: panel không kích hoạt tự mở mà không lấy focus khỏi TextEdit đang gõ. |
 
@@ -178,6 +180,52 @@ Phát hiện khi nghiệm thu: URL audio của Free Dictionary API (`api.diction
 **Hoàn thành khi:** đạt đủ bảy tiêu chí ở mục 10 của PRD **trên MacBook**, với bên gửi thật làm "máy khác". Bản gốc yêu cầu "trên cả hai máy"; operator bỏ máy thứ hai ngày 2026-11-27 (D37), nên phần chỉ máy thứ hai chứng minh được (PRD §10.3 và §10.4 với Mac thứ hai thật, thao tác widget sang Mac khác) không còn được chứng minh.
 
 Hướng dẫn cài đặt, cấu hình token và thêm loại nội dung mới: [setup-guide.md](setup-guide.md).
+
+### Kết quả
+
+Xong ngày 2026-12-13 theo quyết định của chủ dự án ([plan M5](../plans/261127-2230-m5-hoan-thien/plan.md)). App báo lỗi server và token sai, có circuit breaker và giới hạn tần suất; blog, Hermes và `vocab_tick` gửi vào cùng kênh; hướng dẫn ở [setup-guide.md](setup-guide.md). Nghiệm thu trên MacBook ngày 2026-11-30 ([báo cáo](../plans/261127-2230-m5-hoan-thien/reports/acceptance-macbook.md)).
+
+| Tiêu chí PRD §10 | Kết quả |
+|---|---|
+| 1. Popup trong 5 giây khi publish từ máy khác | Đạt. Mục blog từ runner GitHub Actions: `latency_ms=1159`; mục Hermes đầu tiên 1193 ms. |
+| 2. Cùng mục ở đầu widget và đầu danh sách | Đạt. Chậm nhất mỗi vòng 156–255 ms. |
+| 3. Đã đọc đồng bộ | Đạt với thiết bị kia giả bằng API; Mac thứ hai thật không còn được chứng minh (D37). |
+| 4. Tắt mạng, publish ba mục, bật lại | Không kiểm được; chủ dự án chấp nhận. |
+| 5. Thẻ từ vựng đủ trường và phát âm | Đạt trong danh sách; bấm trên popup được chấp nhận bằng thẻ thử. |
+| 6. Mục `kind` lạ hiện `title` và `summary` | Đạt. |
+| 7. Mức dùng trong hạn mức sau một tuần | Đóng bằng quyết định của chủ dự án, không chạy tuần 7 ngày. Ngày đo duy nhất (2026-11-27): 511 lần gọi trên 100.000, `exceededCpu` 0, DB 2,4% hạn mức, CPU p99 40,2 ms do isolate khởi động nguội ([usage-week.md](../plans/261127-2230-m5-hoan-thien/reports/usage-week.md)). |
+
+## Sau Giai đoạn 5: đã làm
+
+| Hạng mục | Xong ngày | Plan |
+|---|---|---|
+| Làm lại giao diện, đổi tên hiển thị thành "What's up", năm bảng màu theo khung giờ, widget Aurora | 2026-12-01 | [whats-up-redesign](../plans/261130-1152-whats-up-redesign/plan.md), [follow-ups](../plans/261201-1100-whats-up-follow-ups/plan.md) |
+| Lời nhắc cục bộ theo thời gian dùng máy hoặc giờ cố định | 2026-12-02 | [local-reminders](../plans/261201-1150-local-reminders/plan.md) |
+| Sẻ thay Peek làm icon thanh menu (22 pt) và app icon | 2026-12-07 | [sparrow-icon](../plans/261207-0320-sparrow-icon/plan.md) (PR #3) |
+
+## Giai đoạn 6: Gói ngôn ngữ
+
+- Thay bảng `vocab_words` bằng gói ngôn ngữ, mục trong gói và bản dịch theo ngôn ngữ, giữ nguyên việc gửi thẻ hiện có.
+- Chủ dự án nhập file Excel hoặc JSON đã dịch sẵn (từ, cụm từ, thành ngữ, collocation) vào một gói có ngôn ngữ gốc và ngôn ngữ đích rõ ràng, qua CLI. Nhập là đường ghi duy nhất vào mục của gói; lệnh `ingest` và pipeline dịch máy đã bỏ (quyết định của chủ dự án, 2026-12-12). Định dạng ở [pack-import-format.md](pack-import-format.md).
+- App hiện thẻ theo loại mục và chỉ hiện một ngôn ngữ đã chọn.
+
+### Kết quả
+
+Xong ngày 2026-12-12. Schema gói nghiệm thu live ngày 2026-12-07 ([plan](../plans/261202-1450-language-pack-schema/plan.md), PR #2); nhập gói nghiệm thu live ngày 2026-12-12 ([plan](../plans/261202-1505-enrichment-pipeline/plan.md)); sửa hiển thị một ngôn ngữ và thu gọn mục ngay ở PR #4.
+
+## Giai đoạn 7: Cửa hàng gói ngôn ngữ
+
+- Tài khoản tạo từ app Mac bằng địa chỉ gmail (chỉ kiểm tra định dạng, không xác thực email); máy Mac thứ hai vào cùng tài khoản bằng mã từ máy đã liên kết.
+- Đăng nhập web bằng gmail và mã 6 số hiện trong app Mac; trang web tĩnh theo [bộ design web](web-design-system.md).
+- Web là cửa hàng gói: xem gói, trang gói, "Lấy gói" vào thư viện (chưa có thanh toán), bật tắt gói đã có, chu kỳ và bật tắt gửi, từ đã thuộc. Web không hiện thẻ hay thông báo.
+- Mỗi người chỉ nhận mục và tín hiệu Realtime của mình; không nhận lại một từ trong cùng ngày, không nhận từ đã thuộc. App Mac hiện bản dịch theo ngôn ngữ chọn trong app.
+- Trang quản trị cho chủ dự án; sau đó là trang nhập gói trên web.
+
+Đã triển khai, chờ chủ dự án nghiệm thu. Plan: [multi-user-web-app](../plans/261202-1503-multi-user-web-app/plan.md) (sửa ngày 2026-12-13: bỏ Clerk, chuyển sang cửa hàng gói).
+
+### Kết quả
+
+Triển khai ngày 2026-12-14. Migration `20261214000000_multi_user.sql` và migration thu hẹp `20261214000100_contract_items.sql` đã lên live; Worker mới phục vụ cả API và các trang web (`/`, `/pack?slug=`, `/library`, `/admin`, `/login`) trên cùng origin `workers.dev`; dòng chủ dự án đã gắn với gmail của chủ dự án; token cũ của Mac chủ dự án được giữ làm một máy của tài khoản chủ dự án; secret `CLIENT_TOKEN` của Worker bị bỏ. Yêu cầu ở [prd.md](prd.md) (FR-26 đến FR-38), thiết kế ở [architecture §4.5](architecture.md#45-tài-khoản-phiên-web-và-gửi-theo-từng-người), vận hành ở [hướng dẫn §8](setup-guide.md#8-tài-khoản-web-và-vận-hành). Theo plan, không có test mới và không kiểm live trong giai đoạn này: chủ dự án tự kiểm và nghiệm thu. Các bộ test cũ bị vỡ vì thay đổi được liệt kê trong báo cáo các phase của plan.
 
 ## Sau này
 
