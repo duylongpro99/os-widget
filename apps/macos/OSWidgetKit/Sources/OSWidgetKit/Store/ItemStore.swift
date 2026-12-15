@@ -26,7 +26,8 @@ public final class ItemStore {
     /// The account this Mac is linked to, as the server last reported it; `nil` when not linked.
     public private(set) var account: Account?
     /// How the last "Đã thuộc" sent for an item ended, by item id. While the mark is still queued,
-    /// `knownState(of:)` reports it as pending instead. Not persisted.
+    /// `knownState(of:)` reports it as pending instead. Only the done results are persisted, for items
+    /// still stored.
     private var knownResults: [String: KnownState] = [:]
     /// The latest batch of new items for the popup. Not persisted.
     public private(set) var announcement: Announcement?
@@ -267,7 +268,7 @@ public final class ItemStore {
     }
 
     /// Where the item's "Đã thuộc" stands: pending while queued, then done or failed; `nil` when it was
-    /// never pressed in this session.
+    /// never pressed. A done mark survives a relaunch; a failed one lasts for this session only.
     public func knownState(of id: String) -> KnownState? {
         if queue.contains(where: { $0.itemId == id && $0.operation == .known }) { return .pending }
         return knownResults[id]
@@ -434,6 +435,11 @@ public final class ItemStore {
             popupSettings = file.popupSettings
             lastFullSyncAt = file.lastFullSyncAt
             account = file.account
+            let stored = Set(items.map(\.id))
+            knownResults = Dictionary(
+                file.knownItemIds.filter(stored.contains).map { ($0, KnownState.done) },
+                uniquingKeysWith: { first, _ in first }
+            )
         } catch {
             Log.store.error("store.file_corrupt starting_empty=true")
         }
@@ -443,10 +449,13 @@ public final class ItemStore {
     private func save() {
         let now = now()
         items.removeAll { $0.isExpired(at: now) }
+        let stored = Set(items.map(\.id))
+        knownResults = knownResults.filter { stored.contains($0.key) }
         guard let fileURL else { return }
+        let knownItemIds = knownResults.filter { $0.value == .done }.keys.sorted()
         let file = StoreFile(
             cursor: cursor, items: items, queue: queue, popupSettings: popupSettings, lastFullSyncAt: lastFullSyncAt,
-            account: account
+            account: account, knownItemIds: knownItemIds
         )
         do {
             let data = try file.encoded()
